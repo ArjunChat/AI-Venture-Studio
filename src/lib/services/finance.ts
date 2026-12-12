@@ -1,5 +1,6 @@
 import type { AuthContext } from "@/lib/auth/types";
 import { notFound } from "@/lib/errors";
+import { COST_CATEGORIES } from "@/lib/domain/constants";
 import { costEventSchema, modelPricingSchema, spendingLimitSchema, uuid } from "@/lib/validation/schemas";
 import { asUser, audit, authorize, monthStartUtc, one, parse, type Queryable } from "./base";
 
@@ -97,8 +98,13 @@ export interface CostEvent {
   opportunityTitle: string | null;
 }
 
-export async function listCostEvents(ctx: AuthContext, limit = 200): Promise<CostEvent[]> {
+export async function listCostEvents(
+  ctx: AuthContext,
+  f: { limit?: number; ventureId?: string; agentRunId?: string; category?: string } = {},
+): Promise<CostEvent[]> {
   authorize(ctx, "workspace.read");
+  const uuidOrNull = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+  const category = f.category && COST_CATEGORIES.some((c) => c.value === f.category) ? f.category : null;
   return asUser(ctx, (tx) =>
     tx.query<CostEvent>(
       `select c.id, c.occurred_at as "occurredAt", c.cost_category as "costCategory", c.provider, c.model, c.usage_type as "usageType",
@@ -108,8 +114,10 @@ export async function listCostEvents(ctx: AuthContext, limit = 200): Promise<Cos
          left join public.agents a on a.id = c.agent_id
          left join public.ventures v on v.id = c.venture_id
          left join public.opportunities o on o.id = c.opportunity_id
-        where c.organization_id = $1 order by c.occurred_at desc limit $2`,
-      [ctx.orgId, Math.min(limit, 1000)],
+        where c.organization_id = $1
+          and ($3::uuid is null or c.venture_id = $3) and ($4::uuid is null or c.agent_run_id = $4) and ($5::text is null or c.cost_category = $5)
+        order by c.occurred_at desc limit $2`,
+      [ctx.orgId, Math.min(Math.max(f.limit ?? 200, 1), 1000), uuidOrNull(f.ventureId), uuidOrNull(f.agentRunId), category],
     ),
   );
 }
