@@ -1,26 +1,95 @@
 @import "tailwindcss";
 
+/*
+ * VentureOS design tokens.
+ * Deep navy/charcoal foundation, electric blue + violet accents,
+ * restrained champagne gold for emphasis. One theme (dark) by design.
+ */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-display-serif), ui-serif, Georgia, serif;
+
+  --color-canvas: #060a13;
+  --color-surface: #0b111d;
+  --color-surface-2: #101828;
+  --color-elevated: #141d30;
+  --color-line: #1b2539;
+  --color-line-strong: #283550;
+
+  --color-ink: #e7ebf3;
+  --color-ink-muted: #94a0b8;
+  --color-ink-subtle: #5f6b84;
+
+  --color-blue: #4f8cff;
+  --color-blue-strong: #3a74f0;
+  --color-violet: #9b7bff;
+  --color-gold: #d6bd86;
+  --color-gold-muted: #a8925f;
+  --color-positive: #3ecf9a;
+  --color-warning: #f2b44c;
+  --color-danger: #f0717a;
+
+  --radius-card: 0.875rem;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01", "tnum";
+  -webkit-font-smoothing: antialiased;
 }
+
+/* Subtle structural backdrop: a faint grid fading out from the top-left. */
+.app-backdrop {
+  background-image:
+    radial-gradient(1200px 600px at 0% -10%, rgb(79 140 255 / 0.07), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(155 123 255 / 0.05), transparent 60%);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgb(79 140 255 / 0.35);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/* Native form controls in dark mode */
+select option {
+  background: var(--color-surface-2);
+  color: var(--color-ink);
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
+}
+
+/* Lightweight markdown-ish rendering for research documents */
+.prose-doc h1 { font-size: 1.35rem; font-weight: 600; margin: 1.2rem 0 0.6rem; }
+.prose-doc h2 { font-size: 1.1rem; font-weight: 600; margin: 1rem 0 0.5rem; }
+.prose-doc h3 { font-size: 1rem; font-weight: 600; margin: 0.8rem 0 0.4rem; }
+.prose-doc p { margin: 0.5rem 0; line-height: 1.7; color: var(--color-ink-muted); }
+.prose-doc ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0; color: var(--color-ink-muted); }
+.prose-doc li { margin: 0.2rem 0; }
+.prose-doc code { font-family: var(--font-mono); font-size: 0.85em; background: var(--color-surface-2); padding: 0.1rem 0.3rem; border-radius: 4px; }

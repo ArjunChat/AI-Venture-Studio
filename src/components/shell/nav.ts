@@ -1,0 +1,41 @@
+export type NavIcon =
+  | "overview" | "pipeline" | "research" | "evidence" | "scoring" | "portfolio" | "agents" | "runs"
+  | "approvals" | "finance" | "audit" | "settings";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: NavIcon;
+  match?: string[];
+  badgeKey?: "pendingApprovals";
+}
+
+export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  { label: "Command", items: [{ href: "/", label: "Overview", icon: "overview" }] },
+  {
+    label: "Opportunity Intelligence",
+    items: [
+      { href: "/opportunities", label: "Opportunity Pipeline", icon: "pipeline" },
+      { href: "/research", label: "Research Workspace", icon: "research" },
+      { href: "/evidence", label: "Evidence Library", icon: "evidence" },
+      { href: "/scoring", label: "Opportunity Scoring", icon: "scoring" },
+    ],
+  },
+  { label: "Portfolio", items: [{ href: "/ventures", label: "Venture Portfolio", icon: "portfolio" }] },
+  {
+    label: "Agent Operations",
+    items: [
+      { href: "/agents", label: "Agent Command Center", icon: "agents", match: ["/agents"] },
+      { href: "/runs", label: "Execution History", icon: "runs" },
+    ],
+  },
+  {
+    label: "Governance",
+    items: [
+      { href: "/approvals", label: "Human Approvals", icon: "approvals", badgeKey: "pendingApprovals" },
+      { href: "/finance", label: "Finance & Costs", icon: "finance" },
+      { href: "/audit", label: "Activity & Audit", icon: "audit" },
+      { href: "/settings", label: "Settings", icon: "settings" },
+    ],
+  },
+];
