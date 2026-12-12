@@ -155,7 +155,7 @@ export async function getRun(ctx: AuthContext, id: string) {
 }
 
 async function logEvent(tx: Queryable, ctx: AuthContext, runId: string, level: "info" | "warn" | "error" | "debug", message: string, data: Record<string, unknown> = {}) {
-  await tx.query(`insert into public.agent_run_events (organization_id, run_id, level, message, data) values ($1,$2,$3,$4,$5::jsonb)`, [ctx.orgId, runId, level, message, JSON.stringify(data)]);
+  await tx.query(`insert into public.agent_run_events (organization_id, run_id, level, message, data, created_at) values ($1,$2,$3,$4,$5::jsonb, clock_timestamp())`, [ctx.orgId, runId, level, message, JSON.stringify(data)]);
 }
 
 /** Why live execution is unavailable for an agent (empty when it is available). */
@@ -233,7 +233,7 @@ export async function startAgentRun(ctx: AuthContext, agentId: string, input: un
       context,
     };
     await tx.query(
-      `update public.agent_runs set status='succeeded', output=$2::jsonb, input_tokens=0, output_tokens=0, estimated_cost_usd=0, completed_at=now() where id=$1`,
+      `update public.agent_runs set status='succeeded', output=$2::jsonb, input_tokens=0, output_tokens=0, estimated_cost_usd=0, completed_at=clock_timestamp() where id=$1`,
       [runId, JSON.stringify(output)],
     );
     await audit(tx, ctx, {
