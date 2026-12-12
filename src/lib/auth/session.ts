@@ -66,3 +66,30 @@ export const sessionCookieOptions = {
   path: "/",
   maxAge: SESSION_TTL_SECONDS,
 };
+
+/**
+ * Short-lived bearer token for programmatic API access in local-auth mode
+ * (e.g. the Python agent runtime). Distinct audience: a web session cookie
+ * cannot be replayed as an API token and vice versa.
+ */
+export const API_TOKEN_TTL_SECONDS = 60 * 60;
+
+export async function createApiToken(userId: string): Promise<string> {
+  return new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setIssuedAt()
+    .setIssuer("ventureos")
+    .setAudience("ventureos-api")
+    .setExpirationTime(`${API_TOKEN_TTL_SECONDS}s`)
+    .sign(getSecret());
+}
+
+export async function verifyApiToken(token: string): Promise<string | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecret(), { algorithms: ["HS256"], issuer: "ventureos", audience: "ventureos-api" });
+    return typeof payload.sub === "string" ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
