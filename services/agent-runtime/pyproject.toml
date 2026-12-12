@@ -1,0 +1,16 @@
+[project]
+name = "ventureos-agents"
+version = "0.1.0"
+description = "VentureOS agent runtime (Phase 1 scaffold: no agent logic, no model calls)"
+requires-python = ">=3.11"
+dependencies = []  # core is standard-library only
+
+[project.optional-dependencies]
+# Installed only when live agents are implemented (Phase 2). Not required for tests.
+langgraph = ["langgraph>=0.2"]
+openai = ["openai>=1.0"]
+anthropic = ["anthropic>=0.30"]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
