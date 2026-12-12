@@ -1,11 +1,10 @@
-import postgres from "postgres";
+import postgres, { type TransactionSql } from "postgres";
 import { applyUserClaims } from "./claims";
 import type { Database, Queryable, Row } from "./types";
 
 type Sql = ReturnType<typeof postgres>;
-type TxSql = Parameters<Parameters<Sql["begin"]>[0]>[0];
 
-function wrap(tx: TxSql | Sql): Queryable {
+function wrap(tx: TransactionSql | Sql): Queryable {
   return {
     async query<T = Row>(sql: string, params: unknown[] = []) {
       const rows = await tx.unsafe(sql, params as never[]);
