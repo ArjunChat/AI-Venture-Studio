@@ -13,7 +13,10 @@
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
     "test:python": "cd services/agent-runtime && python3 -m pytest -q",
-    "db:migrate": "tsx scripts/db-migrate.ts"
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "db:status": "tsx scripts/db-migrate.ts --status",
+    "data:export": "tsx scripts/data-export.ts",
+    "data:import": "tsx scripts/data-import.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
