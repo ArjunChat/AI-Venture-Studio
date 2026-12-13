@@ -6,7 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "test:python": "cd services/agent-runtime && python3 -m pytest -q",
+    "db:migrate": "tsx scripts/db-migrate.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

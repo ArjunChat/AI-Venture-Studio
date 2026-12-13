@@ -36,7 +36,7 @@ export default async function ScoringPage() {
         actions={can(ctx.role, "scoring.configure") ? <Button asChild variant="secondary"><Link href="/scoring/weights"><SlidersHorizontal />Framework & weights</Link></Button> : null}
       />
       <Callout tone="warning" title="Scores are not proof of validation" className="mb-5">
-        A high score with low verified coverage is an untested thesis. Open an opportunity's Scoring tab to see its evidence gaps per dimension.
+        A high score with low verified coverage is an untested thesis. Open an opportunity&apos;s Scoring tab to see its evidence gaps per dimension.
       </Callout>
 
       {scoredRows.length === 0 ? (

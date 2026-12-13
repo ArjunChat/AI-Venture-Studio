@@ -1,7 +1,10 @@
 import { Wordmark } from "@/components/brand/logo";
+import { connection } from "next/server";
 import { getEnv } from "@/lib/config/env";
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  // Render per request: the auth mode comes from runtime configuration.
+  await connection();
   const env = getEnv();
   return (
     <div className="app-backdrop grid min-h-screen lg:grid-cols-[1.1fr_1fr]">

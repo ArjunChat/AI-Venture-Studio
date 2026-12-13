@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Activity, Bot, ClipboardCheck, FileSearch, Gauge, History, LayoutDashboard, Library, Menu, Settings, Briefcase,
   KanbanSquare, Wallet, X, type LucideIcon,
@@ -55,9 +55,11 @@ function NavList({ badges, onNavigate }: { badges: Record<string, number>; onNav
 }
 
 export function Sidebar({ badges, footer }: { badges: Record<string, number>; footer: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+  // The drawer is open only for the path it was opened on, so navigating closes it.
   const pathname = usePathname();
-  useEffect(() => setOpen(false), [pathname]);
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const setOpen = (v: boolean) => setOpenOn(v ? pathname : null);
 
   return (
     <>

@@ -16,13 +16,15 @@ export interface SessionUser {
 
 /** Resolves the signed-in user from the session (local JWT or Supabase). */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+  // Read request cookies first: this marks every authenticated page as
+  // dynamic, so nothing user-specific is ever prerendered at build time.
+  const store = await cookies();
   const env = getEnv();
   if (env.authMode === "supabase") {
     const supabase = await getSupabaseServerClient();
     const { data } = await supabase.auth.getUser();
     return data.user ? { id: data.user.id, email: data.user.email ?? "" } : null;
   }
-  const store = await cookies();
   const userId = await verifySessionToken(store.get(SESSION_COOKIE)?.value);
   if (!userId) return null;
   const db = await getDb();

@@ -17,7 +17,7 @@ async function create(): Promise<Database> {
     return new PostgresDatabase(env.DATABASE_URL!);
   }
   const { PGliteDatabase } = await import("./pglite");
-  const dir = path.resolve(process.cwd(), env.PGLITE_DATA_DIR);
+  const dir = path.resolve(/*turbopackIgnore: true*/ process.cwd(), env.PGLITE_DATA_DIR);
   const db = await PGliteDatabase.open(dir);
   const applied = await runMigrations(db, { applyLocalShim: true, log: (m) => console.info(`[db] ${m}`) });
   if (applied.length) console.info(`[db] Local PGlite database ready at ${env.PGLITE_DATA_DIR} (${applied.length} migrations applied)`);
