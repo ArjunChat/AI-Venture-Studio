@@ -63,6 +63,10 @@ Multi-instance deployments need a shared store; see the roadmap.
   - API requests authenticated by cookie that are not GET must have an `Origin` whose host matches `Host`, or they get 403. This was tested with an evil origin, a missing origin and the same origin.
   - Requests authenticated by bearer token are not cookie-bound.
 - **Security headers:**
+  - `Content-Security-Policy` (see `src/lib/security/csp.ts`):
+    - `default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`;
+    - `upgrade-insecure-requests` in production;
+    - scripts allow `'unsafe-inline'`, which Next.js needs without per-request nonces, and `'unsafe-eval'` in development only.
   - `X-Frame-Options: DENY`
   - `X-Content-Type-Options: nosniff`
   - `Referrer-Policy: strict-origin-when-cross-origin`
@@ -99,14 +103,27 @@ These are not security controls in the classic sense, but they are integrity req
 - Migration and transfer scripts print only `host:port/db`, never the connection string or password.
 - Integration records store **status only**; credentials are never stored in the database.
 - Logs never include passwords, tokens or keys. Member-creation flows never echo the password back.
+- **Supabase keys:**
+  - The app uses only the **publishable** (or legacy anon) key, which is browser-safe and subject to RLS.
+  - If a `sb_secret_…` or `service_role` key is placed in a `NEXT_PUBLIC_…` variable, the server **refuses to start**, the proxy ignores it, and `npm run supabase:check` reports a FAIL. Unit-tested with fake keys.
+  - The secret key is never read by any code path.
+- **Project mismatch:** a `DATABASE_URL` from a different Supabase project than `NEXT_PUBLIC_SUPABASE_URL` is refused at startup.
+- **No passwords on command lines:** CLI scripts read `.env.local` themselves, so the database password never has to be typed where shell history would record it.
+- **Email links:** `/auth/callback` only redirects to same-site relative paths (open-redirect safe; tested).
 
 ## Known limitations
 
-- Rate limiting is in-memory and per process (on Vercel each instance counts separately).
-- Supabase mode has **not been verified against a live project**; no credentials were available. Migrations, RLS and the transfer tool were verified on PostgreSQL 16 with the local Supabase shim. Review `proxy.ts` and RLS against your project before going live.
+- Rate limiting is in-memory and per process; on Vercel each instance counts separately.
+  - Supabase Auth applies its own per-project limits to sign-in, sign-up and email sending as a second layer.
+  - A shared limiter would need a store such as Redis or a database table; deferred.
+- **Supabase project, partly verified live (2026-12-13).**
+  - Verified over HTTPS: Auth settings, signing keys, and that an anonymous caller gets no rows from any table.
+  - **Not verified live:** the schema, RLS behaviour and sign-in flow inside the real project. This sandbox cannot open Postgres connections and the schema is not applied yet.
+  - The same SQL, applied as the one-file bundle, was verified on PostgreSQL 16 with Supabase-like roles, together with the full test suite, including `tests/integration/security-checklist.test.ts`.
+  - After applying the schema, run `npm run supabase:check`.
 - The pre-flight check governs the agent runtime by contract: a runtime with its own provider keys could ignore it. Keep provider keys only in the runtime you control, and use provider-side spend limits as a second line.
 - No MFA, password-reset email, or account lockout beyond rate limiting. Local mode cannot send email by design.
-- No Content-Security-Policy yet. Adding one requires nonce support for Next.js inline scripts.
+- The CSP still allows inline scripts (`'unsafe-inline'`). A nonce-based policy needs per-request rendering of the nonce through `proxy.ts`; it is a follow-up.
 - Audit logs are append-only for application roles. A database superuser can still alter them, so ship them to external WORM storage for tamper evidence.
 
 ## Reporting

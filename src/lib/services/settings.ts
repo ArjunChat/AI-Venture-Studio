@@ -66,7 +66,7 @@ export function getIntegrationStatuses(dbKind: "pglite" | "postgres"): Integrati
     {
       provider: "supabase", label: "Supabase Auth", purpose: "Authentication",
       status: env.authMode === "supabase" ? "configured" : "not_configured",
-      detail: env.authMode === "supabase" ? "Supabase Auth active (NEXT_PUBLIC_SUPABASE_URL / ANON_KEY set)." : "Using local email/password auth. Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and DATABASE_URL to switch.",
+      detail: env.authMode === "supabase" ? "Supabase Auth active (NEXT_PUBLIC_SUPABASE_URL and the publishable key set)." : "Using local email/password auth. Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and DATABASE_URL to switch.",
     },
     { provider: "openai", label: "OpenAI", purpose: "Model provider", status: env.OPENAI_API_KEY ? "configured" : "not_configured", detail: env.OPENAI_API_KEY ? "API key present. No agent calls it yet (Phase 1)." : "OPENAI_API_KEY not set." },
     { provider: "anthropic", label: "Anthropic", purpose: "Model provider", status: env.ANTHROPIC_API_KEY ? "configured" : "not_configured", detail: env.ANTHROPIC_API_KEY ? "API key present. No agent calls it yet (Phase 1)." : "ANTHROPIC_API_KEY not set." },

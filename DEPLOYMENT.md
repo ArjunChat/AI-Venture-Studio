@@ -1,117 +1,205 @@
 # VentureOS — Deployment Guide (Supabase + Vercel)
 
-**Status (2026-12-13).** Prepared and tested, **not deployed**. Nothing has been created, purchased or upgraded on any account.
+**Status (2026-12-13).**
+- **Supabase:** a Free project exists (ref `quchgksrnrysrikldsvt`). Its Auth service and keys were checked live over HTTPS.
+- **Schema:** **not applied yet.** The project's `public` schema has no VentureOS tables.
+- **Vercel:** **not deployed.** Nothing has been purchased or upgraded.
+- **Commercial use:** read [COST_STRATEGY.md](COST_STRATEGY.md) first. Vercel **Hobby is for non-commercial use only**.
 
-- The migrations and the data-transfer tool were tested against a real PostgreSQL 16 server.
-- They have **not** been run against a live Supabase project, because no credentials were provided.
-- Read [COST_STRATEGY.md](COST_STRATEGY.md) first: Vercel **Hobby is for non-commercial use only**.
+Local development needs none of this. With no `.env.local`, `npm run dev` runs on embedded PGlite (`.data/pglite`) with local accounts.
 
-Local development needs none of this. `npm run dev` runs on embedded PGlite.
+## 1. Environment variables (names only; values never go into chats, issues or commits)
 
-## 1. Credentials you will need (never paste them into chats, issues or commits)
+| Variable | Value | Where to find it | Secret? |
+|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://quchgksrnrysrikldsvt.supabase.co` | **Project Settings → API** | no |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | **Project Settings → API Keys** → *Publishable key* | no: browser-safe; RLS applies |
+| `DATABASE_URL` | `postgresql://postgres.quchgksrnrysrikldsvt:<DB-PASSWORD>@aws-…pooler.supabase.com:6543/postgres` | **Connect** (top bar) → *Connection string* → **Transaction pooler** (port **6543**). Replace `[YOUR-PASSWORD]` with the **database password** (reset under **Project Settings → Database** if unknown) | **yes** |
+| `SIGNUPS_DISABLED` / `SIGNUP_ALLOWED_EMAILS` | `true` / `you@example.com` | your choice | no |
 
-| Value | Where to find it (Supabase dashboard) | Used as |
-|---|---|---|
-| Project URL | **Project Settings → API** (or **Connect**) → *Project URL* | `NEXT_PUBLIC_SUPABASE_URL` |
-| Anon / publishable key | **Project Settings → API Keys** → the *anon* (legacy) or *publishable* key | `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
-| Database connection string | **Connect** (top bar) → *Connection string* → **Transaction pooler** (port **6543**). Replace `[YOUR-PASSWORD]` with the database password (reset under **Project Settings → Database** if unknown) | `DATABASE_URL` |
-| Session secret | Generate locally: `openssl rand -hex 32` | `SESSION_SECRET` (local-auth mode only) |
+**Old variable name.** `NEXT_PUBLIC_SUPABASE_ANON_KEY` is still accepted, for projects with the legacy anon key. If both are set, the publishable key wins.
 
-- **Never use the `service_role` / secret key.** VentureOS does not need it, and it bypasses row-level security.
-- The anon key is public by design; RLS protects the data.
-- Put the values in `.env.local` locally, which is ignored by Git. On Vercel, put them under **Project → Settings → Environment Variables**.
+**Not used by VentureOS. Do not add these to `.env.local` or Vercel:**
+- **`SUPABASE_SECRET_KEY` (`sb_secret_…`) / the legacy `service_role` key.** It bypasses Row Level Security, and the app never needs it.
+  - If one is ever put in a `NEXT_PUBLIC_…` variable, the app **refuses to start**.
+  - `npm run supabase:check` reports it as a failure.
+  - Keep the rotated secret key in your password manager only.
+- **`SUPABASE_JWKS_URL` / JWT secret.** Sessions are validated by calling Supabase Auth (`auth.getUser()`), so the project's ES256 signing keys are handled for you.
 
-## 2. Create the database (Supabase Free)
+**The database password is the one secret VentureOS needs.** Keep it in `.env.local`, which Git ignores (`.env*` is in `.gitignore`; only `.env.example` is committed), and in Vercel's environment settings. Never put it on a command line, where it lands in shell history. The CLI scripts read `.env.local` themselves.
 
-1. **Create a project** at supabase.com, on the Free plan and in the region closest to you. Record the database password in your password manager.
-2. **Restrict the Data API** (recommended). VentureOS talks to Postgres directly, not through PostgREST. Under **Project Settings → Data API**, either:
-   - disable the Data API, or
-   - remove `public` from the exposed schemas.
+### Local `.env.local` (on your computer, never committed)
 
-   The migrations are hardened for direct Data API access in any case: RLS, revoked `anon` grants, and triggers that block forged verifiers, approvals and truncation.
-3. **Preview the migrations.** This is a dry run; nothing is written:
-   ```bash
-   DATABASE_URL='<transaction pooler string>' npm run db:migrate
-   ```
-   It lists pending migrations and refuses to continue if any contains a destructive statement. Do **not** set `DB_APPLY_LOCAL_SHIM` against Supabase; the tool refuses it.
-4. **Apply the migrations:**
-   ```bash
-   DATABASE_URL='<…>' npm run db:migrate -- --yes
-   DATABASE_URL='<…>' npm run db:status     # should report no pending migrations
-   ```
+```
+NEXT_PUBLIC_SUPABASE_URL=https://quchgksrnrysrikldsvt.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+DATABASE_URL=<transaction pooler string with your DB password>
+```
 
-## 3. Authentication on Supabase
+**Switching between local and hosted:**
+- **With these lines:** `npm run dev`, `db:migrate`, `data:import` and `supabase:check` use Supabase.
+- **Without them:** the app uses PGlite again. Rename the file to `.env.local.supabase` to switch back.
+- **`data:export`** always reads local PGlite.
+- **One-off local run:** prefix any script with `VOS_SKIP_ENV_FILE=true` to ignore the file.
 
-1. **Enable sign-ups.** Under **Authentication → Providers → Email**, keep *Email* enabled. Decide whether email confirmation is required (recommended: on).
-2. **Set the Site URL.** Under **Authentication → URL Configuration**, set the *Site URL* to where the app runs (`http://localhost:3000` locally, or the Vercel URL).
-3. **Add your local `.env.local`:**
-   ```
-   DATABASE_URL=<transaction pooler string>
-   NEXT_PUBLIC_SUPABASE_URL=<project url>
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
-   ```
-4. **Create your account.** Start the app and choose **Create account**.
-   - With confirmation on, confirm the email, sign in, and create the studio on the onboarding screen.
-   - Supabase's built-in email sender is rate-limited and meant for testing. Configure your own SMTP provider later only if needed (it may cost money; not done here).
-5. **Lock down sign-up** once your team exists:
-   - set `SIGNUPS_DISABLED=true`, or set `SIGNUP_ALLOWED_EMAILS=you@example.com,@yourdomain.com`;
-   - also disable sign-ups in Supabase (**Authentication → Providers / Sign In**).
-6. **Add teammates.**
-   - They sign up first (or you invite them from the Supabase dashboard).
+## 2. Check the connection (read-only)
+
+```bash
+npm run supabase:check
+```
+
+Every check is read-only: it makes HTTPS GET requests and runs read-only SQL. It prints PASS, WARN or FAIL for:
+
+- **Key kinds.** A secret key in a browser variable is a FAIL.
+- **Project match.** The `DATABASE_URL` project must match the URL's project, and the string must use the transaction pooler on port 6543.
+- **Supabase Auth settings.** Email sign-in, sign-up open or closed, email confirmation, anonymous sign-ins, and the JWT algorithm.
+- **Anonymous access.** Every VentureOS table is read as an anonymous Data API caller; any row returned is a FAIL.
+- **Database.** Connects, confirms it is Supabase, and lists pending migrations.
+
+## 3. Create the schema (requires your approval)
+
+**Recommended first: restrict the Data API.** VentureOS talks to Postgres directly, not through the Data API (PostgREST). In **Project Settings → Data API**, either disable the Data API or remove `public` from the exposed schemas. The schema is hardened for direct Data API access anyway: RLS, no `anon` grants, and triggers that block forged verifiers, approvals and truncation.
+
+### Option A — migration runner (preferred, from a computer)
+
+```bash
+npm run db:migrate              # DRY RUN: lists pending migrations, changes nothing
+npm run db:migrate -- --yes     # apply (each migration in its own transaction)
+npm run db:status               # expect: No pending migrations
+```
+
+- **Destructive statements are refused.** The runner stops if a pending migration contains one.
+- **The local shim is never applied to Supabase.** That is the auth schema used only for local databases.
+
+### Option B — dashboard SQL editor (works from a phone; needs your explicit approval)
+
+[`supabase/bundle/initial_schema.sql`](supabase/bundle/initial_schema.sql) is the same SQL as Option A, in one file:
+- **Same SQL, one transaction:** generated by `npm run db:bundle` from `supabase/migrations`, and kept identical by a unit test.
+- **Recorded as applied:** it writes each migration into `app.schema_migrations`, so Option A afterwards reports *No pending migrations*.
+- **Refuses** unless the database is a Supabase project, and if any migration is already applied. Nothing is changed in either case.
+- **Deletes nothing.**
+
+How to use it:
+1. Open the file on GitHub, on the branch shown in the handover, and copy the raw text.
+2. In the Supabase dashboard, open **SQL Editor → New query**, paste it, and click **Run**.
+
+**Why a second path.** This sandbox cannot open Postgres connections (port 6543), and a phone cannot run `npm`. Use it only for a **fresh** project; afterwards, always use Option A.
+
+### What gets created (preview, 2026-12-13)
+
+| Migration | Creates / changes |
+|---|---|
+| `20261212000100_core_schema` | schema `app`; 30 tables in `public` (organizations, users, user_roles, opportunities and their notes, evidence and scores, research_documents, ventures, documents, agents, agent_runs, agent_run_events, agent_tasks, approvals, approval_evidence, approval_history, model_pricing, cost_events, spending_limits, audit_logs, integrations, system_settings…); `app.touch_updated_at` |
+| `20261212000200_security_rls` | RLS on every table; role helpers (`app.is_member`, `app.has_min_role`…); approval and stage guards; trigger **`on_auth_user_created` on `auth.users`** (creates the profile row); `public.create_organization` (authenticated only); grants to `authenticated`; **all `anon` privileges revoked** |
+| `20261213000100_supabase_hardening` | blocks TRUNCATE on append-only tables; evidence-verifier and approval-insert guards; re-revokes `anon`; back-fills profiles for existing `auth.users` |
+| `20261213000200_ai_execution_controls` | table `ai_execution_policies` (defaults: paid budget **$0**, approval required, unknown pricing blocked); `agents.max_runs_per_day`, `agents.max_tokens_per_run`; owner-only loosening trigger |
+| `20261213000300_entities_funding` | tables `legal_entities`, `funding_programs`, `funding_assessments`; `ventures.legal_entity_id`, `ventures.ownership_notes`; verification and submission guards |
+
+**Totals**, measured on a throwaway PostgreSQL 16 with Supabase-like roles:
+
+| Object | Count |
+|---|---|
+| Tables | 34, RLS on all 34 |
+| RLS policies | 108 |
+| User triggers | 40 |
+| Functions | 19 |
+| `anon` grants | 0 |
+
+**Statements flagged as destructive: none.** The only `drop` statements are `drop trigger if exists` before re-creating the same triggers.
+
+**Compatibility:**
+- Nothing in these migrations creates or replaces objects in Supabase's `auth` schema, except the one documented `after insert` trigger on `auth.users`.
+- The remote `public` schema was checked over HTTPS and has none of these table names, so there is no naming conflict.
+
+## 4. Authentication on Supabase
+
+Current project settings, read live on 2026-12-13:
+- email sign-in on
+- email confirmation **required**
+- anonymous sign-ins off
+- sign-up **open**
+- ES256 signing keys
+
+1. **URL configuration.** In **Authentication → URL Configuration**:
+   - set the *Site URL* to where the app runs (`http://localhost:3000` locally; later, the Vercel domain);
+   - add `http://localhost:3000/auth/callback` to *Redirect URLs*, and later the deployed `/auth/callback`.
+
+   The confirmation email links to `/auth/callback`. That route signs you in, creates your profile and opens onboarding.
+2. **Create the owner account.** Start the app with `.env.local` and use **Create account**, then confirm the email.
+   - Supabase's built-in email sender is for testing only. It is heavily rate-limited, and it may deliver only to your project team's addresses.
+   - Configure your own SMTP only if needed; it may cost money and is not done here.
+3. **Restrict access** before anyone else could find the app. In `.env.local` and Vercel, set either:
+   - `SIGNUP_ALLOWED_EMAILS=<your email>`, or
+   - `SIGNUPS_DISABLED=true` once your account exists.
+
+   Then also turn off sign-ups in Supabase (**Authentication → Sign In / Providers → Allow new users to sign up**).
+4. **Add teammates later.**
+   - They sign up first, or you invite them from the Supabase dashboard, which sends an email.
    - An owner then adds them in **Settings → Members** with a role.
-   - In Supabase mode, VentureOS never creates auth users or handles their passwords.
+   - VentureOS never creates Supabase users, sends invitations or handles their passwords.
 
-Local auth (`SESSION_SECRET`) is refused when `DATABASE_URL` points at Supabase. Use Supabase Auth there.
+Local password accounts are refused when `DATABASE_URL` points at Supabase. Use Supabase Auth there.
 
-## 4. Move existing local data (optional, non-destructive)
+## 5. Move existing local data (optional, needs your approval)
 
 Your local PGlite data stays where it is. Nothing here deletes it.
 
 ```bash
-npm run data:export                      # list organizations in .data/pglite
-npm run data:export -- --org <slug>      # writes .data/exports/<slug>-<time>.json (mode 600; git-ignored)
+VOS_SKIP_ENV_FILE=true npm run data:export                  # list organizations in .data/pglite
+VOS_SKIP_ENV_FILE=true npm run data:export -- --org <slug>  # writes .data/exports/<slug>-<time>.json (git-ignored)
 ```
 
-1. Every user referenced by the export must already exist in Supabase with the **same email**: sign them up first. User ids are re-mapped by email.
-2. Preview the import (dry run). It refuses id or slug clashes, missing users and missing migrations:
+1. **Sign up the users first.** Every user referenced by the export must already exist in Supabase Auth with the **same email**. User ids are re-mapped by email.
+2. **Preview the import** (dry run). It refuses id or slug clashes, missing users and missing migrations:
    ```bash
-   DATABASE_URL='<…>' npm run data:import -- .data/exports/<file>.json
+   npm run data:import -- --file .data/exports/<file>.json
    ```
-3. Apply it. This runs as a single transaction and never overwrites existing rows:
+3. **Apply it.** It runs as one transaction, never overwrites, and is refused if the organization already exists:
    ```bash
-   DATABASE_URL='<…>' npm run data:import -- .data/exports/<file>.json --yes
+   npm run data:import -- --file .data/exports/<file>.json --yes
    ```
+4. **Verify.** Run `npm run supabase:check`, then open the app and compare the counts the import printed.
 
 `--allow-missing-users` imports anyway, setting missing user references to NULL where allowed. Avoid it unless you understand the effect on the audit trail.
 
-## 5. Vercel (only after you approve a public deployment)
+## 6. Backup and recovery
+
+- **Local:** copy the `.data/pglite` directory while the app is stopped. It is the whole database.
+- **Supabase Free:**
+  - no automated point-in-time recovery;
+  - inactive projects are **paused after about a week**, and are restored from the dashboard.
+
+  Take your own logical backups with `pg_dump "$DATABASE_URL" > backup.sql`. This needs PostgreSQL client tools on your computer; use the session-pooler or direct string for `pg_dump`.
+- **Per-workspace JSON:** `data:export` produces a JSON copy of a workspace, for local data only.
+
+## 7. Vercel (only after you approve a deployment)
 
 Readiness has been checked:
-- `next build` passes, and all routes are dynamic.
+- `next build` passes, and every route is dynamic.
 - No `vercel.json` is needed.
 - The app refuses to start on Vercel without `DATABASE_URL`, because PGlite cannot run on serverless.
-- One pooled connection per function instance (`DATABASE_POOL_MAX` defaults to 1 on Vercel).
+- `DATABASE_POOL_MAX` defaults to 1 on Vercel.
 
 Steps for you, when ready:
-1. **Choose a plan.** Hobby is for **non-commercial** evaluation only. For studio or business use, Vercel Pro is $20/month for one deploying seat, plus usage. Upgrading is your decision; nothing here upgrades anything.
-2. **Import the project.** Import the GitHub repository as a **private** project. Framework: Next.js (auto-detected). Build command: `npm run build`.
-3. **Pick the region.** Set the function region close to the Supabase region (**Project → Settings → Functions**).
+1. **Choose a plan.** Hobby is for **non-commercial** evaluation only. For studio or business use, Vercel Pro is $20/month per deploying seat, including $20 of usage. Upgrading is your decision; nothing here upgrades anything.
+2. **Import the project.** Import the GitHub repository as a **private** project. Framework: Next.js (auto-detected).
+3. **Pick the region.** Set the function region close to the Supabase region.
 4. **Set the environment variables** (Production and Preview):
-   - `DATABASE_URL` (transaction pooler, port 6543)
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SIGNUPS_DISABLED=true` once your accounts exist
-   - **Not** `DB_APPLY_LOCAL_SHIM`. **Not** model provider keys, until AI is authorized.
-5. **Run migrations from your machine** (`npm run db:migrate -- --yes`). Deployments never migrate automatically.
-6. **Protect it.** Consider Vercel deployment protection, so previews are not public. Check its availability on your plan.
-7. **Update the Supabase Site URL** to the Vercel domain.
+   - `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `SIGNUPS_DISABLED` / `SIGNUP_ALLOWED_EMAILS`
+   - **Not** the secret key. **Not** `DB_APPLY_LOCAL_SHIM`. **Not** model-provider keys, until AI is authorized.
+5. **Migrations are never run by deployments.** Use section 3.
+6. **Protect previews.** Turn on Vercel deployment protection if your plan offers it.
+7. **Update Supabase.** Add the Vercel domain to the Supabase Site URL and Redirect URLs.
 
-## 6. Runtime requirements
+## 8. Runtime requirements
 
 - Node.js 20+ (tested on 22). Next.js 16 (App Router, Turbopack).
 - Postgres 15+ with Supabase's `auth` schema, or vanilla Postgres plus `DB_APPLY_LOCAL_SHIM=true` (local/CI only).
 - Optional: Python 3.11+ for the agent-runtime scaffold.
 
-## 7. Rollback
+## 9. Rollback
 
-- **Migrations.** All migrations are additive, so rolling the app back to an older commit still works against the newer schema. Nothing is dropped.
-- **Data import.** It is a single transaction: if it fails, nothing is written. To undo a successful import into a fresh project, delete that organization in the Supabase SQL editor. This is a deliberate manual step; the tools never delete data.
+- **Migrations.** All migrations are additive, so rolling the app back to an older commit still works against the newer schema.
+- **Data import.** It is a single transaction: if it fails, nothing is written. To undo a successful import into a fresh project, delete that organization in the SQL editor. This is a deliberate manual step; the tools never delete data.
+- **Return to local.** Remove or rename `.env.local`. PGlite data is untouched throughout.

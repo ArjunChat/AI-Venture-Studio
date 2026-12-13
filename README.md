@@ -50,7 +50,7 @@ Everything is optional; see [.env.example](.env.example) (placeholders only). Co
 |---|---|---|
 | Embedded DB (default) | nothing | PGlite in `.data/pglite`; same migrations and RLS as Supabase |
 | External Postgres / Supabase | `DATABASE_URL` (Supabase: transaction pooler, port 6543) | `npm run db:migrate` previews; `-- --yes` applies; never applied on boot. Tested on PostgreSQL 16 |
-| Supabase Auth | `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (+ `DATABASE_URL`) | **not yet verified against a live project** (no credentials); see [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Supabase Auth | `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (legacy `…_ANON_KEY` accepted) + `DATABASE_URL` | Project reachable and Auth settings checked live (`npm run supabase:check`). The schema is not applied yet; see [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Sign-up restrictions | `SIGNUPS_DISABLED=true` or `SIGNUP_ALLOWED_EMAILS` | close public sign-up once your team exists |
 | Vercel | `DATABASE_URL` required | PGlite cannot run on Vercel; the app refuses to start without it |
 | Local auth (default) | `SESSION_SECRET` in production | scrypt passwords, signed HttpOnly cookie |

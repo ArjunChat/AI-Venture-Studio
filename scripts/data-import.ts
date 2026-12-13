@@ -9,6 +9,7 @@
  * target first, and have every user sign up in the target (Supabase Auth) so
  * accounts can be matched by email.
  */
+import "./load-env";
 import { readFileSync } from "node:fs";
 import { importOrganization, type OrgExport } from "../src/lib/db/transfer";
 

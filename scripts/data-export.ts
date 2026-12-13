@@ -8,6 +8,7 @@
  * The file contains business data but no passwords or secrets; it is written
  * under .data/ (git-ignored). Keep it private.
  */
+import "./load-env";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PGliteDatabase } from "../src/lib/db/pglite";

@@ -16,7 +16,9 @@
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:status": "tsx scripts/db-migrate.ts --status",
     "data:export": "tsx scripts/data-export.ts",
-    "data:import": "tsx scripts/data-import.ts"
+    "data:import": "tsx scripts/data-import.ts",
+    "supabase:check": "tsx scripts/supabase-check.ts",
+    "db:bundle": "tsx scripts/db-bundle.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

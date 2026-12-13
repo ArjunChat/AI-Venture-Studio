@@ -6,6 +6,7 @@ import { getEnv } from "@/lib/config/env";
 import { attempt, type ActionState } from "@/lib/actions";
 import { ORG_COOKIE, SESSION_COOKIE, createSessionToken, sessionCookieOptions } from "@/lib/auth/session";
 import { getSupabaseServerClient } from "@/lib/auth/supabase";
+import { safeRedirectPath } from "@/lib/security/redirect";
 import { getSessionUser, listMemberships } from "@/lib/auth/current";
 import { authenticateLocal, createOrganization, ensureProfile, registerLocalUser, signupAllowed } from "@/lib/services/accounts";
 import { rateLimit } from "@/lib/security/rate-limit";
@@ -14,8 +15,15 @@ import { formDataToObject, signInSchema, signUpSchema } from "@/lib/validation/s
 import { getDb } from "@/lib/db";
 import { parse } from "@/lib/services/base";
 
-function safeNext(next: unknown): string {
-  return typeof next === "string" && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+const safeNext = safeRedirectPath;
+
+/** This request's own origin (scheme + host), or null when it cannot be told. */
+async function requestOrigin(): Promise<string | null> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host || !/^[a-z0-9.\-]+(:\d+)?$/i.test(host)) return null;
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
+  return `${proto === "http" ? "http" : "https"}://${host}`;
 }
 
 async function clientKey(): Promise<string> {
@@ -81,7 +89,13 @@ export async function signUpAction(_prev: ActionState, fd: FormData): Promise<Ac
     const env = getEnv();
     if (env.authMode === "supabase") {
       const supabase = await getSupabaseServerClient();
-      const { data, error } = await supabase.auth.signUp({ email: d.email, password: d.password, options: { data: { full_name: d.fullName } } });
+      const origin = await requestOrigin();
+      const { data, error } = await supabase.auth.signUp({
+        email: d.email,
+        password: d.password,
+        // The confirmation link returns to /auth/callback (add it under Auth -> URL Configuration -> Redirect URLs).
+        options: { data: { full_name: d.fullName }, ...(origin ? { emailRedirectTo: `${origin}/auth/callback?next=/onboarding` } : {}) },
+      });
       if (error) throw validationError(error.message);
       if (!data.session) {
         needsConfirmation = true;

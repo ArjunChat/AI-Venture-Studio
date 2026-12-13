@@ -15,6 +15,7 @@
  *  - Each migration runs in its own transaction; a failure rolls it back.
  * Stop `npm run dev` before targeting local PGlite (single process per directory).
  */
+import "./load-env";
 import path from "node:path";
 import { findDestructiveStatements, pendingMigrations, runMigrations } from "../src/lib/db/migrate";
 import type { Database } from "../src/lib/db/types";

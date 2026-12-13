@@ -1,5 +1,11 @@
 import "server-only";
 import { z } from "zod";
+import {
+  isPrivilegedSupabaseKey,
+  projectRefFromDatabaseUrl,
+  projectRefFromSupabaseUrl,
+  publicSupabaseKey,
+} from "./supabase-keys";
 
 /**
  * Server-side configuration. Read once per process, validated with zod.
@@ -15,6 +21,8 @@ const schema = z.object({
   DB_APPLY_LOCAL_SHIM: z.enum(["true", "false"]).optional(),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20).optional(),
+  /** Current Supabase name for the browser-safe key; preferred over ANON_KEY. */
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20).optional(),
   SESSION_SECRET: z.string().min(32).optional(),
   OPENAI_API_KEY: z.string().min(10).optional(),
   ANTHROPIC_API_KEY: z.string().min(10).optional(),
@@ -53,10 +61,12 @@ export function getEnv(): ServerEnv {
     const names = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
     throw new Error(`Invalid VentureOS configuration for: ${names}. See .env.example.`);
   }
-  const env = parsed.data;
+  const keyProblems = supabaseKeyProblems(parsed.data);
+  // Downstream code reads one name: the browser-safe key, whichever variable held it.
+  const env = { ...parsed.data, NEXT_PUBLIC_SUPABASE_ANON_KEY: publicSupabaseKey(parsed.data) };
   const databaseMode = env.DATABASE_URL ? "postgres" : "pglite";
   const authMode = env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? "supabase" : "local";
-  const problems = configProblems({ ...env, databaseMode, authMode }, { onVercel: !!process.env.VERCEL });
+  const problems = [...keyProblems, ...configProblems({ ...env, databaseMode, authMode }, { onVercel: !!process.env.VERCEL })];
   if (problems.length) throw new Error(problems.join(" "));
   cached = { ...env, databaseMode, authMode };
   return cached;
@@ -95,6 +105,33 @@ export function configProblems(
   }
   if (runtime.onVercel && env.databaseMode === "pglite") {
     out.push("DATABASE_URL is required on Vercel: the embedded PGlite database would live on an ephemeral, per-instance filesystem and lose data.");
+  }
+  return out;
+}
+
+/**
+ * Supabase key / project consistency rules (pure, unit-tested). Messages name
+ * variables and key kinds, never values.
+ */
+export function supabaseKeyProblems(env: {
+  NEXT_PUBLIC_SUPABASE_URL?: string;
+  NEXT_PUBLIC_SUPABASE_ANON_KEY?: string;
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
+  DATABASE_URL?: string;
+}): string[] {
+  const out: string[] = [];
+  for (const name of ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY"] as const) {
+    if (isPrivilegedSupabaseKey(env[name])) {
+      out.push(
+        `${name} holds a Supabase SECRET / service-role key. NEXT_PUBLIC_ variables are sent to every browser and that key bypasses Row Level Security. ` +
+          "Remove it, rotate it in the Supabase dashboard, and use the publishable key instead. This app never needs the secret key.",
+      );
+    }
+  }
+  const urlRef = projectRefFromSupabaseUrl(env.NEXT_PUBLIC_SUPABASE_URL);
+  const dbRef = projectRefFromDatabaseUrl(env.DATABASE_URL);
+  if (urlRef && dbRef && urlRef !== dbRef) {
+    out.push("DATABASE_URL belongs to a different Supabase project than NEXT_PUBLIC_SUPABASE_URL. Auth users and data must live in the same project.");
   }
   return out;
 }

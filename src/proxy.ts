@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isPrivilegedSupabaseKey, publicSupabaseKey } from "@/lib/config/supabase-keys";
 
 /**
  * Lightweight routing guard. Unauthenticated browser requests to app pages are
@@ -9,7 +10,7 @@ import { createServerClient } from "@supabase/ssr";
  * is refreshed here (the documented @supabase/ssr pattern).
  * API routes authenticate themselves and return 401.
  */
-const PUBLIC_PATHS = ["/login", "/signup", "/api/"];
+const PUBLIC_PATHS = ["/login", "/signup", "/api/", "/auth/"];
 
 function redirectToLogin(request: NextRequest) {
   const url = request.nextUrl.clone();
@@ -23,9 +24,13 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseKey = publicSupabaseKey({
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
 
-  if (supabaseUrl && supabaseKey) {
+  // A privileged key here is refused outright (the server config check explains why).
+  if (supabaseUrl && supabaseKey && !isPrivilegedSupabaseKey(supabaseKey)) {
     let response = NextResponse.next({ request });
     const supabase = createServerClient(supabaseUrl, supabaseKey, {
       cookies: {

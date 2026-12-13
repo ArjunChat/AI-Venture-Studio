@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import {
+  classifySupabaseKey,
+  describeDatabaseUrl,
+  isPrivilegedSupabaseKey,
+  projectRefFromDatabaseUrl,
+  projectRefFromSupabaseUrl,
+  publicSupabaseKey,
+} from "@/lib/config/supabase-keys";
+import { supabaseKeyProblems } from "@/lib/config/env";
+import { buildMigrationBundle } from "@/lib/db/bundle";
+import { buildCsp } from "@/lib/security/csp";
+import { safeRedirectPath } from "@/lib/security/redirect";
+
+// Obviously fake fixtures (never real keys).
+const fakeJwt = (role: string) =>
+  ["eyJhbGciOiJIUzI1NiJ9", Buffer.from(JSON.stringify({ role, iss: "test" })).toString("base64url"), "fakesignature"].join(".");
+// Assembled at runtime so no key-shaped literal sits in the repository.
+const fake = (prefix: string) => ["sb", prefix, "TESTONLY", "x".repeat(24)].join("_");
+const PUB = fake("publishable");
+const SECRET = fake("secret");
+
+describe("Supabase key classification", () => {
+  it("recognises every key kind", () => {
+    expect(classifySupabaseKey(PUB)).toBe("publishable");
+    expect(classifySupabaseKey(SECRET)).toBe("secret");
+    expect(classifySupabaseKey(fakeJwt("anon"))).toBe("legacy-anon");
+    expect(classifySupabaseKey(fakeJwt("service_role"))).toBe("legacy-service-role");
+    expect(classifySupabaseKey("garbage")).toBe("unknown");
+    expect(classifySupabaseKey(undefined)).toBe("unknown");
+  });
+  it("flags only RLS-bypassing keys as privileged", () => {
+    expect(isPrivilegedSupabaseKey(SECRET)).toBe(true);
+    expect(isPrivilegedSupabaseKey(fakeJwt("service_role"))).toBe(true);
+    expect(isPrivilegedSupabaseKey(PUB)).toBe(false);
+    expect(isPrivilegedSupabaseKey(fakeJwt("anon"))).toBe(false);
+  });
+  it("prefers the publishable-key variable and falls back to the anon one", () => {
+    expect(publicSupabaseKey({ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: PUB, NEXT_PUBLIC_SUPABASE_ANON_KEY: "x".repeat(30) })).toBe(PUB);
+    expect(publicSupabaseKey({ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "", NEXT_PUBLIC_SUPABASE_ANON_KEY: PUB })).toBe(PUB);
+    expect(publicSupabaseKey({})).toBeUndefined();
+  });
+});
+
+describe("Supabase project refs and connection strings", () => {
+  it("extracts refs", () => {
+    expect(projectRefFromSupabaseUrl("https://abcdef123.supabase.co")).toBe("abcdef123");
+    expect(projectRefFromSupabaseUrl("https://example.com")).toBeNull();
+    expect(projectRefFromDatabaseUrl("postgresql://postgres.abcdef123:pw@aws-0-us-east-1.pooler.supabase.com:6543/postgres")).toBe("abcdef123");
+    expect(projectRefFromDatabaseUrl("postgresql://postgres:pw@db.abcdef123.supabase.co:5432/postgres")).toBe("abcdef123");
+    expect(projectRefFromDatabaseUrl("postgresql://u:pw@localhost:5432/db")).toBeNull();
+  });
+  it("describes connection strings without credentials", () => {
+    const d = describeDatabaseUrl("postgresql://postgres.abc:SuperSecretPw@aws-0-us-east-1.pooler.supabase.com:6543/postgres");
+    expect(d).toEqual({ host: "aws-0-us-east-1.pooler.supabase.com", port: "6543", kind: "transaction-pooler" });
+    expect(JSON.stringify(d)).not.toContain("SuperSecretPw");
+    expect(describeDatabaseUrl("postgresql://postgres.abc:pw@aws-0-us-east-1.pooler.supabase.com:5432/postgres").kind).toBe("session-pooler");
+    expect(describeDatabaseUrl("postgresql://postgres:pw@db.abc.supabase.co:5432/postgres").kind).toBe("direct");
+  });
+});
+
+describe("supabaseKeyProblems", () => {
+  const url = "https://abcdef123.supabase.co";
+  it("accepts a publishable key and a matching database", () => {
+    expect(
+      supabaseKeyProblems({
+        NEXT_PUBLIC_SUPABASE_URL: url,
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: PUB,
+        DATABASE_URL: "postgresql://postgres.abcdef123:pw@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
+      }),
+    ).toEqual([]);
+  });
+  it("refuses a secret or service-role key in a browser variable, without echoing it", () => {
+    for (const bad of [SECRET, fakeJwt("service_role")]) {
+      for (const name of ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY"] as const) {
+        const problems = supabaseKeyProblems({ NEXT_PUBLIC_SUPABASE_URL: url, [name]: bad });
+        expect(problems.join()).toMatch(/SECRET \/ service-role key/);
+        expect(problems.join()).not.toContain(bad);
+      }
+    }
+  });
+  it("refuses a database from another project", () => {
+    const p = supabaseKeyProblems({
+      NEXT_PUBLIC_SUPABASE_URL: url,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: PUB,
+      DATABASE_URL: "postgresql://postgres.zzzz999:pw@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
+    });
+    expect(p.join()).toMatch(/different Supabase project/);
+    expect(p.join()).not.toContain("pw@");
+  });
+});
+
+describe("Supabase SQL bundle", () => {
+  const root = path.resolve(__dirname, "../..");
+  it("matches the migrations (run `npm run db:bundle` after changing a migration)", () => {
+    const committed = readFileSync(path.join(root, "supabase/bundle/initial_schema.sql"), "utf8");
+    expect(committed).toBe(buildMigrationBundle(root));
+  });
+  it("is one guarded transaction without the local-only shim", () => {
+    const b = buildMigrationBundle(root);
+    expect(b.trimStart().split("\n").find((l) => !l.startsWith("--"))).toBe("begin;");
+    expect(b.trimEnd().endsWith("commit;")).toBe(true);
+    expect(b).toContain("supabase_auth_admin");
+    expect(b).not.toContain("LOCAL DEVELOPMENT ONLY");
+    expect(b).not.toMatch(/create\s+table\s+(if\s+not\s+exists\s+)?auth\.users/i);
+  });
+});
+
+describe("Content-Security-Policy", () => {
+  it("locks down production", () => {
+    const csp = buildCsp({ dev: false });
+    for (const d of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "connect-src 'self'", "upgrade-insecure-requests"]) {
+      expect(csp).toContain(d);
+    }
+    expect(csp).not.toContain("unsafe-eval");
+  });
+  it("allows dev tooling only in development", () => {
+    const csp = buildCsp({ dev: true });
+    expect(csp).toContain("'unsafe-eval'");
+    expect(csp).not.toContain("upgrade-insecure-requests");
+  });
+});
+
+describe("safeRedirectPath", () => {
+  it("only allows same-site relative paths", () => {
+    expect(safeRedirectPath("/onboarding")).toBe("/onboarding");
+    for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", "", null, 42]) expect(safeRedirectPath(bad)).toBe("/");
+  });
+});

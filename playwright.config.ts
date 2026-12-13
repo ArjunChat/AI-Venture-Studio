@@ -27,6 +27,6 @@ export default defineConfig({
     timeout: 180_000,
     reuseExistingServer: false,
     // E2E_DATABASE_URL runs the suite against a real Postgres (postgres.js adapter) instead of PGlite.
-    env: { PGLITE_DATA_DIR: ".data/e2e-pglite", DATABASE_URL: process.env.E2E_DATABASE_URL ?? "", NEXT_PUBLIC_SUPABASE_URL: "" },
+    env: { PGLITE_DATA_DIR: ".data/e2e-pglite", DATABASE_URL: process.env.E2E_DATABASE_URL ?? "", NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "", NEXT_PUBLIC_SUPABASE_ANON_KEY: "" },
   },
 });

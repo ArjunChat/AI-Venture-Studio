@@ -148,8 +148,8 @@ What the test suites cover:
 - Rate limiting is in-memory per process.
 - PGlite is single-process. Delete `.data/pglite` to reset local data.
 - The first page load in `next dev` compiles routes on demand and can take several seconds.
-- No Content-Security-Policy header yet.
-- Supabase mode is unverified against a live project.
+- The CSP allows inline scripts; a nonce-based policy is a follow-up.
+- The Supabase schema is not applied yet. The sign-in flow and RLS inside the live project are untested (see "Supabase connection" below).
 - After a failed form submission React resets uncontrolled selects to their initial values (field errors are shown; re-select before resubmitting).
 - The pre-flight check is enforced on the runtime by contract (see SECURITY.md).
 
@@ -163,5 +163,50 @@ What the test suites cover:
 ## Your local data
 `.data/pglite` was **not modified** during Phase 1.5 (only read, for a status check and a read-only export). The next `npm run dev` will apply the four new additive migrations automatically (`npm run db:status` lists them).
 
+## Supabase connection (2026-12-13)
+
+Project `quchgksrnrysrikldsvt` (Free plan).
+
+**Checked live, over HTTPS with the publishable key:**
+- Auth is reachable (GoTrue v2.199).
+- Email sign-in on, email confirmation required, anonymous sign-ins off, sign-up open.
+- ES256 signing keys.
+- No VentureOS tables exist yet, so there are no naming conflicts.
+- An anonymous caller gets no rows from any of the 34 tables.
+
+**Blocked here:**
+- This cloud sandbox's proxy carries HTTPS only, so it cannot open the Postgres connection on port 6543.
+- So **no migration was applied and no data was imported.** Both also need the owner's approval.
+
+**Added:**
+- Key handling:
+  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is supported;
+  - a secret or service-role key in a public variable is refused at startup;
+  - a `DATABASE_URL` from another project is refused.
+- `npm run supabase:check`, a read-only check.
+- CLI scripts read `.env.local`.
+- `supabase/bundle/initial_schema.sql`, a dashboard-SQL-editor path that works from a phone and is guarded.
+- `/auth/callback` for email confirmation.
+- Content-Security-Policy.
+- `tests/integration/security-checklist.test.ts`: anonymous access, cross-org isolation, forged approvals and verifiers, funding guards, owner-only limits and emergency stop, immutable audit, no secrets in errors.
+
+**Tests:**
+
+| Suite | Result |
+|---|---|
+| tsc, eslint | clean |
+| vitest | 151 passed |
+| pytest | 11 passed |
+| Playwright on PGlite | 4 passed |
+| Playwright on the bundle-applied PostgreSQL 16 | 4 passed |
+| `next build` | passes |
+
+The second E2E run removed the `supabase_auth_admin` marker role first. With it present, the app correctly refuses local accounts.
+
 ## Exact stopping point
-Phase 1.5 complete. Everything is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`. Next: the owner creates a Supabase project and follows [DEPLOYMENT.md](DEPLOYMENT.md); see ROADMAP task 1.
+Supabase connection work complete up to the approval gate. Everything is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`.
+
+**Next, waiting for the owner's approval:**
+1. Apply the schema: DEPLOYMENT.md §3, Option A or B.
+2. Create the owner account in Supabase Auth.
+3. Optionally import the Northwind Studio workspace (§5).
