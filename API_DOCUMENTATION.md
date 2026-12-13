@@ -66,6 +66,8 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `POST /approvals` | analyst | Request an approval (always created as `pending`) |
 | `POST /approvals/{id}/decision` | admin | Decide a pending approval |
 | `GET /agents` | viewer | Registry with `liveBlockers` (system prompts are **not** returned) |
+| `POST /agents/{key}/preflight` | analyst | **Required before every live model call.** Body `{ inputTokens, maxOutputTokens?, runId? }` (`key` = agent key or id). Returns `{ decision: "allowed"\|"needs_approval"\|"blocked", blockers[], estimate: { inputTokens, outputTokens, totalTokens, costUsd\|null, isPaid }, agentId, agentKey }`. Audited. Pass `runId` of a run whose `external_spending` approval was approved. |
+| `GET /ai-controls` | viewer | AI execution policy (emergency stop, paid budget, threshold, caps) and usage (paid spend this month, remaining, live runs and blocked pre-flights today) |
 | `GET /agent-runs` | viewer | Run history. Query: `agentId`, `status`, `limit` |
 | `POST /agent-runs` | analyst | Report a run executed by an external runtime |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
@@ -166,4 +168,12 @@ curl -s localhost:3000/api/v1/opportunities -H "authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -d '{"title":"New opportunity","tags":["b2b"]}'
 ```
 
-The Python client in `services/agent-runtime/ventureos_agents/client.py` wraps the token exchange, agent listing and run reporting.
+The Python client in `services/agent-runtime/ventureos_agents/client.py` wraps the token exchange, agent listing, run reporting and the pre-flight check:
+
+```python
+from ventureos_agents.client import VentureOSClient, require_allowed
+client = VentureOSClient("http://localhost:3000"); client.login(email, password)
+require_allowed(client.preflight("market_research", input_tokens=1200, max_output_tokens=800))  # raises unless "allowed"
+```
+
+Funding Intelligence has no API endpoints yet; it is managed in the UI (`/funding`).

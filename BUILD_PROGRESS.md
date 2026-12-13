@@ -4,14 +4,16 @@ _Last updated: 2026-12-13 · branch `claude/upbeat-heisenberg-4jsrzq`_
 
 ## Summary
 
-All of Phase 1 milestones 1–12 is built and tested on a real Postgres engine (embedded PGlite) with row-level security.
+Phase 1 (milestones 1–15) and **Phase 1.5 (cloud infrastructure & capital efficiency)** are built and tested on real Postgres engines (embedded PGlite, and PostgreSQL 16 for the remote path) with row-level security.
 
 | Item | Status |
 |---|---|
-| Supabase | Not connected: no credentials were available |
+| Supabase | Integration hardened and migration path tested on PostgreSQL 16; **not connected to a live project** (no credentials) |
+| Vercel | Build-ready; **not deployed** (requires your approval; Hobby is non-commercial only) |
 | AI agents | Registered and dry-runnable. **No agent performs autonomous work.** |
+| Paid AI | **$0 budget** by default; pre-flight + approval + emergency stop enforced |
 | Model calls | None were made to any provider |
-| LLM fallback | None configured or used |
+| Purchases / upgrades / deployments | None |
 
 ## Milestones
 
@@ -31,7 +33,17 @@ All of Phase 1 milestones 1–12 is built and tested on a real Postgres engine (
 | 12 | REST API v1 | ✅ | `f3bcc76` |
 | 13 | Python agent-runtime scaffold | ✅ | `10ce3a6` |
 | 14 | Testing, lint and production-build fixes | ✅ | `f820ddc` |
-| 15 | Documentation & ADRs | ✅ | this commit |
+| 15 | Documentation & ADRs | ✅ | `97cb727` |
+
+### Phase 1.5
+
+| # | Milestone | Status | Commit |
+|---|---|---|---|
+| 1.5.1 | Supabase hardening (Data-API threat model, grants, guards, profile back-fill, config checks, sign-up controls, safe migration runner) | ✅ | `cb4bd2a` |
+| 1.5.2 | PGlite → Postgres/Supabase data transfer (export, dry-run atomic import) | ✅ | `488c45b` |
+| 1.5.3 | AI spending controls ($0 default, pre-flight, approvals for paid runs, emergency stop, per-agent caps) | ✅ | `e6357a4` |
+| 1.5.4 | Legal entities & Funding Intelligence (unincorporated-ready) | ✅ | `fa4b64c` |
+| 1.5.5 | Deployment, cost and funding docs; Vercel readiness | ✅ | this commit |
 
 ## Functional status
 
@@ -80,9 +92,14 @@ All of Phase 1 milestones 1–12 is built and tested on a real Postgres engine (
   - rate limits
   - 11 endpoints
 
+### Phase 1.5 (verified by tests)
+- **AI execution controls** (Finance): paid budget ($0 default), approval threshold, daily run and token caps, emergency stop (admin engages, owner releases), owner-only loosening enforced by a DB trigger. Agent page shows a worst-case cost estimate and pre-flight decision. `POST /api/v1/agents/{key}/preflight`, `GET /api/v1/ai-controls`; Python `preflight()` / `require_allowed()`.
+- **Funding Intelligence** (`/funding`): applicant entities, programs from official sources, assessments with four honest eligibility states, approval-gated "submitted externally"; automatic withdrawal of verified eligibility when its basis lapses. Ventures link an applicant entity; Finance breaks spend down by venture.
+- **Migration path:** `db:migrate` (dry run / `--yes`, destructive-statement refusal), `db:status`, `data:export`, `data:import` — exercised end-to-end against PostgreSQL 16, including importing a real local organization and running the full E2E suite on it.
+
 ### Partially functional
-- **Supabase Auth / Supabase Postgres.** Implemented following the documented `@supabase/ssr` pattern, and the migrations are Supabase-compatible, but neither has been verified against a live project.
-- **Members in Supabase mode.** Adding members creates local-auth users only. Supabase invitations are not implemented.
+- **Supabase Auth / Supabase Postgres.** Implemented following the documented `@supabase/ssr` pattern; the migrations, RLS and transfer tool run on PostgreSQL 16 with a Supabase-compatible shim, but nothing has been verified against a live Supabase project.
+- **Members in Supabase mode.** Owners add *existing* Supabase users by email; invitations are sent from the Supabase dashboard (not from VentureOS).
 - **Python agent runtime.** The provider interface, registry, run planner, CLI, API client and tests all work. LangGraph is optional and import-guarded. No agent logic exists.
 
 ### Not implemented (by design or deferred)
@@ -98,10 +115,10 @@ All of Phase 1 milestones 1–12 is built and tested on a real Postgres engine (
 |---|---|---|
 | TypeScript | `npm run typecheck` | ✅ clean |
 | ESLint | `npm run lint` | ✅ 0 errors, 0 warnings |
-| Unit (Vitest) | `npm run test:unit` | ✅ 43 passed |
-| Integration (Vitest + PGlite, real RLS) | `npm run test:integration` | ✅ 26 passed |
-| E2E (Playwright) | `npm run test:e2e` | ✅ 2 passed |
-| Python (pytest) | `npm run test:python` | ✅ 9 passed |
+| Unit (Vitest) | `npm run test:unit` | ✅ 68 passed |
+| Integration (Vitest + PGlite, real RLS) | `npm run test:integration` | ✅ 59 passed |
+| E2E (Playwright) | `npm run test:e2e` | ✅ 3 passed (PGlite) · ✅ 3 passed (PostgreSQL 16 via `E2E_DATABASE_URL`) |
+| Python (pytest) | `npm run test:python` | ✅ 11 passed |
 | Production build | `npm run build` | ✅ all user routes dynamic |
 
 What the test suites cover:
@@ -123,13 +140,18 @@ What the test suites cover:
 - Agent run events could appear out of order because they shared the transaction's timestamp. They now use `clock_timestamp()`.
 - Production build tried to prerender authenticated pages. Cookies are now read first, and the auth layout uses `connection()`.
 - The sidebar drawer reset via setState-in-effect, flagged by React lint. It now closes based on the path.
+- (1.5) postgres.js double-encoded a JSON string parameter in the importer (`$1::jsonb` on a string); now `($1::text)::jsonb`. The failed import rolled back atomically.
+- (1.5) `INSERT … ON CONFLICT` fired the AI-policy insert guard against the $0 defaults, so an admin could not engage the emergency stop once a budget existed; the service now updates existing rows.
+- (1.5) The local `auth.uid()` shim raised on empty claims in service context; fixed with an additive local-only shim matching Supabase.
 
 ## Known issues / limitations
 - Rate limiting is in-memory per process.
 - PGlite is single-process. Delete `.data/pglite` to reset local data.
 - The first page load in `next dev` compiles routes on demand and can take several seconds.
 - No Content-Security-Policy header yet.
-- Supabase mode is unverified.
+- Supabase mode is unverified against a live project.
+- After a failed form submission React resets uncontrolled selects to their initial values (field errors are shown; re-select before resubmitting).
+- The pre-flight check is enforced on the runtime by contract (see SECURITY.md).
 
 ## Environment notes
 - This build ran in a cloud container.
@@ -138,5 +160,8 @@ What the test suites cover:
   - Dependencies were installed into the project only.
 - No credentials of any kind were present. None were created, borrowed or requested.
 
+## Your local data
+`.data/pglite` was **not modified** during Phase 1.5 (only read, for a status check and a read-only export). The next `npm run dev` will apply the four new additive migrations automatically (`npm run db:status` lists them).
+
 ## Exact stopping point
-Phase 1 complete. Everything is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`. The next work item is ROADMAP task 1: connect and verify a Supabase project.
+Phase 1.5 complete. Everything is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`. Next: the owner creates a Supabase project and follows [DEPLOYMENT.md](DEPLOYMENT.md); see ROADMAP task 1.

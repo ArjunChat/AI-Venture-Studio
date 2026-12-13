@@ -5,6 +5,7 @@
 - **Defence in depth.** The UI hides what you may not do, services check roles, and Postgres enforces the same rules with RLS and triggers. The database is the final authority.
 - **Least privilege.** Every user request runs as the Postgres role `authenticated`, carrying that user's claims. The service-role path is used only for authentication, migrations and health checks.
 - **Secrets stay server-side.** No API key, database URL or service key is ever sent to the browser. The only `NEXT_PUBLIC_*` values are the Supabase URL and anon key, which are public by design. **The Supabase service-role key is not used anywhere.**
+- **Spend nothing by default.** The paid AI budget is $0 until an owner raises it; every live model call needs a pre-flight decision, and paid calls need human approval (see [COST_STRATEGY.md](COST_STRATEGY.md)).
 - **No irreversible external actions.** Phase 1 has no payment, contract-signing, company-formation, email-sending or other external execution capability. Approvals record decisions only. Model providers are detected but never called.
 
 ## Tenancy and authorization
@@ -20,6 +21,10 @@
 | `approved` / `venture_creation` stages require an approved approval | trigger `guard_opportunity_stage` |
 | `audit_logs` and `approval_history` are append-only (UPDATE/DELETE raise) | trigger `forbid_mutation` + no update/delete policies |
 | Audit rows are written in the same transaction as the change | `services/base.ts#audit` |
+| **Data API threat model** (Phase 1.5): `anon` has no table privileges; `authenticated` cannot TRUNCATE, REFERENCE or TRIGGER; `audit_logs`/`approval_history` reject TRUNCATE; approvals can only be created *pending* and on the requester's own behalf; evidence, entity, program-source and eligibility verifiers must be the signed-in user | `20261213000100_supabase_hardening.sql`, `…000300_entities_funding.sql`; tested by issuing raw SQL as `authenticated` |
+| **AI execution policy**: only owners can raise budgets/caps, relax approval, or release the emergency stop (admins can only tighten / engage) | trigger `guard_ai_policy_change` + service check |
+| **Funding**: "verified eligible" requires verified source + verified applicant + basis; "submitted externally"/"awarded" require an approved `funding_application` approval | trigger `guard_funding_assessment` |
+| Every new table explicitly revokes the default Supabase grants and enables RLS | each Phase 1.5 migration |
 
 Roles: **viewer** (read only) < **analyst** (research, scoring, approval requests, dry runs) < **admin** (decisions, ventures, agents, budgets, costs, scoring framework, settings) < **owner** (members and roles). The map is in `src/lib/auth/permissions.ts`, and unit tests check it.
 
@@ -31,7 +36,12 @@ Roles: **viewer** (read only) < **analyst** (research, scoring, approval request
 - API tokens use a separate audience (`ventureos-api`) with a 1-hour expiry, so a session token cannot be replayed as an API token or the other way round.
 - `SESSION_SECRET` is required in production. In development, a random secret is generated once in `.data/session-secret` (git-ignored, mode 600).
 
-**Supabase mode** uses `@supabase/ssr`. The session is refreshed in `proxy.ts` and verified with `auth.getUser()` on the server. A trigger mirrors `auth.users` into `public.users`.
+**Supabase mode** uses `@supabase/ssr`. The session is refreshed in `proxy.ts` and verified with `auth.getUser()` on the server. A trigger mirrors `auth.users` into `public.users`; sign-in also back-fills a missing profile (`ensureProfile`).
+- VentureOS never creates Supabase auth users or handles their passwords. Owners add *existing* users to the workspace.
+- Local password registration is refused whenever the database is Supabase, and local auth with a Supabase `DATABASE_URL` is a configuration error.
+- **Sign-up control:** `SIGNUPS_DISABLED=true` or an allow-list (`SIGNUP_ALLOWED_EMAILS`). Also disable sign-ups in the Supabase dashboard once accounts exist.
+- **Data API:** VentureOS connects to Postgres directly. Disable the Data API or remove `public` from its exposed schemas (see [DEPLOYMENT.md](DEPLOYMENT.md)). The schema is hardened for it anyway.
+- Supabase's built-in email sender is rate-limited and meant for testing.
 
 **Rate limits** (in-memory, per process):
 
@@ -76,19 +86,25 @@ These are not security controls in the classic sense, but they are integrity req
   - Costs for unpriced models are recorded as unknown, not estimated.
 - **Agents:**
   - Agents are seeded as `not_implemented` and disabled.
-  - Live execution is refused with explicit blockers.
+  - Live execution is refused with explicit blockers; unpriced models can never run live (cost is never guessed).
+- **Funding:**
+  - Programs are "verified" only against an official https source by a named person; unverified programs are shown as leads, never as available funding.
+  - Eligibility uses four honest states and is assessed against the actual applicant entity, never a future structure.
+  - No applications are submitted, signed or represented by the system. No tax IDs or bank details are stored.
 
 ## Secrets handling checklist
 
 - `.env*` is git-ignored except `.env.example`, which contains placeholders only.
-- `.data/` (local DB, dev session secret) is git-ignored.
+- `.data/` (local DB, dev session secret, data exports) is git-ignored. Exports are written with mode 600 and contain no password hashes or credentials.
+- Migration and transfer scripts print only `host:port/db`, never the connection string or password.
 - Integration records store **status only**; credentials are never stored in the database.
 - Logs never include passwords, tokens or keys. Member-creation flows never echo the password back.
 
 ## Known limitations
 
-- Rate limiting is in-memory and per process.
-- Supabase mode has **not been verified against a live project**; no credentials were available. Review `proxy.ts` and RLS against your project before going live.
+- Rate limiting is in-memory and per process (on Vercel each instance counts separately).
+- Supabase mode has **not been verified against a live project**; no credentials were available. Migrations, RLS and the transfer tool were verified on PostgreSQL 16 with the local Supabase shim. Review `proxy.ts` and RLS against your project before going live.
+- The pre-flight check governs the agent runtime by contract: a runtime with its own provider keys could ignore it. Keep provider keys only in the runtime you control, and use provider-side spend limits as a second line.
 - No MFA, password-reset email, or account lockout beyond rate limiting. Local mode cannot send email by design.
 - No Content-Security-Policy yet. Adding one requires nonce support for Next.js inline scripts.
 - Audit logs are append-only for application roles. A database superuser can still alter them, so ship them to external WORM storage for tamper evidence.

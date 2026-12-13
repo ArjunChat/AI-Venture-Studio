@@ -27,7 +27,10 @@ Browser ──► Next.js 16 (App Router, React 19)
          Postgres: tables + CHECK constraints + RLS policies + guard triggers
 
 services/agent-runtime (Python, future LangGraph) ──► /api/v1 (bearer token)
+             POST /agents/{key}/preflight before EVERY model call; POST /agent-runs to report usage
 ```
+
+**Deployment targets.** Local (PGlite, $0) is the default. A hosted copy uses Supabase Postgres through the transaction pooler (port 6543, `prepare: false`, one connection per serverless instance) and Vercel. PGlite cannot run on Vercel, so `getEnv()` refuses to start there without `DATABASE_URL`. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Request lifecycle (a server action)
 
@@ -47,7 +50,9 @@ A service-role connection (`withService`) is used only for authentication (looki
 | `src/lib/config/env.ts` | zod-validated configuration and mode detection (`pglite`/`postgres`, `local`/`supabase`). Errors name variables, never values. |
 | `src/lib/db` | `Database` interface, PGlite and postgres.js adapters, claims, migration runner. |
 | `src/lib/auth` | Password hashing (scrypt), session and API JWTs (jose), current-user resolution, role → permission map. |
-| `src/lib/services` | All reads and writes. One module per domain: opportunities, evidence, scoring, approvals, ventures, agents, finance, audit, settings, accounts, dashboard. |
+| `src/lib/services` | All reads and writes. One module per domain: opportunities, evidence, scoring, approvals, ventures, agents, **ai-controls**, finance, **funding**, audit, settings, accounts, dashboard. |
+| `src/lib/domain/execution-policy.ts` | Pure pre-flight rules: emergency stop, readiness, token/daily caps, worst-case cost, $0 paid budget, limits, approval. Unit-tested. |
+| `src/lib/db/migrate.ts`, `src/lib/db/transfer.ts` | Migration runner (with a destructive-statement scanner and read-only status) and organization export/import between databases. |
 | `src/lib/domain` | Shared vocabularies (kept in sync with SQL CHECKs by a test) and the pure scoring engine. |
 | `src/lib/agents/providers.ts` | Provider-independent `ModelProvider` interface. Phase 1: configuration detection only; `complete()` throws. |
 | `src/lib/api/http.ts` | API authentication, CSRF origin check, rate limits, JSON parsing, error mapping. |
@@ -73,14 +78,24 @@ The DB trigger `guard_opportunity_stage` rejects `approved` and `venture_creatio
 
 The UI always shows the caveat that a score is judgement, not validation.
 
-**Agent runs.** A run is either `dry_run` (zero cost, exercises the run, event and audit plumbing) or `live`. Live is refused while any blocker exists:
-- the agent is not implemented
-- it is disabled
-- no provider or model is set
-- the provider is not configured
-- a hard budget limit has been reached
+**Agent runs.** A run is either `dry_run` or `live`. A dry run costs nothing and exercises the run, event and audit plumbing. The **web app never calls a model.**
 
-In Phase 1 every agent is `not_implemented`, so live runs are always refused. External runtimes can report runs through `POST /api/v1/agent-runs`. A cost is computed only if the model has a price in `model_pricing`; otherwise the cost is recorded as unknown, never guessed.
+A live request goes through `evaluatePreflight()`, which gathers the policy, pricing, usage and limits, then applies the pure `preflight()` rules. It returns one of:
+- `blocked`: refused with reasons.
+- `needs_approval`: a queued live run plus an `external_spending` approval linked through `approvals.agent_run_id`.
+- `allowed`: a queued live run for the runtime.
+
+The runtime must call the pre-flight endpoint again immediately before each model call, passing `runId` once approved. A paid call is blocked while the paid AI budget is $0, which is the default. Every agent is still `not_implemented`, so live runs remain refused. External runtimes can report runs through `POST /api/v1/agent-runs`. A cost is computed only if the model has a price in `model_pricing`; otherwise the cost is recorded as unknown, never guessed.
+
+**Funding.** Programs (as stated by official sources) and assessments (per venture and actual applicant entity) live in `funding_programs`, `funding_assessments` and `legal_entities`. The service and DB triggers together keep "verified" claims honest:
+- a verified source needs an https URL and the signed-in verifier;
+- verified eligibility needs a verified source, a verified applicant and a written basis;
+- lapses downgrade assessments automatically;
+- "submitted externally" requires an approved `funding_application` approval.
+
+Nothing is ever submitted by the system. See [FUNDING_INTELLIGENCE_PLAN.md](FUNDING_INTELLIGENCE_PLAN.md).
+
+**Organizations and ventures.** A workspace (organization) holds many ventures. Venture costs are kept separate through `cost_events.venture_id`. Each venture can name its applicant legal entity. No corporate structure is assumed, so a future holding company is just another `legal_entities` row when it actually exists.
 
 **Budget.** Cost events roll up into the current month. When spend crosses a limit's alert threshold, the service writes a `budget.threshold_crossed` audit event, and the UI shows an alert.
 
@@ -92,7 +107,7 @@ Every authenticated page is dynamic. `cacheComponents` is off. Pages read cookie
 
 | Layer | Tool | Scope |
 |---|---|---|
-| Unit | Vitest | scoring engine, permissions, rate limiter, formatting, TS ↔ SQL vocabulary sync |
-| Integration | Vitest + in-memory PGlite | real migrations and RLS: tenancy isolation, role enforcement, approval gate, append-only logs, full workflow |
-| E2E | Playwright | signup → opportunity → evidence → score → approval → venture → audit, against a throwaway DB |
+| Unit | Vitest | scoring engine, pre-flight rules, permissions, rate limiter, formatting, deployment config checks, migration scanner, TS ↔ SQL vocabulary sync |
+| Integration | Vitest + in-memory PGlite | real migrations and RLS: tenancy isolation, role enforcement, approval gate, append-only logs, Data-API threat model (direct SQL as `authenticated`), AI controls, funding guards, export/import |
+| E2E | Playwright | core workflow plus AI controls and funding, against a throwaway PGlite, or real Postgres via `E2E_DATABASE_URL` |
 | Python | pytest | agent-runtime scaffold |

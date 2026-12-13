@@ -6,5 +6,8 @@
 | [002](002-rls-via-role-switching.md) | Enforce RLS on every request by switching to the `authenticated` role with JWT claims | Accepted |
 | [003](003-dynamic-rendering.md) | All authenticated pages render dynamically; `cacheComponents` off | Accepted |
 | [004](004-local-auth-fallback.md) | Local email/password auth when Supabase Auth is not configured | Accepted |
-| [005](005-agents-dry-run-only.md) | Agents are registered and dry-runnable only; no model calls in Phase 1 | Accepted |
+| [005](005-agents-dry-run-only.md) | Agents are registered and dry-runnable only; no model calls in Phase 1 | Accepted (extended by 007) |
 | [006](006-api-auth-and-csrf.md) | API: bearer tokens with separate audience; Origin check for cookie writes | Accepted |
+| [007](007-ai-spending-preflight.md) | Paid AI is $0 until authorized; pre-flight before every live call; owner-only loosening | Accepted |
+| [008](008-funding-intelligence-honesty.md) | Funding Intelligence records verified facts only and never applies | Accepted |
+| [009](009-unincorporated-entity-model.md) | Explicit legal-entity model; no corporate structure assumed | Accepted |

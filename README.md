@@ -2,6 +2,8 @@
 
 An operating system for an AI-native venture studio. VentureOS takes a business opportunity from first capture, through research, evidence, scoring and a **human approval gate**, into a venture portfolio. It also keeps a registry of AI agents, their execution history, costs against a budget, and an append-only audit trail.
 
+> **Phase 1.5 (cloud & capital efficiency):** AI spending controls with a **$0 paid-AI default**, a pre-flight check and emergency stop; a Funding Intelligence module that is honest about eligibility for an **unincorporated** studio; Supabase hardening, a safe PGlite→Postgres migration path and Vercel readiness. Nothing is deployed and nothing is purchased. See [DEPLOYMENT.md](DEPLOYMENT.md), [COST_STRATEGY.md](COST_STRATEGY.md) and [FUNDING_INTELLIGENCE_PLAN.md](FUNDING_INTELLIGENCE_PLAN.md).
+>
 > **Phase 1 status:** the core platform is functional end-to-end on a real Postgres database (embedded PGlite locally) with row-level security. **No AI agent performs autonomous work yet.** Agents are registered and can be *dry-run* to test the plumbing; live execution is blocked until an agent is implemented and a model provider is configured. See [BUILD_PROGRESS.md](BUILD_PROGRESS.md).
 
 ## Quick start
@@ -16,7 +18,8 @@ npm run dev            # http://localhost:3000
 There is nothing to configure. On first request the app creates an embedded Postgres database (PGlite) in `.data/pglite` and applies the migrations. Open the app, choose **Create account**, and name your studio. You become its **owner**, and the organization is seeded with:
 - the 12-dimension scoring framework
 - 8 registered (unimplemented) agents
-- a $1,000/month budget with an 80% alert
+- a $1,000/month organization spending limit with an 80% alert (a tracking limit, not an AI authorization)
+- AI execution controls at safe defaults: **paid AI budget $0**, approval required for any paid call
 
 ### Production build (local)
 
@@ -46,12 +49,16 @@ Everything is optional; see [.env.example](.env.example) (placeholders only). Co
 | Mode | How to enable | Notes |
 |---|---|---|
 | Embedded DB (default) | nothing | PGlite in `.data/pglite`; same migrations and RLS as Supabase |
-| External Postgres / Supabase | `DATABASE_URL` | run `npm run db:migrate` once; migrations are never applied on boot |
-| Supabase Auth | `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (+ `DATABASE_URL`) | **not yet verified against a live project** |
+| External Postgres / Supabase | `DATABASE_URL` (Supabase: transaction pooler, port 6543) | `npm run db:migrate` previews; `-- --yes` applies; never applied on boot. Tested on PostgreSQL 16 |
+| Supabase Auth | `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (+ `DATABASE_URL`) | **not yet verified against a live project** (no credentials); see [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Sign-up restrictions | `SIGNUPS_DISABLED=true` or `SIGNUP_ALLOWED_EMAILS` | close public sign-up once your team exists |
+| Vercel | `DATABASE_URL` required | PGlite cannot run on Vercel; the app refuses to start without it |
 | Local auth (default) | `SESSION_SECRET` in production | scrypt passwords, signed HttpOnly cookie |
 | Model providers | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, … | Phase 1 only *detects* them; no API calls are made |
 
-**Reset the local database:** stop the server, then delete `.data/pglite`.
+**Back up / move local data:** `npm run data:export -- --org <slug>` writes a JSON export to `.data/exports/`; `npm run data:import` loads it into another Postgres (dry run unless `--yes`). See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+**Reset the local database:** stop the server, then delete `.data/pglite` (this destroys local data; export first).
 
 ## What's in the box
 
@@ -63,10 +70,11 @@ Everything is optional; see [.env.example](.env.example) (placeholders only). Co
 | Evidence Library | Evidence classified as **verified fact / unverified claim / assumption / hypothesis**; verified facts require a source URL and record the verifier |
 | Opportunity Scoring | Configurable weighted framework, comparison matrix, evidence-gap analysis; every score shows "not proof of validation" |
 | Human Approvals | Request → decide (approve / reject / request changes) with immutable history; the DB blocks approval stages without an approved request |
-| Venture Portfolio | Ventures created only from approved opportunities; unreported metrics show "Not reported", never zero |
-| Agent Command Center | Agent registry, configuration, tasks, dry runs; live-run blockers listed honestly |
+| Venture Portfolio | Ventures created only from approved opportunities; unreported metrics show "Not reported", never zero; optional applicant legal entity per venture |
+| Funding Intelligence | Non-dilutive programs from official sources; eligibility per venture and *actual* applicant (verified / potential / requires confirmation / ineligible); the DB blocks unverified "verified" claims and submissions without approval |
+| Agent Command Center | Agent registry, configuration, tasks, dry runs; per-run cost estimate and pre-flight decision; live runs are queued (or sent for approval) only after pre-flight |
 | Agent Execution History | Every run with its event log, output and linked costs |
-| Finance & Cost Monitoring | Monthly budget, threshold alerts, cost events, model pricing |
+| Finance & Cost Monitoring | Monthly budget, threshold alerts, cost events by provider / category / agent / venture, model pricing, **AI execution controls** (paid budget, approval threshold, daily/tokens caps, emergency stop) |
 | Activity & Audit Logs | Append-only, filterable, with field-level diffs |
 | Settings | Organization, members and roles, profile, integration status |
 
@@ -74,6 +82,9 @@ There is also a versioned REST API at `/api/v1` ([API_DOCUMENTATION.md](API_DOCU
 
 ## Documentation
 
+- [DEPLOYMENT.md](DEPLOYMENT.md): Supabase + Vercel setup, credentials, data migration
+- [COST_STRATEGY.md](COST_STRATEGY.md): $0–$50/month plan and AI spending controls
+- [FUNDING_INTELLIGENCE_PLAN.md](FUNDING_INTELLIGENCE_PLAN.md): funding module and strategy
 - [ARCHITECTURE.md](ARCHITECTURE.md): system design and request lifecycle
 - [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md): tables, constraints, RLS, guards
 - [SECURITY.md](SECURITY.md): threat model and controls
@@ -86,7 +97,7 @@ There is also a versioned REST API at `/api/v1` ([API_DOCUMENTATION.md](API_DOCU
 
 ```
 src/app/(auth)        login / signup
-src/app/(app)         the 12 application sections
+src/app/(app)         the application sections
 src/app/api/v1        REST API
 src/components        UI kit, shell, forms
 src/lib/db            database adapters (PGlite / postgres.js), migrations runner
@@ -96,5 +107,6 @@ src/lib/domain        vocabularies and the scoring engine
 supabase/migrations   SQL schema + RLS (source of truth)
 db/local              local-only Supabase compatibility shim
 services/agent-runtime  Python agent runtime scaffold
+scripts/              db:migrate / db:status, data:export / data:import
 tests/                unit, integration, e2e
 ```

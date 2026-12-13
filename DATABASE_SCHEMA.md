@@ -6,6 +6,10 @@ The source of truth is SQL in [`supabase/migrations`](supabase/migrations):
 |---|---|
 | `20261212000100_core_schema.sql` | Tables, constraints, indexes, `updated_at` triggers |
 | `20261212000200_security_rls.sql` | Role helpers, sign-up/org bootstrap, integrity guards, grants, RLS policies |
+| `20261213000100_supabase_hardening.sql` | Phase 1.5: Data-API hardening (grants, TRUNCATE guards, verifier/requester guards), profile back-fill |
+| `20261213000200_ai_execution_controls.sql` | Phase 1.5: `ai_execution_policies`, per-agent run/token caps, owner-only loosening trigger |
+| `20261213000300_entities_funding.sql` | Phase 1.5: `legal_entities`, `ventures.legal_entity_id`, `funding_programs`, `funding_assessments` and their guards |
+| `db/local/001_auth_claims_empty_fix.sql` | **Local only.** Makes `auth.uid()`/`auth.role()` tolerate empty claims, matching Supabase |
 | `db/local/000_supabase_compat.sql` | **Local only.** Recreates the `auth` schema, `auth.uid()`, `auth.users` and the `anon` / `authenticated` / `service_role` roles so the same migrations run on PGlite or vanilla Postgres. Never applied to Supabase. |
 
 The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_migrations`. Each migration runs in its own transaction.
@@ -13,7 +17,9 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 | Database | When migrations run |
 |---|---|
 | PGlite | Automatically on boot |
-| Remote | Only explicitly: `npm run db:migrate`, or `supabase db push` |
+| Remote | Only explicitly: `npm run db:migrate` (dry run) then `npm run db:migrate -- --yes`; `npm run db:status` is read-only |
+
+**All migrations are additive.** The runner scans for destructive statements (DROP TABLE/SCHEMA/DATABASE, TRUNCATE, DELETE FROM, DROP COLUMN) and refuses them unless `--allow-destructive` is passed; a unit test asserts no shipped migration contains one.
 
 ## Conventions
 
@@ -80,6 +86,20 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 | `cost_events` | Every recorded cost | `occurred_at`, `cost_category`, `provider`, `model`, `usage_type`, tokens, `cost_usd`, `is_estimate`, `source` (manual/agent_run/import), links |
 | `spending_limits` | Budgets ($1,000/month org limit seeded) | `scope` (organization/provider/cost_category), `scope_value`, `period` (monthly), `limit_usd`, `alert_threshold_pct`, `is_hard_limit` |
 
+### AI execution controls (Phase 1.5)
+| Table | Purpose | Key columns |
+|---|---|---|
+| `ai_execution_policies` | One row per org (missing row = the same safe defaults) | `emergency_stop`, `emergency_stop_reason`, `paid_monthly_budget_usd` (**default 0**), `require_approval_for_paid_calls` (default true), `approval_threshold_usd` (0), `daily_run_limit` (20), `max_tokens_per_run` (8000), `updated_by` |
+| `agents` (added columns) | Per-agent caps; NULL = inherit | `max_runs_per_day`, `max_tokens_per_run` |
+
+### Legal entities & funding (Phase 1.5)
+| Table | Purpose | Key columns |
+|---|---|---|
+| `legal_entities` | The actual applicant (may be an unincorporated founder). **No tax IDs / bank details.** | `entity_type`, `status` (planned/unincorporated/forming/registered/dissolved), jurisdiction, `principal_location`, `is_for_profit` (NULL = unknown), `us_ownership_pct`, `employee_count`, ownership & control notes, `details_verified_by/at`, `verification_basis` |
+| `ventures` (added columns) | Applicant link | `legal_entity_id` (composite FK, ON DELETE SET NULL), `ownership_notes` |
+| `funding_programs` | Program terms as stated by the official source | `program_type` (12 types), `official_url` (https only), amounts, `takes_equity`, `deadline`, eligibility / structure / ownership / geography / use-of-funds / matching / reporting requirements, `source_status` (unverified/verified/outdated), `source_verified_by/at`, `source_note` |
+| `funding_assessments` | Program × venture/applicant | `eligibility_status` (not_assessed/potentially_eligible/needs_confirmation/verified_eligible/ineligible), rationale, open questions, `eligibility_basis`, `eligibility_verified_by/at`, `priority`, `application_status` (identified … submitted_externally/awarded …), `approval_id`, next action |
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|
@@ -87,7 +107,7 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 | `integrations` | Integration **status** only, with no secrets | `provider`, `enabled`, `config` (non-secret), `notes` |
 | `system_settings` | Per-org key/value settings | e.g. `approvals.allow_self_approval`, `currency` |
 
-## Functions and triggers (migration 0200)
+## Functions and triggers
 
 | Name | Kind | Purpose |
 |---|---|---|
@@ -99,6 +119,11 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 | `app.protect_last_owner` | trigger | An org always keeps an owner |
 | `app.guard_approval_decision` / `guard_approval_insert` | triggers | Decision rules, as described in [SECURITY.md](SECURITY.md) |
 | `app.guard_opportunity_stage` | trigger | Human approval gate for `approved` / `venture_creation` |
+| `app.guard_evidence_verifier` | trigger (hardening) | Evidence verifier must be the signed-in user |
+| statement `before truncate` triggers | trigger (hardening) | `audit_logs` / `approval_history` cannot be truncated |
+| `app.guard_ai_policy_change` | trigger (AI controls) | Only owners loosen AI limits or release the emergency stop; stamps `updated_by` |
+| `app.guard_entity_verifier`, `app.guard_funding_program` | triggers (funding) | Verifiers must be the signed-in user |
+| `app.guard_funding_assessment` | trigger (funding) | Verified eligibility needs verified source + verified applicant; submissions need an approved `funding_application` approval |
 
 ## RLS summary
 
@@ -106,6 +131,9 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 |---|---|---|---|
 | Research: opportunities, categories, tags, assumptions, competitors, evidence, research docs, scores, agent runs/tasks, approvals, cost events, documents | member | analyst+ | analyst+ on deletable link/child tables |
 | Configuration: score dimensions, agents, model pricing, spending limits, integrations, system settings, ventures | member | admin+ | admin+ (pricing, limits) |
+| `ai_execution_policies` | member | admin+ (loosening: owner, via trigger) | never |
+| `legal_entities` | member | admin+ | admin+ |
+| `funding_programs`, `funding_assessments` | member | analyst+ | admin+ |
 | `user_roles` | member | owner | owner |
 | `audit_logs`, `approval_history` | member | own actor only | never |
 
@@ -118,5 +146,7 @@ There is no global demo data. Each organization is seeded at creation with:
 - 8 agent definitions (disabled, `not_implemented`)
 - the organization spending limit ($1,000/month, 80% alert)
 - default settings and integration status rows
+
+No AI policy row is created (the defaults apply: $0 paid AI). No funding programs or legal entities are seeded.
 
 Everything else comes from users.
