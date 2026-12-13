@@ -27,6 +27,40 @@ export function loadMigrations(rootDir: string, applyLocalShim: boolean): Migrat
   return files;
 }
 
+const DESTRUCTIVE = [
+  /\bdrop\s+table\b/i,
+  /\bdrop\s+schema\b/i,
+  /\btruncate\s+(table\s+)?[a-z_."]+/i,
+  /\bdelete\s+from\b/i,
+  /\balter\s+table\b[^;]*\bdrop\s+column\b/i,
+  /\bdrop\s+database\b/i,
+];
+
+/**
+ * Data-destroying statements in a migration (comments ignored). Statement-level
+ * TRUNCATE *triggers* ("before truncate on") are not destructive.
+ */
+export function findDestructiveStatements(sql: string): string[] {
+  const code = sql.replace(/--[^\n]*/g, "").replace(/before\s+truncate\s+on/gi, "");
+  return code
+    .split(";")
+    .map((st) => st.trim())
+    .filter((st) => DESTRUCTIVE.some((re) => re.test(st)))
+    .map((st) => st.replace(/\s+/g, " ").slice(0, 120));
+}
+
+/** Migrations not yet recorded in app.schema_migrations (read-only). */
+export async function pendingMigrations(db: Database, opts: Pick<MigrationOptions, "rootDir" | "applyLocalShim">): Promise<MigrationFile[]> {
+  const rootDir = opts.rootDir ?? process.cwd();
+  const exists = await db.withService((tx) =>
+    tx.query<{ t: string | null }>("select to_regclass('app.schema_migrations')::text as t"),
+  );
+  const applied = exists[0]?.t
+    ? new Set((await db.withService((tx) => tx.query<{ version: string }>("select version from app.schema_migrations"))).map((r) => r.version))
+    : new Set<string>();
+  return loadMigrations(rootDir, opts.applyLocalShim).filter((m) => !applied.has(m.version));
+}
+
 /**
  * Applies pending migrations in order, each in its own transaction, recording
  * them in app.schema_migrations. Idempotent.

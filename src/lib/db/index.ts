@@ -14,7 +14,10 @@ async function create(): Promise<Database> {
   if (env.databaseMode === "postgres") {
     const { PostgresDatabase } = await import("./postgres");
     // Remote databases are migrated explicitly (npm run db:migrate / supabase db push), never on boot.
-    return new PostgresDatabase(env.DATABASE_URL!);
+    // Serverless platforms run many small instances: keep each pool tiny and
+    // use Supabase's transaction pooler (port 6543) so connections are shared.
+    const max = env.DATABASE_POOL_MAX ?? (process.env.VERCEL ? 1 : 10);
+    return new PostgresDatabase(env.DATABASE_URL!, { max });
   }
   const { PGliteDatabase } = await import("./pglite");
   const dir = path.resolve(/*turbopackIgnore: true*/ process.cwd(), env.PGLITE_DATA_DIR);

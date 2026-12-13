@@ -18,9 +18,9 @@ export class PostgresDatabase implements Database {
   readonly kind = "postgres" as const;
   private readonly sql: Sql;
 
-  constructor(url: string) {
+  constructor(url: string, opts: { max?: number } = {}) {
     this.sql = postgres(url, {
-      max: 10,
+      max: opts.max ?? 10,
       idle_timeout: 30,
       // Supabase's transaction pooler (port 6543) does not support prepared statements.
       prepare: false,
@@ -38,6 +38,12 @@ export class PostgresDatabase implements Database {
 
   async withService<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
     return (await this.sql.begin(async (tx) => fn(wrap(tx)))) as T;
+  }
+
+  /** True when connected to a Supabase project (its auth service role exists). */
+  async isSupabase(): Promise<boolean> {
+    const rows = await this.sql`select exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') as s`;
+    return !!rows[0]?.s;
   }
 
   async exec(script: string) {

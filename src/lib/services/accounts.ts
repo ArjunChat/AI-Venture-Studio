@@ -1,8 +1,9 @@
 import { getDb } from "@/lib/db";
+import { getEnv } from "@/lib/config/env";
 import type { AuthContext } from "@/lib/auth/types";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "@/lib/auth/password";
 import { conflict, forbidden, notFound, validationError } from "@/lib/errors";
-import { memberSchema, organizationSchema, roleChangeSchema, signUpSchema, uuid } from "@/lib/validation/schemas";
+import { existingMemberSchema, memberSchema, organizationSchema, roleChangeSchema, signUpSchema, uuid } from "@/lib/validation/schemas";
 import { asUser, audit, authorize, one, parse } from "./base";
 
 /**
@@ -10,10 +11,14 @@ import { asUser, audit, authorize, one, parse } from "./base";
  * Supabase Auth user); the on_auth_user_created trigger creates the profile.
  */
 export async function registerLocalUser(input: unknown): Promise<{ id: string; email: string }> {
+  assertLocalAuth();
   const d = parse(signUpSchema, input);
   const hash = await hashPassword(d.password);
   const db = await getDb();
   return db.withService(async (tx) => {
+    // Defence in depth: never write local accounts into Supabase's managed auth schema.
+    const supabase = await one<{ s: boolean }>(tx, `select exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') as s`);
+    if (supabase?.s) throw forbidden("Local accounts cannot be created in a Supabase database. Configure Supabase Auth.");
     const existing = await one<{ id: string }>(tx, `select id from auth.users where lower(email) = $1`, [d.email]);
     if (existing) throw conflict("An account with this email already exists.");
     const row = await one<{ id: string }>(
@@ -23,6 +28,37 @@ export async function registerLocalUser(input: unknown): Promise<{ id: string; e
     );
     return { id: row!.id, email: d.email };
   });
+}
+
+function assertLocalAuth() {
+  if (getEnv().authMode !== "local") throw forbidden("This action is only available with local authentication.");
+}
+
+/**
+ * Sign-up policy for deployed instances: SIGNUPS_DISABLED=true closes sign-up;
+ * SIGNUP_ALLOWED_EMAILS ("a@x.com, @studio.com") restricts it. Unset = open.
+ */
+export function signupAllowed(email: string, env: { SIGNUPS_DISABLED?: string; SIGNUP_ALLOWED_EMAILS?: string }): boolean {
+  if (env.SIGNUPS_DISABLED === "true") return false;
+  const list = (env.SIGNUP_ALLOWED_EMAILS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!list.length) return true;
+  const e = email.trim().toLowerCase();
+  return list.some((entry) => (entry.startsWith("@") ? e.endsWith(entry) : e === entry));
+}
+
+/**
+ * SUPABASE MODE: make sure a profile exists for an authenticated Supabase user
+ * (e.g. users created before the migrations ran). Idempotent.
+ */
+export async function ensureProfile(user: { id: string; email: string }): Promise<void> {
+  const db = await getDb();
+  await db.withService((tx) =>
+    tx.query(
+      `insert into public.users (id, email) select $1, lower($2)
+        where not exists (select 1 from public.users where id = $1 or email = lower($2))`,
+      [user.id, user.email],
+    ),
+  );
 }
 
 /** LOCAL AUTH MODE ONLY. Constant-ish time: always runs scrypt. */
@@ -105,6 +141,7 @@ export async function listMembers(ctx: AuthContext): Promise<Member[]> {
  */
 export async function addMemberLocal(ctx: AuthContext, input: unknown): Promise<void> {
   authorize(ctx, "members.manage");
+  assertLocalAuth();
   const d = parse(memberSchema, input);
   const db = await getDb();
   let userId: string;
@@ -119,6 +156,25 @@ export async function addMemberLocal(ctx: AuthContext, input: unknown): Promise<
     if (already) throw conflict("This person is already a member.");
     await tx.query(`insert into public.user_roles (organization_id, user_id, role) values ($1, $2, $3)`, [ctx.orgId, userId, d.role]);
     await audit(tx, ctx, { action: "member.added", entityType: "user", entityId: userId, summary: `Added ${d.email} as ${d.role}` });
+  });
+}
+
+/**
+ * SUPABASE MODE: add someone who already has an account (they sign up first,
+ * or are invited from the Supabase dashboard). No credentials are handled here.
+ */
+export async function addExistingMember(ctx: AuthContext, input: unknown): Promise<void> {
+  authorize(ctx, "members.manage");
+  const d = parse(existingMemberSchema, input);
+  const db = await getDb();
+  // Lookup by exact email only (RLS hides users outside shared orgs).
+  const user = await db.withService((tx) => one<{ id: string }>(tx, `select id from public.users where email = $1`, [d.email]));
+  if (!user) throw validationError("No account exists for that email yet. Ask them to sign up first, then add them.");
+  await asUser(ctx, async (tx) => {
+    const already = await one(tx, `select 1 from public.user_roles where organization_id = $1 and user_id = $2`, [ctx.orgId, user.id]);
+    if (already) throw conflict("This person is already a member.");
+    await tx.query(`insert into public.user_roles (organization_id, user_id, role) values ($1, $2, $3)`, [ctx.orgId, user.id, d.role]);
+    await audit(tx, ctx, { action: "member.added", entityType: "user", entityId: user.id, summary: `Added ${d.email} as ${d.role}` });
   });
 }
 

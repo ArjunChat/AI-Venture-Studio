@@ -58,6 +58,7 @@ export const memberSchema = z.object({
   role: z.enum(values(ROLES)),
   password: passwordSchema,
 });
+export const existingMemberSchema = z.object({ email: emailSchema, role: z.enum(values(ROLES)) });
 export const roleChangeSchema = z.object({ userId: uuid, role: z.enum(values(ROLES)) });
 
 // ---------------------------------------------------------------------------

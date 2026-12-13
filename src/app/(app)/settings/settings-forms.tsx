@@ -49,6 +49,20 @@ export function AddMemberForm({ action }: { action: Action }) {
   );
 }
 
+/** Supabase mode: grant a role to someone who already has an account. */
+export function AddExistingMemberForm({ action }: { action: Action }) {
+  const [state, formAction] = useActionState(action, {});
+  const s = state;
+  return (
+    <form action={formAction} key={state.ok ? state.nonce : undefined} className="grid gap-3 sm:grid-cols-2">
+      <div className="sm:col-span-2"><FormStatus state={state} /></div>
+      <Field label="Email" htmlFor="x-email" error={fe(s, "email")} required hint="They must have signed up already."><Input id="x-email" name="email" type="email" required defaultValue={v(s, "email")} /></Field>
+      <Field label="Role" htmlFor="x-role"><Select id="x-role" name="role" defaultValue={v(s, "role", "analyst")}>{ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</Select></Field>
+      <div className="flex justify-end sm:col-span-2"><SubmitButton size="sm">Add member</SubmitButton></div>
+    </form>
+  );
+}
+
 export function RoleSelect({ action, current, disabled }: { action: Action; current: string; disabled?: boolean }) {
   const [state, formAction] = useActionState(action, {});
   return (

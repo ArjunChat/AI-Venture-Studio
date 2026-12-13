@@ -25,6 +25,11 @@ const schema = z.object({
   LANGFUSE_PUBLIC_KEY: z.string().optional(),
   LANGFUSE_SECRET_KEY: z.string().optional(),
   LANGFUSE_HOST: z.string().url().optional(),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).optional(),
+  /** "true" closes self-service sign-up (existing members still sign in). */
+  SIGNUPS_DISABLED: z.enum(["true", "false"]).optional(),
+  /** Comma-separated emails and/or "@domain" entries allowed to sign up. */
+  SIGNUP_ALLOWED_EMAILS: z.string().max(4000).optional(),
 });
 
 export type ServerEnv = z.infer<typeof schema> & {
@@ -51,16 +56,47 @@ export function getEnv(): ServerEnv {
   const env = parsed.data;
   const databaseMode = env.DATABASE_URL ? "postgres" : "pglite";
   const authMode = env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? "supabase" : "local";
-  if (authMode === "supabase" && databaseMode !== "postgres") {
-    throw new Error(
-      "Supabase Auth requires DATABASE_URL (the Supabase Postgres connection string) so that data lives in the same project.",
-    );
-  }
-  if (env.NODE_ENV === "production" && authMode === "local" && !env.SESSION_SECRET) {
-    throw new Error("SESSION_SECRET (32+ chars) is required in production when using local authentication.");
-  }
+  const problems = configProblems({ ...env, databaseMode, authMode }, { onVercel: !!process.env.VERCEL });
+  if (problems.length) throw new Error(problems.join(" "));
   cached = { ...env, databaseMode, authMode };
   return cached;
+}
+
+/** True when a Postgres URL points at a Supabase-hosted database. */
+export function isSupabaseHostedUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host.endsWith(".supabase.co") || host.endsWith(".supabase.com");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Deployment-safety rules (pure, unit-tested). Messages name settings, never values.
+ */
+export function configProblems(
+  env: Pick<ServerEnv, "NODE_ENV" | "DATABASE_URL" | "SESSION_SECRET" | "databaseMode" | "authMode">,
+  runtime: { onVercel: boolean },
+): string[] {
+  const out: string[] = [];
+  if (env.authMode === "supabase" && env.databaseMode !== "postgres") {
+    out.push("Supabase Auth requires DATABASE_URL (the Supabase Postgres connection string) so that data lives in the same project.");
+  }
+  if (env.authMode === "local" && isSupabaseHostedUrl(env.DATABASE_URL)) {
+    out.push(
+      "DATABASE_URL points at Supabase but NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY are not set. " +
+        "Local auth would write accounts into Supabase's managed auth schema; configure Supabase Auth instead.",
+    );
+  }
+  if (env.NODE_ENV === "production" && env.authMode === "local" && !env.SESSION_SECRET) {
+    out.push("SESSION_SECRET (32+ chars) is required in production when using local authentication.");
+  }
+  if (runtime.onVercel && env.databaseMode === "pglite") {
+    out.push("DATABASE_URL is required on Vercel: the embedded PGlite database would live on an ephemeral, per-instance filesystem and lose data.");
+  }
+  return out;
 }
 
 /** For tests only. */

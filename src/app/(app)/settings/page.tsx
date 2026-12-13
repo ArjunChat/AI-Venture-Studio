@@ -8,10 +8,10 @@ import { ROLES, optionLabel } from "@/lib/domain/constants";
 import { formatDate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Callout, PageHeader } from "@/components/ui/misc";
+import { PageHeader } from "@/components/ui/misc";
 import { ActionForm } from "@/components/forms/action-form";
-import { AddMemberForm, OrgSettingsForm, ProfileForm, RoleSelect } from "./settings-forms";
-import { addMemberAction, changeRoleAction, removeMemberAction, saveOrgSettingsAction, saveProfileAction } from "./actions";
+import { AddExistingMemberForm, AddMemberForm, OrgSettingsForm, ProfileForm, RoleSelect } from "./settings-forms";
+import { addExistingMemberAction, addMemberAction, changeRoleAction, removeMemberAction, saveOrgSettingsAction, saveProfileAction } from "./actions";
 
 export const metadata = { title: "Settings" };
 
@@ -72,7 +72,10 @@ export default async function SettingsPage() {
                 <AddMemberForm action={addMemberAction} />
               </>
             ) : (
-              <Callout tone="info" title="Supabase Auth mode">Invite members through Supabase Auth; they appear here after first sign-in and can be assigned a role.</Callout>
+              <>
+                <p className="mb-3 text-sm font-medium text-ink">Add an existing user</p>
+                <AddExistingMemberForm action={addExistingMemberAction} />
+              </>
             )
           ) : null}
         </CardBody>

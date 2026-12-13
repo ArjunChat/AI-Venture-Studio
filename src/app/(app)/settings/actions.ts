@@ -5,7 +5,7 @@ import { attempt, type ActionState } from "@/lib/actions";
 import { mutated } from "@/lib/mutations";
 import { formDataToObject } from "@/lib/validation/schemas";
 import { updateOrgSettings } from "@/lib/services/settings";
-import { addMemberLocal, changeMemberRole, removeMember, updateProfile } from "@/lib/services/accounts";
+import { addExistingMember, addMemberLocal, changeMemberRole, removeMember, updateProfile } from "@/lib/services/accounts";
 
 type Ctx = Awaited<ReturnType<typeof requireAuth>>;
 
@@ -28,6 +28,9 @@ export async function saveProfileAction(_p: ActionState, fd: FormData) {
 }
 export async function addMemberAction(_p: ActionState, fd: FormData) {
   return run((ctx, v) => addMemberLocal(ctx, v), fd, "Member added. Share their initial password with them securely.");
+}
+export async function addExistingMemberAction(_p: ActionState, fd: FormData) {
+  return run((ctx, v) => addExistingMember(ctx, v), fd, "Member added.");
 }
 export async function changeRoleAction(userId: string, _p: ActionState, fd: FormData) {
   return run((ctx) => changeMemberRole(ctx, { userId, role: fd.get("role") }), null, "Role updated.");

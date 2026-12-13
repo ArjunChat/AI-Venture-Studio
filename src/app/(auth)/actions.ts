@@ -7,9 +7,9 @@ import { attempt, type ActionState } from "@/lib/actions";
 import { ORG_COOKIE, SESSION_COOKIE, createSessionToken, sessionCookieOptions } from "@/lib/auth/session";
 import { getSupabaseServerClient } from "@/lib/auth/supabase";
 import { getSessionUser, listMemberships } from "@/lib/auth/current";
-import { authenticateLocal, createOrganization, registerLocalUser } from "@/lib/services/accounts";
+import { authenticateLocal, createOrganization, ensureProfile, registerLocalUser, signupAllowed } from "@/lib/services/accounts";
 import { rateLimit } from "@/lib/security/rate-limit";
-import { AppError, unauthenticated, validationError } from "@/lib/errors";
+import { AppError, forbidden, unauthenticated, validationError } from "@/lib/errors";
 import { formDataToObject, signInSchema, signUpSchema } from "@/lib/validation/schemas";
 import { getDb } from "@/lib/db";
 import { parse } from "@/lib/services/base";
@@ -54,6 +54,7 @@ export async function signInAction(_prev: ActionState, fd: FormData): Promise<Ac
       if (error || !data.user) throw new AppError("Invalid email or password.", "unauthenticated", 401);
       userId = data.user.id;
       email = data.user.email ?? parsed.data.email;
+      await ensureProfile({ id: userId, email });
     } else {
       const user = await authenticateLocal(parsed.data.email, parsed.data.password);
       if (!user) throw new AppError("Invalid email or password.", "unauthenticated", 401);
@@ -75,6 +76,7 @@ export async function signUpAction(_prev: ActionState, fd: FormData): Promise<Ac
   let needsConfirmation = false;
   const result = await attempt(async () => {
     const d = parse(signUpSchema, raw);
+    if (!signupAllowed(d.email, getEnv())) throw forbidden("Sign-up is restricted on this VentureOS instance. Ask an owner to add you.");
     const orgName = typeof raw.organizationName === "string" ? raw.organizationName : "";
     const env = getEnv();
     if (env.authMode === "supabase") {
