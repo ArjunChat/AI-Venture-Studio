@@ -34,7 +34,7 @@ export function toAppError(err: unknown): AppError {
   const msg = typeof pg?.message === "string" ? pg.message : "";
   switch (pg?.code) {
     case "42501": {
-      const safe = /append-only|only admins|self-approval|requires an approved|approvals must|decision fields|authentication required/.test(msg);
+      const safe = /append-only|only admins|only an owner|self-approval|requires an approved|approvals must|approvals can only|decision fields|authentication required|verified by the signed-in user|funding application|eligibility/.test(msg);
       return forbidden(safe ? capitalise(msg) : undefined);
     }
     case "23505":

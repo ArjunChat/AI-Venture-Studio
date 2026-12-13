@@ -4,7 +4,8 @@ import { getProviders } from "@/lib/agents/providers";
 import type { ModelProviderId } from "@/lib/domain/constants";
 import { agentConfigSchema, agentRunReportSchema, agentRunRequestSchema, uuid } from "@/lib/validation/schemas";
 import { asUser, audit, authorize, diff, monthStartUtc, one, parse, type Queryable } from "./base";
-import { estimateCost, getBudgetStatus } from "./finance";
+import { estimateCost } from "./finance";
+import { evaluatePreflight, findAgentForPreflight } from "./ai-controls";
 import { z } from "zod";
 
 export interface Agent {
@@ -23,6 +24,8 @@ export interface Agent {
   systemPrompt: string | null;
   monthlyBudgetUsd: number | null;
   requiresApproval: boolean;
+  maxRunsPerDay: number | null;
+  maxTokensPerRun: number | null;
   updatedAt: Date;
   runCount: number;
   failedRunCount: number;
@@ -35,7 +38,8 @@ const AGENT_COLUMNS = `
   a.id, a.key, a.name, a.description, a.category, a.responsibilities, a.enabled,
   a.implementation_status as "implementationStatus", a.provider, a.model, a.temperature::float8 as temperature,
   a.max_output_tokens as "maxOutputTokens", a.system_prompt as "systemPrompt", a.monthly_budget_usd::float8 as "monthlyBudgetUsd",
-  a.requires_approval as "requiresApproval", a.updated_at as "updatedAt",
+  a.requires_approval as "requiresApproval", a.max_runs_per_day as "maxRunsPerDay", a.max_tokens_per_run as "maxTokensPerRun",
+  a.updated_at as "updatedAt",
   (select count(*)::int from public.agent_runs r where r.agent_id = a.id) as "runCount",
   (select count(*)::int from public.agent_runs r where r.agent_id = a.id and r.status = 'failed') as "failedRunCount",
   (select max(r.created_at) from public.agent_runs r where r.agent_id = a.id) as "lastRunAt",
@@ -69,15 +73,16 @@ export async function updateAgentConfig(ctx: AuthContext, id: string, input: unk
     if (!before) throw notFound("Agent");
     await tx.query(
       `update public.agents set name=$3, description=$4, category=$5, responsibilities=$6, enabled=$7, provider=$8, model=$9,
-         temperature=$10, max_output_tokens=$11, system_prompt=$12, monthly_budget_usd=$13, requires_approval=$14
+         temperature=$10, max_output_tokens=$11, system_prompt=$12, monthly_budget_usd=$13, requires_approval=$14,
+         max_runs_per_day=$15, max_tokens_per_run=$16
        where id=$1 and organization_id=$2`,
       [id, ctx.orgId, d.name, d.description, d.category, d.responsibilities, d.enabled, d.provider, d.model, d.temperature,
-        d.maxOutputTokens, d.systemPrompt, d.monthlyBudgetUsd, d.requiresApproval],
+        d.maxOutputTokens, d.systemPrompt, d.monthlyBudgetUsd, d.requiresApproval, d.maxRunsPerDay, d.maxTokensPerRun],
     );
     const after = await fetchAgent(tx, ctx, id);
     const changes = diff(before as unknown as Record<string, unknown>, after as unknown as Record<string, unknown>, [
       "name", "description", "category", "responsibilities", "enabled", "provider", "model", "temperature", "maxOutputTokens",
-      "systemPrompt", "monthlyBudgetUsd", "requiresApproval",
+      "systemPrompt", "monthlyBudgetUsd", "requiresApproval", "maxRunsPerDay", "maxTokensPerRun",
     ]);
     if (Object.keys(changes).length) {
       await audit(tx, ctx, { action: "agent.configured", entityType: "agent", entityId: id, summary: `Updated configuration of ${d.name} (${Object.keys(changes).join(", ")})`, changes });
@@ -175,19 +180,20 @@ export function liveExecutionBlockers(agent: Pick<Agent, "enabled" | "implementa
  *  - live: refused until the agent is implemented, enabled, configured and
  *    within budget. No live path exists in Phase 1.
  */
-export async function startAgentRun(ctx: AuthContext, agentId: string, input: unknown): Promise<{ id: string }> {
+export interface StartRunResult {
+  id: string;
+  status: "completed" | "awaiting_approval" | "queued";
+  approvalId?: string;
+}
+
+export async function startAgentRun(ctx: AuthContext, agentId: string, input: unknown): Promise<StartRunResult> {
   authorize(ctx, "agent.run");
   parse(uuid, agentId);
   const req = parse(agentRunRequestSchema, input);
   return asUser(ctx, async (tx) => {
     const agent = await fetchAgent(tx, ctx, agentId);
     if (!agent) throw notFound("Agent");
-    if (req.mode === "live") {
-      const blockers = liveExecutionBlockers(agent);
-      const budget = await getBudgetStatus(tx, ctx.orgId);
-      if (budget.hardLimitReached) blockers.push("Organization hard spending limit reached.");
-      if (blockers.length) throw validationError(`Live execution unavailable: ${blockers.join(" ")}`);
-    }
+    if (req.mode === "live") return queueLiveRun(tx, ctx, agent, req);
     let context: Record<string, unknown> = {};
     if (req.opportunityId) {
       const o = await one<{ title: string; stage: string; evidence: number; verified: number; assumptions: number; scored: number }>(
@@ -240,8 +246,62 @@ export async function startAgentRun(ctx: AuthContext, agentId: string, input: un
       action: "agent.run_executed", entityType: "agent_run", entityId: runId, actorType: "user",
       summary: `Executed ${agent.name} (dry run)`, metadata: { agentId, mode: req.mode, opportunityId: req.opportunityId },
     });
-    return { id: runId };
+    return { id: runId, status: "completed" };
   });
+}
+
+/**
+ * Live runs never call a model from the web app. After the pre-flight check
+ * they are queued for the agent runtime; a paid call that needs a human
+ * decision gets an "external spending" approval request linked to the run.
+ */
+async function queueLiveRun(
+  tx: Queryable,
+  ctx: AuthContext,
+  agent: Agent,
+  req: { opportunityId?: string | null; ventureId?: string | null; instructions?: string | null },
+): Promise<StartRunResult> {
+  const pf = await findAgentForPreflight(tx, ctx.orgId, agent.id);
+  if (!pf) throw notFound("Agent");
+  // Rough input estimate: ~4 characters per token plus framing overhead.
+  const inputTokens = Math.ceil(((agent.systemPrompt?.length ?? 0) + (req.instructions?.length ?? 0)) / 4) + 256;
+  const result = await evaluatePreflight(tx, ctx.orgId, pf, { inputTokens });
+  if (result.decision === "blocked") throw validationError(`Live execution unavailable: ${result.blockers.join(" ")}`);
+  const run = await one<{ id: string }>(
+    tx,
+    `insert into public.agent_runs (organization_id, agent_id, status, mode, trigger, opportunity_id, venture_id, provider, model, input, metadata, created_by)
+     values ($1,$2,'queued','live','manual',$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9) returning id`,
+    [ctx.orgId, agent.id, req.opportunityId ?? null, req.ventureId ?? null, agent.provider, agent.model,
+      JSON.stringify({ instructions: req.instructions ?? null }), JSON.stringify({ preflight: result }), ctx.userId],
+  );
+  const runId = run!.id;
+  await logEvent(tx, ctx, runId, "info", "Pre-flight passed", { decision: result.decision, estimate: result.estimate });
+  if (result.decision === "needs_approval") {
+    const cost = result.estimate.costUsd ?? 0;
+    const approval = await one<{ id: string }>(
+      tx,
+      `insert into public.approvals (organization_id, approval_type, title, proposed_action, rationale, risk_level,
+         estimated_financial_impact_usd, opportunity_id, venture_id, agent_run_id, requested_by)
+       values ($1,'external_spending',$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
+      [ctx.orgId, `Paid AI run: ${agent.name}`.slice(0, 200),
+        `Run ${agent.name} on ${agent.provider}/${agent.model} (up to ${result.estimate.totalTokens} tokens, worst-case cost $${cost.toFixed(4)}).`,
+        result.blockers.join(" ") || null, cost >= 10 ? "high" : cost >= 1 ? "medium" : "low", Math.round(cost * 100) / 100,
+        req.opportunityId ?? null, req.ventureId ?? null, runId, ctx.userId],
+    );
+    await tx.query(
+      `insert into public.approval_history (organization_id, approval_id, action, from_status, to_status, comment, actor_id) values ($1,$2,'submitted',null,'pending',$3,$4)`,
+      [ctx.orgId, approval!.id, "Requested automatically by the AI pre-flight check.", ctx.userId],
+    );
+    await logEvent(tx, ctx, runId, "warn", "Awaiting human approval before any model is called.", { approvalId: approval!.id });
+    await audit(tx, ctx, {
+      action: "ai.run_approval_requested", entityType: "agent_run", entityId: runId,
+      summary: `Requested approval for a paid run of ${agent.name} (est. $${cost.toFixed(4)})`, metadata: { approvalId: approval!.id, estimate: result.estimate },
+    });
+    return { id: runId, status: "awaiting_approval", approvalId: approval!.id };
+  }
+  await logEvent(tx, ctx, runId, "info", "Queued for the agent runtime. The runtime repeats the pre-flight check immediately before calling a model.");
+  await audit(tx, ctx, { action: "ai.run_queued", entityType: "agent_run", entityId: runId, summary: `Queued live run of ${agent.name}`, metadata: { estimate: result.estimate } });
+  return { id: runId, status: "queued" };
 }
 
 /**

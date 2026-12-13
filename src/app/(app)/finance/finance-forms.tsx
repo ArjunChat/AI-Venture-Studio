@@ -72,3 +72,49 @@ export function PricingForm({ action }: { action: Action }) {
     </form>
   );
 }
+
+export interface PolicyInit {
+  paidMonthlyBudgetUsd: number; requireApprovalForPaidCalls: boolean; approvalThresholdUsd: number; dailyRunLimit: number; maxTokensPerRun: number;
+}
+
+export function ExecutionPolicyForm({ action, initial, isOwner }: { action: Action; initial: PolicyInit; isOwner: boolean }) {
+  const [state, formAction] = useActionState(action, {});
+  const s = state;
+  return (
+    <form action={formAction} className="grid gap-3 sm:grid-cols-2">
+      <div className="sm:col-span-2"><FormStatus state={state} /></div>
+      <Field label="Paid AI budget / month (USD)" htmlFor="paidMonthlyBudgetUsd" error={fe(s, "paidMonthlyBudgetUsd")} hint="$0 = no paid model calls are authorized." required>
+        <Input id="paidMonthlyBudgetUsd" name="paidMonthlyBudgetUsd" type="number" min={0} step="0.01" required defaultValue={v(s, "paidMonthlyBudgetUsd", initial.paidMonthlyBudgetUsd)} />
+      </Field>
+      <Field label="Approval needed above (USD per run)" htmlFor="approvalThresholdUsd" error={fe(s, "approvalThresholdUsd")} hint="0 = every paid call needs approval.">
+        <Input id="approvalThresholdUsd" name="approvalThresholdUsd" type="number" min={0} step="0.0001" defaultValue={v(s, "approvalThresholdUsd", initial.approvalThresholdUsd)} />
+      </Field>
+      <Field label="Live runs per day (organization)" htmlFor="dailyRunLimit" error={fe(s, "dailyRunLimit")} required>
+        <Input id="dailyRunLimit" name="dailyRunLimit" type="number" min={0} step="1" required defaultValue={v(s, "dailyRunLimit", initial.dailyRunLimit)} />
+      </Field>
+      <Field label="Max tokens per run" htmlFor="maxTokensPerRun" error={fe(s, "maxTokensPerRun")} required>
+        <Input id="maxTokensPerRun" name="maxTokensPerRun" type="number" min={1} step="1" required defaultValue={v(s, "maxTokensPerRun", initial.maxTokensPerRun)} />
+      </Field>
+      <Checkbox name="requireApprovalForPaidCalls" defaultChecked={initial.requireApprovalForPaidCalls} label="Require human approval for paid model calls" className="sm:col-span-2" />
+      <p className="text-[11px] text-ink-subtle sm:col-span-2">
+        {isOwner ? "As owner you can raise limits. Every change is audited." : "Admins can tighten limits. Raising a budget or limit, or turning approval off, requires the owner."}
+      </p>
+      <div className="flex justify-end sm:col-span-2"><SubmitButton size="sm">Save policy</SubmitButton></div>
+    </form>
+  );
+}
+
+export function EmergencyStopForm({ action, engaged, canRelease }: { action: Action; engaged: boolean; canRelease: boolean }) {
+  const [state, formAction] = useActionState(action, {});
+  if (engaged && !canRelease) return <p className="text-xs text-ink-subtle">Only an owner can release the emergency stop.</p>;
+  return (
+    <form action={formAction} className="space-y-2">
+      <FormStatus state={state} />
+      <input type="hidden" name="engaged" value={engaged ? "false" : "true"} />
+      {engaged ? null : <Input name="reason" maxLength={500} placeholder="Reason (optional)" aria-label="Reason" />}
+      <SubmitButton size="sm" variant={engaged ? "secondary" : "danger"} className="w-full" pendingLabel="Saving…">
+        {engaged ? "Release emergency stop" : "Engage emergency stop"}
+      </SubmitButton>
+    </form>
+  );
+}

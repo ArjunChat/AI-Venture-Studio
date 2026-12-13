@@ -9,12 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { Callout, EmptyState, PageHeader, StatCard } from "@/components/ui/misc";
 import { ImplementationBadge, RunStatusBadge } from "@/components/status";
+import { getExecutionPolicy } from "@/lib/services/ai-controls";
 
 export const metadata = { title: "Agent Command Center" };
 
 export default async function AgentsPage() {
   const ctx = await requireAuth();
-  const agents = await listAgents(ctx);
+  const [agents, policy] = await Promise.all([listAgents(ctx), getExecutionPolicy(ctx)]);
   const providers = providerStatus();
   const implemented = agents.filter((a) => a.implementationStatus === "implemented").length;
   const enabled = agents.filter((a) => a.enabled).length;
@@ -24,9 +25,14 @@ export default async function AgentsPage() {
     <div>
       <PageHeader eyebrow="Agent Operations" title="Agent Command Center"
         description="The registry of studio agents, their configuration and readiness. Agents are registered as foundations only — none performs autonomous research in Phase 1." />
+      {policy.emergencyStop ? (
+        <Callout tone="danger" title="AI emergency stop is engaged — all live execution is blocked." className="mb-3">
+          {policy.emergencyStopReason ?? null} <Link href="/finance#ai-controls" className="underline">AI execution controls</Link>
+        </Callout>
+      ) : null}
       <Callout tone="info" title="Phase 1: registry and dry runs only" className="mb-5">
         Dry runs validate configuration and assemble context without calling any model ($0). Live execution stays blocked until an agent is implemented,
-        enabled, configured with server-side credentials, and within budget.
+        enabled, configured with server-side credentials, and within budget. Every live call must also pass the AI pre-flight check (paid budget is {formatUsd(policy.paidMonthlyBudgetUsd)}/month{policy.paidMonthlyBudgetUsd === 0 ? ", so no paid calls are authorized" : ""}).
       </Callout>
       <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Registered agents" value={agents.length} icon={<Bot />} />

@@ -5,6 +5,7 @@ import { attempt, type ActionState } from "@/lib/actions";
 import { mutated } from "@/lib/mutations";
 import { formDataToObject } from "@/lib/validation/schemas";
 import { deleteModelPricing, deleteSpendingLimit, recordCostEvent, saveModelPricing, saveSpendingLimit } from "@/lib/services/finance";
+import { saveExecutionPolicy, setEmergencyStop } from "@/lib/services/ai-controls";
 
 type Ctx = Awaited<ReturnType<typeof requireAuth>>;
 
@@ -31,4 +32,10 @@ export async function savePricingAction(_p: ActionState, fd: FormData) {
 }
 export async function deletePricingAction(id: string, _p: ActionState) {
   return run((ctx) => deleteModelPricing(ctx, id), null, "Pricing removed.");
+}
+export async function saveAiPolicyAction(_p: ActionState, fd: FormData) {
+  return run((ctx, v) => saveExecutionPolicy(ctx, v), fd, "AI execution policy saved.");
+}
+export async function emergencyStopAction(_p: ActionState, fd: FormData) {
+  return run((ctx, v) => setEmergencyStop(ctx, v), fd, "Emergency stop updated.");
 }

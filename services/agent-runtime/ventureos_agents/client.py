@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -63,3 +64,41 @@ class VentureOSClient:
 
     def report_run(self, report: dict[str, Any]) -> dict[str, Any]:
         return self._request("POST", "/agent-runs", report)["data"]
+
+    def preflight(self, agent: str, input_tokens: int, max_output_tokens: int | None = None,
+                  run_id: str | None = None) -> dict[str, Any]:
+        """Ask VentureOS whether a live model call may proceed.
+
+        Call this immediately before EVERY model call and continue only when
+        ``require_allowed`` passes. ``agent`` is the agent key or id.
+        """
+        body: dict[str, Any] = {"inputTokens": int(input_tokens)}
+        if max_output_tokens is not None:
+            body["maxOutputTokens"] = int(max_output_tokens)
+        if run_id is not None:
+            body["runId"] = run_id
+        return self._request("POST", f"/agents/{urllib.parse.quote(agent, safe='')}/preflight", body)["data"]
+
+    def ai_controls(self) -> dict[str, Any]:
+        """Current execution policy (emergency stop, paid budget, limits) and usage."""
+        return self._request("GET", "/ai-controls")["data"]
+
+
+class PreflightBlocked(RuntimeError):
+    """Raised when VentureOS did not authorize a live model call."""
+
+    def __init__(self, decision: str, blockers: list[str]):
+        super().__init__(f"Pre-flight {decision}: {' '.join(blockers) or 'not allowed'}")
+        self.decision = decision
+        self.blockers = blockers
+
+
+def require_allowed(result: dict[str, Any]) -> dict[str, Any]:
+    """Return the pre-flight result if the call is allowed; raise otherwise.
+
+    ``needs_approval`` is treated as a refusal: a human must approve the run
+    in VentureOS first, and the call is then re-checked with its ``run_id``.
+    """
+    if result.get("decision") != "allowed":
+        raise PreflightBlocked(str(result.get("decision")), list(result.get("blockers") or []))
+    return result

@@ -269,8 +269,27 @@ export const agentConfigSchema = z.object({
   systemPrompt: optText(50000),
   monthlyBudgetUsd: optMoney,
   requiresApproval: checkbox,
+  maxRunsPerDay: z.coerce.number().int().min(0).max(100000).optional().transform((v) => (v === undefined ? null : v)),
+  maxTokensPerRun: z.coerce.number().int().min(1).max(2000000).optional().transform((v) => (v === undefined ? null : v)),
 });
 export type AgentConfigInput = z.infer<typeof agentConfigSchema>;
+
+export const executionPolicySchema = z.object({
+  paidMonthlyBudgetUsd: z.coerce.number().min(0, "Cannot be negative").max(1_000_000),
+  requireApprovalForPaidCalls: checkbox,
+  approvalThresholdUsd: z.coerce.number().min(0).max(100_000).default(0),
+  dailyRunLimit: z.coerce.number().int().min(0).max(100000),
+  maxTokensPerRun: z.coerce.number().int().min(1).max(2000000),
+});
+export const emergencyStopSchema = z.object({
+  engaged: z.union([z.boolean(), z.enum(["true", "false"]).transform((v) => v === "true")]),
+  reason: optText(500),
+});
+export const preflightRequestSchema = z.object({
+  inputTokens: z.coerce.number().int().min(0).max(2000000),
+  maxOutputTokens: z.coerce.number().int().min(1).max(2000000).optional(),
+  runId: optUuid,
+});
 
 export const agentRunRequestSchema = z.object({
   mode: z.enum(["dry_run", "live"]).default("dry_run"),

@@ -3,14 +3,15 @@ import { notFound } from "next/navigation";
 import { requireAuth } from "@/lib/auth/current";
 import { can } from "@/lib/auth/permissions";
 import { AppError } from "@/lib/errors";
-import { getAgent, listAgentTasks, listRuns, liveExecutionBlockers } from "@/lib/services/agents";
+import { getAgent, listAgentTasks, listRuns } from "@/lib/services/agents";
+import { previewAgentPreflight } from "@/lib/services/ai-controls";
+import { Callout, PageHeader } from "@/components/ui/misc";
 import { listOpportunities } from "@/lib/services/opportunities";
 import { providerStatus } from "@/lib/agents/providers";
 import { AGENT_CATEGORIES, optionLabel } from "@/lib/domain/constants";
 import { formatUsd, timeAgo } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/misc";
 import { ImplementationBadge, RunStatusBadge } from "@/components/status";
 import { AgentConfigForm, RunForm, TaskForm, TaskStatusSelect } from "../agent-forms";
 import { createTaskAction, startRunAction, updateAgentAction, updateTaskStatusAction } from "../actions";
@@ -27,8 +28,10 @@ export default async function AgentPage({ params }: { params: Promise<{ id: stri
     if (e instanceof AppError && (e.code === "not_found" || e.code === "validation")) notFound();
     throw e;
   }
-  const [runs, tasks, opps] = await Promise.all([listRuns(ctx, { agentId: id, limit: 15 }), listAgentTasks(ctx, id), listOpportunities(ctx)]);
-  const blockers = liveExecutionBlockers(agent);
+  const [runs, tasks, opps, pf] = await Promise.all([
+    listRuns(ctx, { agentId: id, limit: 15 }), listAgentTasks(ctx, id), listOpportunities(ctx), previewAgentPreflight(ctx, id),
+  ]);
+  const blockers = pf.decision === "blocked" ? pf.blockers : [];
   const oppOptions = opps.map((o) => ({ id: o.id, title: o.title }));
   const canRun = can(ctx.role, "agent.run");
 
@@ -73,6 +76,21 @@ export default async function AgentPage({ params }: { params: Promise<{ id: stri
               <CardBody><RunForm action={startRunAction.bind(null, id)} opportunities={oppOptions} blockers={blockers} /></CardBody>
             </Card>
           ) : null}
+          <Card>
+            <CardHeader title="Live-run cost estimate" description="Worst case for ~1,000 input tokens plus the output cap, from your model pricing." />
+            <CardBody className="space-y-2 text-sm">
+              <p className="tabular text-ink">
+                {pf.estimate.costUsd == null ? "Unknown — no pricing entered for this model" : formatUsd(pf.estimate.costUsd, { precise: true })}
+                <span className="ml-1 text-[11px] text-ink-subtle">· up to {pf.estimate.totalTokens.toLocaleString("en-US")} tokens</span>
+              </p>
+              <Badge tone={pf.decision === "allowed" ? "green" : pf.decision === "needs_approval" ? "amber" : "red"} dot>
+                {pf.decision === "allowed" ? "Would be queued" : pf.decision === "needs_approval" ? "Would need human approval" : "Blocked by pre-flight"}
+              </Badge>
+              {pf.decision === "needs_approval" ? (
+                <Callout tone="warning" className="text-xs">{pf.blockers.join(" ")}</Callout>
+              ) : null}
+            </CardBody>
+          </Card>
           <Card>
             <CardHeader title="Task queue" description="Work items for this agent. Tasks are tracked, not auto-executed." />
             <CardBody className="space-y-4">

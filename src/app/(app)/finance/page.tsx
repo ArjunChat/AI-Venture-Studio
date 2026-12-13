@@ -11,8 +11,9 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Callout, EmptyState, PageHeader, Progress, StatCard } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ActionForm } from "@/components/forms/action-form";
-import { CostEventForm, LimitForm, PricingForm } from "./finance-forms";
-import { deleteLimitAction, deletePricingAction, recordCostAction, saveLimitAction, savePricingAction } from "./actions";
+import { CostEventForm, EmergencyStopForm, ExecutionPolicyForm, LimitForm, PricingForm } from "./finance-forms";
+import { deleteLimitAction, deletePricingAction, emergencyStopAction, recordCostAction, saveAiPolicyAction, saveLimitAction, savePricingAction } from "./actions";
+import { getAiUsageSummary } from "@/lib/services/ai-controls";
 
 export const metadata = { title: "Finance & Cost Monitoring" };
 
@@ -34,8 +35,8 @@ function Breakdown({ title, rows, total, labeler = (k: string) => k }: { title: 
 
 export default async function FinancePage() {
   const ctx = await requireAuth();
-  const [summary, events, pricing, agents, ventures] = await Promise.all([
-    getFinanceSummary(ctx), listCostEvents(ctx, { limit: 100 }), listModelPricing(ctx), listAgents(ctx), listVentures(ctx),
+  const [summary, events, pricing, agents, ventures, ai] = await Promise.all([
+    getFinanceSummary(ctx), listCostEvents(ctx, { limit: 100 }), listModelPricing(ctx), listAgents(ctx), listVentures(ctx), getAiUsageSummary(ctx),
   ]);
   const { budget } = summary;
   const canRecord = can(ctx.role, "cost.record");
@@ -65,6 +66,42 @@ export default async function FinancePage() {
           </CardBody>
         </Card>
       ) : null}
+
+      <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_420px]" id="ai-controls">
+        <Card>
+          <CardHeader title="AI execution controls"
+            description="Applied before every live model call. The web app never calls models itself; the agent runtime must pass this pre-flight check first." />
+          <CardBody className="space-y-4">
+            {ai.policy.emergencyStop ? (
+              <Callout tone="danger" title="Emergency stop engaged — all live AI execution is blocked.">{ai.policy.emergencyStopReason ?? undefined}</Callout>
+            ) : null}
+            {ai.policy.paidMonthlyBudgetUsd === 0 ? (
+              <Callout tone="info" title="Paid AI spending is not authorized ($0 budget).">Only zero-cost (dry-run or explicitly $0-priced) runs can pass pre-flight until an owner sets a paid budget.</Callout>
+            ) : null}
+            <div className="grid gap-3 text-sm sm:grid-cols-3">
+              <div><p className="text-[11px] text-ink-subtle">Paid AI spend this month</p><p className="tabular text-ink">{formatUsd(ai.paidAiSpendThisMonthUsd, { precise: true })} / {formatUsd(ai.policy.paidMonthlyBudgetUsd)}</p></div>
+              <div><p className="text-[11px] text-ink-subtle">Live runs today (UTC)</p><p className="tabular text-ink">{ai.liveRunsToday} / {ai.policy.dailyRunLimit}</p></div>
+              <div><p className="text-[11px] text-ink-subtle">Blocked pre-flights today</p><p className="tabular text-ink">{ai.blockedPreflightsToday}</p></div>
+            </div>
+            {ai.policy.paidMonthlyBudgetUsd > 0 ? <Progress value={Math.min(100, (ai.paidAiSpendThisMonthUsd / ai.policy.paidMonthlyBudgetUsd) * 100)} tone="violet" /> : null}
+            {canBudget ? (
+              <ExecutionPolicyForm action={saveAiPolicyAction} isOwner={ctx.role === "owner"} initial={{
+                paidMonthlyBudgetUsd: ai.policy.paidMonthlyBudgetUsd, requireApprovalForPaidCalls: ai.policy.requireApprovalForPaidCalls,
+                approvalThresholdUsd: ai.policy.approvalThresholdUsd, dailyRunLimit: ai.policy.dailyRunLimit, maxTokensPerRun: ai.policy.maxTokensPerRun,
+              }} />
+            ) : (
+              <p className="text-xs text-ink-subtle">Approval {ai.policy.requireApprovalForPaidCalls ? `required above ${formatUsd(ai.policy.approvalThresholdUsd, { precise: true })}` : "not required"} · max {formatNumber(ai.policy.maxTokensPerRun)} tokens per run.</p>
+            )}
+            <p className="text-[11px] text-ink-subtle">{ai.policy.isDefault ? "Using safe defaults (not yet saved)." : `Last changed ${ai.policy.updatedAt ? formatDateTime(ai.policy.updatedAt) : ""}${ai.policy.updatedByName ? ` by ${ai.policy.updatedByName}` : ""}.`}</p>
+          </CardBody>
+        </Card>
+        {canBudget ? (
+          <Card className="h-fit">
+            <CardHeader title="Emergency stop" description="Blocks every live AI call in this workspace immediately. Admins can engage it; only an owner can release it." />
+            <CardBody><EmergencyStopForm action={emergencyStopAction} engaged={ai.policy.emergencyStop} canRelease={ctx.role === "owner"} /></CardBody>
+          </Card>
+        ) : null}
+      </div>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-3">
         <Breakdown title="By provider" rows={summary.byProvider} total={budget.spentUsd} />

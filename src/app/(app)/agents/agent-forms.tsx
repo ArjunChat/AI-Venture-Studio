@@ -13,6 +13,7 @@ export interface AgentInit {
   name: string; description: string | null; category: string; responsibilities: string | null; enabled: boolean;
   provider: string | null; model: string | null; temperature: number | null; maxOutputTokens: number | null;
   systemPrompt: string | null; monthlyBudgetUsd: number | null; requiresApproval: boolean;
+  maxRunsPerDay: number | null; maxTokensPerRun: number | null;
 }
 
 export function AgentConfigForm({ action, initial, providerStatus, readOnly }: {
@@ -47,6 +48,8 @@ export function AgentConfigForm({ action, initial, providerStatus, readOnly }: {
         <Field label="Temperature" htmlFor="temperature" error={fe(s, "temperature")}><Input id="temperature" name="temperature" type="number" min={0} max={2} step="0.1" defaultValue={v(s, "temperature", initial.temperature)} /></Field>
         <Field label="Max output tokens" htmlFor="maxOutputTokens" error={fe(s, "maxOutputTokens")}><Input id="maxOutputTokens" name="maxOutputTokens" type="number" min={1} step="1" defaultValue={v(s, "maxOutputTokens", initial.maxOutputTokens)} /></Field>
         <Field label="Monthly budget (USD)" htmlFor="monthlyBudgetUsd" error={fe(s, "monthlyBudgetUsd")} hint="Optional per-agent cap; the organization budget always applies."><Input id="monthlyBudgetUsd" name="monthlyBudgetUsd" type="number" min={0} step="0.01" defaultValue={v(s, "monthlyBudgetUsd", initial.monthlyBudgetUsd)} /></Field>
+        <Field label="Max live runs per day" htmlFor="maxRunsPerDay" error={fe(s, "maxRunsPerDay")} hint="Optional; the organization daily limit always applies."><Input id="maxRunsPerDay" name="maxRunsPerDay" type="number" min={0} step="1" defaultValue={v(s, "maxRunsPerDay", initial.maxRunsPerDay)} /></Field>
+        <Field label="Max tokens per run" htmlFor="maxTokensPerRun" error={fe(s, "maxTokensPerRun")} hint="Optional; the lower of this and the organization cap applies."><Input id="maxTokensPerRun" name="maxTokensPerRun" type="number" min={1} step="1" defaultValue={v(s, "maxTokensPerRun", initial.maxTokensPerRun)} /></Field>
         <div className="flex flex-col justify-end gap-2 pb-1">
           <Checkbox name="enabled" defaultChecked={initial.enabled} label="Enabled" />
           <Checkbox name="requiresApproval" defaultChecked={initial.requiresApproval} label="Outputs require human approval" />

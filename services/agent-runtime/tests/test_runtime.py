@@ -66,3 +66,26 @@ def test_graph_not_active():
 def test_cli_status(capsys):
     assert main(["status"]) == 0
     assert "market_research" in capsys.readouterr().out
+
+
+def test_preflight_gate_refuses_anything_but_allowed():
+    from ventureos_agents.client import PreflightBlocked, require_allowed
+
+    assert require_allowed({"decision": "allowed", "blockers": []})["decision"] == "allowed"
+    for decision in ("blocked", "needs_approval", None):
+        with pytest.raises(PreflightBlocked):
+            require_allowed({"decision": decision, "blockers": ["Paid AI calls are not authorized"]})
+
+
+def test_preflight_request_shape(monkeypatch):
+    from ventureos_agents.client import VentureOSClient
+
+    seen = {}
+
+    def fake(self, method, path, body=None):
+        seen.update(method=method, path=path, body=body)
+        return {"data": {"decision": "blocked", "blockers": []}}
+
+    monkeypatch.setattr(VentureOSClient, "_request", fake)
+    VentureOSClient("http://x").preflight("market_research", 1200, max_output_tokens=500)
+    assert seen == {"method": "POST", "path": "/agents/market_research/preflight", "body": {"inputTokens": 1200, "maxOutputTokens": 500}}
