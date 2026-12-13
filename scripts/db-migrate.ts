@@ -17,7 +17,7 @@
  */
 import "./load-env";
 import path from "node:path";
-import { findDestructiveStatements, pendingMigrations, runMigrations } from "../src/lib/db/migrate";
+import { bundlePartsProgress, findDestructiveStatements, pendingMigrations, runMigrations } from "../src/lib/db/migrate";
 import type { Database } from "../src/lib/db/types";
 
 const args = new Set(process.argv.slice(2));
@@ -37,6 +37,13 @@ function describeTarget(url: string) {
 async function run(db: Database, label: string, applyLocalShim: boolean, remote: boolean) {
   const pending = await pendingMigrations(db, { applyLocalShim });
   console.log(`Target: ${label}`);
+  const parts = await bundlePartsProgress(db);
+  if (parts && parts.done < parts.of) {
+    console.error(`The SQL-editor parts are only partly applied (${parts.done} of ${parts.of}). Finish them (next: part ${parts.done + 1}) before using this runner.`);
+    process.exitCode = 2;
+    return;
+  }
+  if (parts) console.log(`Schema was created with the SQL-editor parts (${parts.done} of ${parts.of}).`);
   console.log(pending.length ? `Pending migrations (${pending.length}):` : "No pending migrations.");
   for (const m of pending) console.log(`  - ${m.version}`);
   if (STATUS || !pending.length) return;

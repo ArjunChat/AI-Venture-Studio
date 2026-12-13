@@ -10,7 +10,9 @@ import {
   publicSupabaseKey,
 } from "@/lib/config/supabase-keys";
 import { supabaseKeyProblems } from "@/lib/config/env";
-import { buildMigrationBundle } from "@/lib/db/bundle";
+import { buildMigrationBundle, buildMigrationParts, splitSqlStatements } from "@/lib/db/bundle";
+import { loadMigrations } from "@/lib/db/migrate";
+import { readdirSync } from "node:fs";
 import { buildCsp } from "@/lib/security/csp";
 import { safeRedirectPath } from "@/lib/security/redirect";
 
@@ -105,6 +107,53 @@ describe("Supabase SQL bundle", () => {
     expect(b).toContain("supabase_auth_admin");
     expect(b).not.toContain("LOCAL DEVELOPMENT ONLY");
     expect(b).not.toMatch(/create\s+table\s+(if\s+not\s+exists\s+)?auth\.users/i);
+  });
+});
+
+describe("phone-paste SQL parts", () => {
+  const root = path.resolve(__dirname, "../..");
+  const parts = buildMigrationParts(root);
+
+  it("committed part files match the migrations (run `npm run db:bundle`)", () => {
+    const dir = path.join(root, "supabase/bundle/parts");
+    expect(readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()).toEqual(parts.map((p) => `part-${p.part}-of-${p.of}.sql`).sort());
+    for (const p of parts) expect(readFileSync(path.join(dir, `part-${p.part}-of-${p.of}.sql`), "utf8"), `part ${p.part}`).toBe(p.sql);
+  });
+
+  it("parts are small enough to copy on a phone", () => {
+    for (const p of parts) expect(Buffer.byteLength(p.sql), `part ${p.part}`).toBeLessThan(16_000);
+  });
+
+  it("together they contain every migration statement exactly once, in order", () => {
+    const expected = loadMigrations(root, false).flatMap((m) => splitSqlStatements(m.sql).map((s) => s.trim()));
+    const joined = parts.map((p) => p.sql).join("\n");
+    let from = 0;
+    for (const st of expected) {
+      const at = joined.indexOf(st, from);
+      expect(at, st.slice(0, 80)).toBeGreaterThanOrEqual(from);
+      from = at + st.length;
+    }
+    expect(parts.flatMap((p) => p.completes)).toEqual(loadMigrations(root, false).map((m) => m.version));
+  });
+
+  it("every part is one guarded transaction that announces itself", () => {
+    for (const p of parts) {
+      const stmts = splitSqlStatements(p.sql).map((s) => s.replace(/--[^\n]*/g, "").trim());
+      expect(stmts[0]).toBe("begin;");
+      expect(stmts.filter((s) => s === "commit;")).toHaveLength(1);
+      expect(p.sql).toContain(`if done < ${p.part - 1} then`);
+      expect(p.sql).toContain(`insert into app.schema_bundle_progress (part, of_parts) values (${p.part}, ${p.of});`);
+      expect(stmts.at(-1)).toMatch(new RegExp(`part ${p.part} of ${p.of} applied`));
+      expect(p.sql.trimEnd().endsWith(`-- END OF PART ${p.part} OF ${p.of}`)).toBe(true);
+    }
+  });
+
+  it("splitSqlStatements respects quotes, dollar bodies and comments, and rejects truncation", () => {
+    const sql = "select ';'; -- c;\ncreate function f() returns int language sql as $x$ select 1; $x$;\nselect \"a;b\";";
+    expect(splitSqlStatements(sql)).toHaveLength(3);
+    expect(splitSqlStatements(sql).join("")).toBe(sql);
+    expect(() => splitSqlStatements("create function f() as $$ select 1;")).toThrow(/Unterminated/);
+    expect(() => splitSqlStatements("select 1; select")).toThrow(/Incomplete/);
   });
 });
 

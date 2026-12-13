@@ -49,6 +49,20 @@ export function findDestructiveStatements(sql: string): string[] {
     .map((st) => st.replace(/\s+/g, " ").slice(0, 120));
 }
 
+/**
+ * Progress of the phone-paste SQL parts (supabase/bundle/parts), if they were
+ * used: null when never used. While incomplete, the runner must not apply
+ * anything (a migration may be half-applied by design until its last part).
+ */
+export async function bundlePartsProgress(db: Database): Promise<{ done: number; of: number } | null> {
+  const exists = await db.withService((tx) => tx.query<{ t: string | null }>("select to_regclass('app.schema_bundle_progress')::text as t"));
+  if (!exists[0]?.t) return null;
+  const rows = await db.withService((tx) =>
+    tx.query<{ done: number; of: number }>("select coalesce(max(part), 0)::int as done, coalesce(max(of_parts), 0)::int as of from app.schema_bundle_progress"),
+  );
+  return rows[0] ?? { done: 0, of: 0 };
+}
+
 /** Migrations not yet recorded in app.schema_migrations (read-only). */
 export async function pendingMigrations(db: Database, opts: Pick<MigrationOptions, "rootDir" | "applyLocalShim">): Promise<MigrationFile[]> {
   const rootDir = opts.rootDir ?? process.cwd();

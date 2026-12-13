@@ -107,11 +107,14 @@ async function checkHttp(url: string, key: string) {
 async function checkDatabase(dbUrl: string) {
   console.log("\n== Database (read-only) ==");
   const { PostgresDatabase } = await import("../src/lib/db/postgres");
-  const { pendingMigrations } = await import("../src/lib/db/migrate");
+  const { bundlePartsProgress, pendingMigrations } = await import("../src/lib/db/migrate");
   const db = new PostgresDatabase(dbUrl, { max: 1 });
   try {
     const supa = await db.isSupabase();
     report(supa ? "PASS" : "WARN", supa ? "Connected; target is a Supabase project" : "Connected; target does NOT look like Supabase");
+    const parts = await bundlePartsProgress(db);
+    if (parts && parts.done < parts.of) report("FAIL", `SQL-editor parts only partly applied: ${parts.done} of ${parts.of} (next: part ${parts.done + 1})`);
+    else if (parts) report("PASS", `Schema created with the SQL-editor parts (${parts.done} of ${parts.of})`);
     const pending = await pendingMigrations(db, { applyLocalShim: false });
     if (pending.length) {
       report("INFO", `${pending.length} pending migration(s): ${pending.map((m) => m.version).join(", ")}`);
