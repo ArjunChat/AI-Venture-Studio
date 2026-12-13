@@ -22,6 +22,9 @@ export interface Venture {
   metricsAsOf: string | null;
   launchedAt: string | null;
   notes: string | null;
+  legalEntityId: string | null;
+  legalEntityName: string | null;
+  ownershipNotes: string | null;
   createdAt: Date;
   updatedAt: Date;
   /** Recorded cost events attributed to this venture in the current month. */
@@ -40,9 +43,9 @@ const COLUMNS = `
   v.product_stage as "productStage", v.website, v.monthly_revenue_usd::float8 as "monthlyRevenueUsd",
   v.monthly_operating_cost_usd::float8 as "monthlyOperatingCostUsd", v.customer_count as "customerCount",
   to_char(v.metrics_as_of, 'YYYY-MM-DD') as "metricsAsOf", to_char(v.launched_at, 'YYYY-MM-DD') as "launchedAt",
-  v.notes, v.created_at as "createdAt", v.updated_at as "updatedAt",
+  v.notes, v.legal_entity_id as "legalEntityId", le.name as "legalEntityName", v.ownership_notes as "ownershipNotes", v.created_at as "createdAt", v.updated_at as "updatedAt",
   coalesce((select sum(c.cost_usd)::float8 from public.cost_events c where c.venture_id = v.id and c.occurred_at >= $2), 0) as "trackedCostThisMonthUsd"`;
-const FROM = `from public.ventures v left join public.opportunities o on o.id = v.opportunity_id`;
+const FROM = `from public.ventures v left join public.opportunities o on o.id = v.opportunity_id left join public.legal_entities le on le.id = v.legal_entity_id`;
 
 export async function listVentures(ctx: AuthContext, status?: string): Promise<Venture[]> {
   authorize(ctx, "workspace.read");
@@ -89,6 +92,7 @@ function values(d: VentureInput) {
   return [
     d.name, d.description, d.opportunityId, d.businessModel, d.targetCustomer, d.industry, d.status, d.productStage,
     d.website, d.monthlyRevenueUsd, d.monthlyOperatingCostUsd, d.customerCount, d.metricsAsOf, d.launchedAt, d.notes,
+    d.legalEntityId, d.ownershipNotes,
   ];
 }
 
@@ -101,8 +105,8 @@ export async function createVenture(ctx: AuthContext, input: unknown): Promise<{
     const row = await one<{ id: string }>(
       tx,
       `insert into public.ventures (organization_id, name, description, opportunity_id, business_model, target_customer, industry,
-         status, product_stage, website, monthly_revenue_usd, monthly_operating_cost_usd, customer_count, metrics_as_of, launched_at, notes, created_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::date,$15::date,$16,$17) returning id`,
+         status, product_stage, website, monthly_revenue_usd, monthly_operating_cost_usd, customer_count, metrics_as_of, launched_at, notes, legal_entity_id, ownership_notes, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::date,$15::date,$16,$17,$18,$19) returning id`,
       [ctx.orgId, ...values(d), ctx.userId],
     );
     if (d.opportunityId && oppStage === "approved") {
@@ -125,7 +129,7 @@ export async function updateVenture(ctx: AuthContext, id: string, input: unknown
     await tx.query(
       `update public.ventures set name=$3, description=$4, opportunity_id=$5, business_model=$6, target_customer=$7, industry=$8,
          status=$9, product_stage=$10, website=$11, monthly_revenue_usd=$12, monthly_operating_cost_usd=$13, customer_count=$14,
-         metrics_as_of=$15::date, launched_at=$16::date, notes=$17
+         metrics_as_of=$15::date, launched_at=$16::date, notes=$17, legal_entity_id=$18, ownership_notes=$19
        where id=$1 and organization_id=$2`,
       [id, ctx.orgId, ...values(d)],
     );
@@ -133,6 +137,7 @@ export async function updateVenture(ctx: AuthContext, id: string, input: unknown
     const changes = diff(before as unknown as Record<string, unknown>, after as unknown as Record<string, unknown>, [
       "name", "description", "opportunityId", "businessModel", "targetCustomer", "industry", "status", "productStage", "website",
       "monthlyRevenueUsd", "monthlyOperatingCostUsd", "customerCount", "metricsAsOf", "launchedAt", "notes",
+      "legalEntityId", "ownershipNotes",
     ]);
     if (Object.keys(changes).length) {
       await audit(tx, ctx, {

@@ -1,5 +1,5 @@
 -- =============================================================================
--- VentureOS — Migration 0400: AI execution & spending controls (additive)
+-- VentureOS — Migration 20261213000200: AI execution & spending controls (additive)
 -- =============================================================================
 -- One policy row per organization. When no row exists the application applies
 -- the same fail-closed defaults (paid AI budget $0, approval required), so a

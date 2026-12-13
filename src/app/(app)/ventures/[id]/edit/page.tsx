@@ -4,6 +4,7 @@ import { can } from "@/lib/auth/permissions";
 import { AppError } from "@/lib/errors";
 import { getVenture } from "@/lib/services/ventures";
 import { listOpportunities } from "@/lib/services/opportunities";
+import { listLegalEntities } from "@/lib/services/funding";
 import { PageHeader } from "@/components/ui/misc";
 import { VentureForm } from "../../venture-forms";
 import { updateVentureAction } from "../../actions";
@@ -27,7 +28,7 @@ export default async function EditVenturePage({ params }: { params: Promise<{ id
     <div className="mx-auto max-w-4xl">
       <PageHeader eyebrow="Venture Portfolio" title={`Edit ${venture.name}`} />
       <VentureForm action={updateVentureAction.bind(null, id)} initial={venture as unknown as Record<string, string | number | null>}
-        opportunities={opps.map((o) => ({ id: o.id, title: o.title }))} cancelHref={`/ventures/${id}`} />
+        opportunities={opps.map((o) => ({ id: o.id, title: o.title }))} entities={(await listLegalEntities(ctx)).map((e) => ({ id: e.id, name: e.name }))} cancelHref={`/ventures/${id}`} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * Domain vocabulary shared by UI, validation and services.
  * These lists MUST stay in sync with the CHECK constraints in
- * supabase/migrations/20261212000100_core_schema.sql (a test enforces this).
+ * the supabase/migrations CHECK constraints (a test enforces this).
  */
 
 export type Tone = "neutral" | "blue" | "violet" | "gold" | "green" | "amber" | "red" | "slate";
@@ -247,3 +247,73 @@ export function optionTone(options: readonly { value: string; tone?: string }[],
 export function values<T extends readonly { value: string }[]>(opts: T) {
   return opts.map((o) => o.value) as unknown as [T[number]["value"], ...T[number]["value"][]];
 }
+
+// ---------------------------------------------------------------------------
+// Legal entities & Funding Intelligence (migration 20261213000300)
+// ---------------------------------------------------------------------------
+export const LEGAL_ENTITY_TYPES = defineOptions([
+  { value: "unincorporated_individual", label: "Unincorporated (individual founder)" },
+  { value: "sole_proprietorship", label: "Sole proprietorship" },
+  { value: "general_partnership", label: "General partnership" },
+  { value: "llc", label: "LLC" },
+  { value: "c_corporation", label: "C corporation" },
+  { value: "s_corporation", label: "S corporation" },
+  { value: "nonprofit", label: "Nonprofit" },
+  { value: "university_or_institution", label: "University / research institution" },
+  { value: "other", label: "Other" },
+] as const);
+
+export const LEGAL_ENTITY_STATUSES = defineOptions([
+  { value: "planned", label: "Planned (does not exist yet)", tone: "slate" },
+  { value: "unincorporated", label: "Unincorporated", tone: "amber" },
+  { value: "forming", label: "Forming", tone: "blue" },
+  { value: "registered", label: "Registered", tone: "green" },
+  { value: "dissolved", label: "Dissolved", tone: "neutral" },
+] as const);
+
+export const FUNDING_PROGRAM_TYPES = defineOptions([
+  { value: "federal_grant", label: "Federal grant" },
+  { value: "sbir_sttr", label: "SBIR / STTR" },
+  { value: "state_grant", label: "State grant" },
+  { value: "university_partnership", label: "University partnership" },
+  { value: "competition", label: "Competition / prize" },
+  { value: "accelerator_non_equity", label: "Non-equity accelerator" },
+  { value: "corporate_program", label: "Corporate program" },
+  { value: "economic_incentive", label: "Economic development incentive" },
+  { value: "paid_pilot", label: "Paid pilot" },
+  { value: "sponsored_research", label: "Sponsored research" },
+  { value: "cloud_software_credits", label: "Cloud / software credits" },
+  { value: "other", label: "Other" },
+] as const);
+
+export const FUNDING_SOURCE_STATUSES = defineOptions([
+  { value: "unverified", label: "Source not verified", tone: "amber" },
+  { value: "verified", label: "Official source verified", tone: "green" },
+  { value: "outdated", label: "Needs re-check", tone: "red" },
+] as const);
+
+export const ELIGIBILITY_STATUSES = defineOptions([
+  { value: "not_assessed", label: "Not assessed", tone: "slate", description: "No eligibility review yet." },
+  { value: "potentially_eligible", label: "Potentially eligible", tone: "blue", description: "Appears to fit on paper; not confirmed." },
+  { value: "needs_confirmation", label: "Requires professional or sponsor confirmation", tone: "amber", description: "Depends on facts or interpretations a lawyer, accountant or the sponsor must confirm." },
+  { value: "verified_eligible", label: "Verified eligible", tone: "green", description: "Confirmed against the official source for a verified applicant entity, with a recorded basis." },
+  { value: "ineligible", label: "Ineligible", tone: "red", description: "A stated requirement is not met." },
+] as const);
+export type EligibilityStatus = (typeof ELIGIBILITY_STATUSES)[number]["value"];
+
+export const FUNDING_APPLICATION_STATUSES = defineOptions([
+  { value: "identified", label: "Identified", tone: "slate" },
+  { value: "researching", label: "Researching", tone: "blue" },
+  { value: "preparing", label: "Preparing", tone: "violet" },
+  { value: "submitted_externally", label: "Submitted (by a human, outside VentureOS)", tone: "gold" },
+  { value: "awarded", label: "Awarded", tone: "green" },
+  { value: "rejected", label: "Rejected", tone: "red" },
+  { value: "withdrawn", label: "Withdrawn", tone: "neutral" },
+  { value: "not_pursuing", label: "Not pursuing", tone: "neutral" },
+] as const);
+
+export const FUNDING_PRIORITIES = defineOptions([
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+] as const);

@@ -103,10 +103,11 @@ export default async function FinancePage() {
         ) : null}
       </div>
 
-      <div className="mb-5 grid gap-5 lg:grid-cols-3">
+      <div className="mb-5 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         <Breakdown title="By provider" rows={summary.byProvider} total={budget.spentUsd} />
         <Breakdown title="By category" rows={summary.byCategory} total={budget.spentUsd} labeler={(k) => optionLabel(COST_CATEGORIES, k)} />
         <Breakdown title="By agent" rows={summary.byAgent} total={budget.spentUsd} />
+        <Breakdown title="By venture" rows={summary.byVenture} total={budget.spentUsd} />
       </div>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_420px]">

@@ -80,6 +80,8 @@ export default async function VenturePage({ params }: { params: Promise<{ id: st
             <CardBody className="grid gap-5 sm:grid-cols-2">
               <KeyValue label="Business model"><TextBlock text={v.businessModel} /></KeyValue>
               <KeyValue label="Target customer"><TextBlock text={v.targetCustomer} /></KeyValue>
+              <KeyValue label="Applicant legal entity">{v.legalEntityName ? <Link href="/funding?tab=entities" className="hover:underline">{v.legalEntityName}</Link> : <span className="text-ink-subtle">Not decided</span>}</KeyValue>
+              <KeyValue label="Ownership & control"><TextBlock text={v.ownershipNotes} empty="Not recorded." /></KeyValue>
               <KeyValue label="Notes" className="sm:col-span-2"><TextBlock text={v.notes} /></KeyValue>
             </CardBody>
           </Card>

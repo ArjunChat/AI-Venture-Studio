@@ -20,6 +20,9 @@ export const PERMISSIONS = {
   "scoring.configure": "admin",
   "settings.manage": "admin",
   "members.manage": "owner",
+  "funding.write": "analyst",
+  "funding.delete": "admin",
+  "entity.manage": "admin",
 } as const satisfies Record<string, Role>;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -11,7 +11,7 @@ import { DOCUMENT_TYPES, PRODUCT_STAGES, VENTURE_STATUSES } from "@/lib/domain/c
 type Action = (p: ClientActionState, fd: FormData) => Promise<ClientActionState>;
 type Init = Partial<Record<string, string | number | null>>;
 
-export function VentureForm({ action, initial, opportunities, cancelHref }: { action: Action; initial: Init; opportunities: { id: string; title: string }[]; cancelHref: string }) {
+export function VentureForm({ action, initial, opportunities, entities = [], cancelHref }: { action: Action; initial: Init; opportunities: { id: string; title: string }[]; entities?: { id: string; name: string }[]; cancelHref: string }) {
   const [state, formAction] = useActionState(action, {});
   const s = state;
   const t = (name: string) => v(s, name, initial[name] as string | number | null | undefined);
@@ -35,6 +35,13 @@ export function VentureForm({ action, initial, opportunities, cancelHref }: { ac
           <Field label="Description" htmlFor="description" className="sm:col-span-2"><Textarea id="description" name="description" rows={3} defaultValue={t("description")} /></Field>
           <Field label="Business model" htmlFor="businessModel"><Textarea id="businessModel" name="businessModel" rows={3} defaultValue={t("businessModel")} /></Field>
           <Field label="Target customer" htmlFor="targetCustomer"><Textarea id="targetCustomer" name="targetCustomer" rows={3} defaultValue={t("targetCustomer")} /></Field>
+          <Field label="Applicant legal entity" htmlFor="legalEntityId" error={fe(s, "legalEntityId")} hint="Who would actually apply for funding or sign contracts. Leave empty if undecided; nothing is assumed.">
+            <Select id="legalEntityId" name="legalEntityId" defaultValue={t("legalEntityId")}>
+              <option value="">Not decided</option>
+              {entities.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Ownership & control notes" htmlFor="ownershipNotes" error={fe(s, "ownershipNotes")} hint="Self-reported unless verified."><Textarea id="ownershipNotes" name="ownershipNotes" rows={2} defaultValue={t("ownershipNotes")} /></Field>
         </CardBody>
       </Card>
       <Card>

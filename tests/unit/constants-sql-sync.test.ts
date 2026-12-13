@@ -3,12 +3,13 @@
  * CHECK constraints: a value accepted by the UI but rejected by Postgres (or
  * vice versa) would otherwise only surface at runtime.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as C from "@/lib/domain/constants";
 
-const sql = readFileSync(path.resolve(import.meta.dirname, "../../supabase/migrations/20261212000100_core_schema.sql"), "utf8");
+const dir = path.resolve(import.meta.dirname, "../../supabase/migrations");
+const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(path.join(dir, f), "utf8")).join("\n");
 
 /** Values listed in `check (<column> in (...))` inside `create table public.<table>`. */
 function checkValues(table: string, column: string): string[] {
@@ -48,6 +49,13 @@ const cases: [string, string, readonly { value: string }[]][] = [
   ["approvals", "risk_level", C.RISK_LEVELS],
   ["cost_events", "cost_category", C.COST_CATEGORIES],
   ["cost_events", "usage_type", C.USAGE_TYPES],
+  ["legal_entities", "entity_type", C.LEGAL_ENTITY_TYPES],
+  ["legal_entities", "status", C.LEGAL_ENTITY_STATUSES],
+  ["funding_programs", "program_type", C.FUNDING_PROGRAM_TYPES],
+  ["funding_programs", "source_status", C.FUNDING_SOURCE_STATUSES],
+  ["funding_assessments", "eligibility_status", C.ELIGIBILITY_STATUSES],
+  ["funding_assessments", "application_status", C.FUNDING_APPLICATION_STATUSES],
+  ["funding_assessments", "priority", C.FUNDING_PRIORITIES],
 ];
 
 describe("constants ↔ SQL CHECK constraints", () => {

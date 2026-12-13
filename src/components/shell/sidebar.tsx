@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   Activity, Bot, ClipboardCheck, FileSearch, Gauge, History, LayoutDashboard, Library, Menu, Settings, Briefcase,
   KanbanSquare, Wallet, X, type LucideIcon,
+  Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Wordmark } from "@/components/brand/logo";
@@ -13,7 +14,7 @@ import { NAV_GROUPS, type NavIcon } from "./nav";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   overview: LayoutDashboard, pipeline: KanbanSquare, research: FileSearch, evidence: Library, scoring: Gauge,
-  portfolio: Briefcase, agents: Bot, runs: History, approvals: ClipboardCheck, finance: Wallet, audit: Activity, settings: Settings,
+  portfolio: Briefcase, agents: Bot, runs: History, approvals: ClipboardCheck, finance: Wallet, funding: Landmark, audit: Activity, settings: Settings,
 };
 
 function NavList({ badges, onNavigate }: { badges: Record<string, number>; onNavigate?: () => void }) {

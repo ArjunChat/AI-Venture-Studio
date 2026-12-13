@@ -4,6 +4,8 @@ import {
   COMPETITOR_TYPES, CONFIDENCE_LEVELS, COST_CATEGORIES, DOCUMENT_TYPES, EVIDENCE_CATEGORIES,
   EVIDENCE_STATUSES, MODEL_PROVIDERS, OPPORTUNITY_SOURCES, PRODUCT_STAGES, RESEARCH_DOC_STATUSES,
   RESEARCH_DOC_TYPES, RESEARCH_STAGES, RISK_LEVELS, ROLES, USAGE_TYPES, VENTURE_STATUSES, values,
+  ELIGIBILITY_STATUSES, FUNDING_APPLICATION_STATUSES, FUNDING_PRIORITIES, FUNDING_PROGRAM_TYPES,
+  LEGAL_ENTITY_STATUSES, LEGAL_ENTITY_TYPES,
 } from "@/lib/domain/constants";
 
 // ---------------------------------------------------------------------------
@@ -241,6 +243,8 @@ export const ventureSchema = z.object({
   metricsAsOf: optDate,
   launchedAt: optDate,
   notes: optText(20000),
+  legalEntityId: optUuid,
+  ownershipNotes: optText(5000),
 });
 export type VentureInput = z.infer<typeof ventureSchema>;
 
@@ -393,3 +397,78 @@ export function fieldErrorsOf(err: z.ZodError): Record<string, string[]> {
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Legal entities & Funding Intelligence
+// ---------------------------------------------------------------------------
+const optPct = z.coerce.number().min(0, "0–100").max(100, "0–100").optional().transform((v) => (v === undefined ? null : v));
+const triState = z.enum(["yes", "no", "unknown"]).optional().transform((v) => (v === "yes" ? true : v === "no" ? false : null));
+const optHttpsUrl = httpUrl.refine((v) => v.startsWith("https://"), "Use the official https:// URL").optional().transform((v) => v ?? null);
+
+export const legalEntitySchema = z.object({
+  name: required(2, 200, "Name"),
+  entityType: z.enum(values(LEGAL_ENTITY_TYPES)).default("unincorporated_individual"),
+  status: z.enum(values(LEGAL_ENTITY_STATUSES)).default("unincorporated"),
+  jurisdictionCountry: optText(80),
+  jurisdictionRegion: optText(120),
+  principalLocation: optText(200),
+  formationDate: optDate,
+  isForProfit: triState,
+  usOwnershipPct: optPct,
+  employeeCount: optInt,
+  ownershipNotes: optText(5000),
+  controlNotes: optText(5000),
+  notes: optText(10000),
+  /** Marks the details as verified by the signed-in user (requires a basis). */
+  markVerified: checkbox,
+  verificationBasis: optText(2000),
+});
+
+export const fundingProgramSchema = z.object({
+  name: required(2, 200, "Name"),
+  sponsor: optText(200),
+  programType: z.enum(values(FUNDING_PROGRAM_TYPES)),
+  officialUrl: optHttpsUrl,
+  benefitDescription: optText(2000),
+  amountMinUsd: optMoney,
+  amountMaxUsd: optMoney,
+  takesEquity: checkbox,
+  deadline: optDate,
+  deadlineNote: optText(300),
+  eligibilityRules: optText(10000),
+  entityRequirements: optText(5000),
+  ownershipRequirements: optText(5000),
+  geographicRestrictions: optText(2000),
+  permittedUseOfFunds: optText(5000),
+  matchingRequirements: optText(2000),
+  reportingRequirements: optText(5000),
+  /** "verified" records that the signed-in user checked the official source now. */
+  sourceStatus: z.enum(["unverified", "verified", "outdated"]).default("unverified"),
+  sourceNote: optText(1000),
+  notes: optText(10000),
+}).refine((d) => d.amountMinUsd == null || d.amountMaxUsd == null || d.amountMinUsd <= d.amountMaxUsd, {
+  message: "Minimum cannot exceed maximum", path: ["amountMaxUsd"],
+}).refine((d) => d.sourceStatus !== "verified" || !!d.officialUrl, {
+  message: "An official https URL is required to mark the source verified", path: ["officialUrl"],
+});
+
+export const fundingAssessmentSchema = z.object({
+  programId: uuid,
+  ventureId: optUuid,
+  legalEntityId: optUuid,
+  eligibilityStatus: z.enum(values(ELIGIBILITY_STATUSES)).default("not_assessed"),
+  eligibilityRationale: optText(10000),
+  openQuestions: optText(5000),
+  eligibilityBasis: optText(5000),
+  fitNotes: optText(5000),
+  priority: z.enum(values(FUNDING_PRIORITIES)).default("medium"),
+  applicationStatus: z.enum(values(FUNDING_APPLICATION_STATUSES)).default("identified"),
+  nextAction: optText(500),
+  nextActionDue: optDate,
+}).refine((d) => d.ventureId || d.legalEntityId, { message: "Select a venture or an applicant entity", path: ["legalEntityId"] })
+  .refine((d) => d.eligibilityStatus !== "verified_eligible" || !!d.legalEntityId, {
+    message: "Verified eligibility needs the actual applicant entity", path: ["legalEntityId"],
+  })
+  .refine((d) => d.eligibilityStatus !== "verified_eligible" || !!d.eligibilityBasis, {
+    message: "Record how eligibility was verified (official source, sponsor or professional confirmation)", path: ["eligibilityBasis"],
+  });

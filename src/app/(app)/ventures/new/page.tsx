@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth/current";
 import { can } from "@/lib/auth/permissions";
 import { listOpportunities } from "@/lib/services/opportunities";
+import { listLegalEntities } from "@/lib/services/funding";
 import { Callout, PageHeader } from "@/components/ui/misc";
 import { VentureForm } from "../venture-forms";
 import { createVentureAction } from "../actions";
@@ -20,7 +21,7 @@ export default async function NewVenturePage({ searchParams }: { searchParams: P
       {opps.length === 0 ? <Callout tone="info" title="No approved opportunities" className="mb-5">You can still create a standalone venture record, but linking requires an opportunity approved through Human Approvals.</Callout> : null}
       <VentureForm action={createVentureAction}
         initial={{ opportunityId: preset?.id ?? null, name: preset?.title ?? null, description: preset?.summary ?? null, status: "proposed" }}
-        opportunities={opps.map((o) => ({ id: o.id, title: o.title }))}
+        opportunities={opps.map((o) => ({ id: o.id, title: o.title }))} entities={(await listLegalEntities(ctx)).map((e) => ({ id: e.id, name: e.name }))}
         cancelHref={preset ? `/opportunities/${preset.id}` : "/ventures"} />
     </div>
   );
