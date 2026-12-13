@@ -1,36 +1,100 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# VentureOS
 
-## Getting Started
+An operating system for an AI-native venture studio. VentureOS takes a business opportunity from first capture, through research, evidence, scoring and a **human approval gate**, into a venture portfolio. It also keeps a registry of AI agents, their execution history, costs against a budget, and an append-only audit trail.
 
-First, run the development server:
+> **Phase 1 status:** the core platform is functional end-to-end on a real Postgres database (embedded PGlite locally) with row-level security. **No AI agent performs autonomous work yet.** Agents are registered and can be *dry-run* to test the plumbing; live execution is blocked until an agent is implemented and a model provider is configured. See [BUILD_PROGRESS.md](BUILD_PROGRESS.md).
+
+## Quick start
+
+Requirements: Node.js 20+ (tested on 22) and npm. Python 3.11+ is only needed for the optional agent-runtime scaffold.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+There is nothing to configure. On first request the app creates an embedded Postgres database (PGlite) in `.data/pglite` and applies the migrations. Open the app, choose **Create account**, and name your studio. You become its **owner**, and the organization is seeded with:
+- the 12-dimension scoring framework
+- 8 registered (unimplemented) agents
+- a $1,000/month budget with an 80% alert
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Production build (local)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+SESSION_SECRET=$(openssl rand -hex 32) npm start
+```
 
-## Learn More
+`SESSION_SECRET` is mandatory in production when using local auth.
 
-To learn more about Next.js, take a look at the following resources:
+### Tests
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run typecheck        # TypeScript
+npm run lint             # ESLint
+npm test                 # unit + integration (Vitest, in-memory Postgres)
+npm run test:e2e         # Playwright golden path (starts its own dev server + throwaway DB)
+npm run test:python      # agent-runtime scaffold (pytest)
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+For `test:e2e`, Playwright's Chromium must be installed (`npx playwright install chromium`), or set `PW_CHROMIUM_PATH` to an existing Chromium binary.
 
-## Deploy on Vercel
+## Configuration
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Everything is optional; see [.env.example](.env.example) (placeholders only). Copy it to `.env.local`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Mode | How to enable | Notes |
+|---|---|---|
+| Embedded DB (default) | nothing | PGlite in `.data/pglite`; same migrations and RLS as Supabase |
+| External Postgres / Supabase | `DATABASE_URL` | run `npm run db:migrate` once; migrations are never applied on boot |
+| Supabase Auth | `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (+ `DATABASE_URL`) | **not yet verified against a live project** |
+| Local auth (default) | `SESSION_SECRET` in production | scrypt passwords, signed HttpOnly cookie |
+| Model providers | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, … | Phase 1 only *detects* them; no API calls are made |
+
+**Reset the local database:** stop the server, then delete `.data/pglite`.
+
+## What's in the box
+
+| Section | What it does |
+|---|---|
+| Overview | Command center built only from stored data: pipeline, approvals, budget, agent activity |
+| Opportunity Pipeline | Board and table views, filters, a full workspace per opportunity (notes, assumptions, competitors, evidence, research, scoring, activity) |
+| Research Workspace | Research documents linked to opportunities |
+| Evidence Library | Evidence classified as **verified fact / unverified claim / assumption / hypothesis**; verified facts require a source URL and record the verifier |
+| Opportunity Scoring | Configurable weighted framework, comparison matrix, evidence-gap analysis; every score shows "not proof of validation" |
+| Human Approvals | Request → decide (approve / reject / request changes) with immutable history; the DB blocks approval stages without an approved request |
+| Venture Portfolio | Ventures created only from approved opportunities; unreported metrics show "Not reported", never zero |
+| Agent Command Center | Agent registry, configuration, tasks, dry runs; live-run blockers listed honestly |
+| Agent Execution History | Every run with its event log, output and linked costs |
+| Finance & Cost Monitoring | Monthly budget, threshold alerts, cost events, model pricing |
+| Activity & Audit Logs | Append-only, filterable, with field-level diffs |
+| Settings | Organization, members and roles, profile, integration status |
+
+There is also a versioned REST API at `/api/v1` ([API_DOCUMENTATION.md](API_DOCUMENTATION.md)) and a Python agent-runtime scaffold in [services/agent-runtime](services/agent-runtime).
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): system design and request lifecycle
+- [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md): tables, constraints, RLS, guards
+- [SECURITY.md](SECURITY.md): threat model and controls
+- [API_DOCUMENTATION.md](API_DOCUMENTATION.md): REST API
+- [ROADMAP.md](ROADMAP.md): what comes next
+- [BUILD_PROGRESS.md](BUILD_PROGRESS.md): build log and current status
+- [docs/decisions](docs/decisions): architecture decision records
+
+## Project layout
+
+```
+src/app/(auth)        login / signup
+src/app/(app)         the 12 application sections
+src/app/api/v1        REST API
+src/components        UI kit, shell, forms
+src/lib/db            database adapters (PGlite / postgres.js), migrations runner
+src/lib/auth          sessions, API tokens, permissions
+src/lib/services      domain services (all DB access goes through these)
+src/lib/domain        vocabularies and the scoring engine
+supabase/migrations   SQL schema + RLS (source of truth)
+db/local              local-only Supabase compatibility shim
+services/agent-runtime  Python agent runtime scaffold
+tests/                unit, integration, e2e
+```

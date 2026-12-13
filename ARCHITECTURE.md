@@ -1,0 +1,98 @@
+# VentureOS — Architecture
+
+## Goals that shaped the design
+
+1. **Runs locally with zero configuration, but deploys onto Supabase unchanged.** The same SQL migrations and RLS policies run on both.
+2. **Security lives in the database, not only in the UI.** Tenancy, roles, the approval gate and append-only logs are enforced by Postgres, so a bug in application code cannot bypass them.
+3. **Honesty by construction.** Nothing in the data model or UI can present unverified data as validated, invent a metric, or pretend an agent or integration works.
+4. **Provider independence.** Agents depend on a model interface, not on a vendor SDK.
+
+## System overview
+
+```
+Browser ──► Next.js 16 (App Router, React 19)
+             │  proxy.ts ............ cookie presence → redirect to /login
+             │  Server Components ... read via services (RLS-scoped)
+             │  Server Actions ...... mutate via services (RLS-scoped, audited)
+             │  /api/v1 route handlers  (bearer token or same-origin cookie)
+             ▼
+         src/lib/services/*  ─── authorize() (role check) ──► zod parse()
+             │
+             ▼
+         Database interface (src/lib/db)
+             ├─ PGlite (embedded Postgres 17, WASM)   — default, .data/pglite
+             └─ postgres.js                           — DATABASE_URL (Supabase)
+                 every request: BEGIN; set_config('request.jwt.claims'); SET LOCAL ROLE authenticated; …; COMMIT
+             ▼
+         Postgres: tables + CHECK constraints + RLS policies + guard triggers
+
+services/agent-runtime (Python, future LangGraph) ──► /api/v1 (bearer token)
+```
+
+## Request lifecycle (a server action)
+
+1. `proxy.ts` redirects to `/login` if there is no session cookie (a cheap pre-check, not the security boundary).
+2. `requireAuth()` verifies the HS256 session JWT (audience `ventureos-web`) or the Supabase session. It loads the user, their memberships and the active organization from the `vos_org` cookie, and returns an `AuthContext` with the user's role.
+3. The service calls `authorize(ctx, "<permission>")` (fast failure with a friendly message) and validates input with zod.
+4. `asUser(ctx, tx => …)` opens a transaction as role `authenticated` with Supabase-shaped JWT claims. **RLS applies to every statement.** `auth.uid()` resolves to the user.
+5. The domain write and its `audit_logs` row are inserted **in the same transaction**, so an action is never left without an audit record.
+6. The action calls `revalidatePath('/', 'layout')` and returns an `ActionState` (field errors or success), which `useActionState` renders.
+
+A service-role connection (`withService`) is used only for authentication (looking up users by email, sign-up), migrations and health checks, and never with user-controlled SQL.
+
+## Modules
+
+| Path | Responsibility |
+|---|---|
+| `src/lib/config/env.ts` | zod-validated configuration and mode detection (`pglite`/`postgres`, `local`/`supabase`). Errors name variables, never values. |
+| `src/lib/db` | `Database` interface, PGlite and postgres.js adapters, claims, migration runner. |
+| `src/lib/auth` | Password hashing (scrypt), session and API JWTs (jose), current-user resolution, role → permission map. |
+| `src/lib/services` | All reads and writes. One module per domain: opportunities, evidence, scoring, approvals, ventures, agents, finance, audit, settings, accounts, dashboard. |
+| `src/lib/domain` | Shared vocabularies (kept in sync with SQL CHECKs by a test) and the pure scoring engine. |
+| `src/lib/agents/providers.ts` | Provider-independent `ModelProvider` interface. Phase 1: configuration detection only; `complete()` throws. |
+| `src/lib/api/http.ts` | API authentication, CSRF origin check, rate limits, JSON parsing, error mapping. |
+| `src/components` | Hand-written shadcn-style UI kit, app shell, form kit. |
+| `services/agent-runtime` | Python scaffold: registry mirroring the DB seed, run planner, API client, guarded LangGraph import. |
+
+## Key flows
+
+**Opportunity → venture**
+
+```
+inbox → initial_research → problem_validation → market_validation → opportunity_scored
+      → [approval requested] awaiting_approval → [admin approves] approved → [venture created] venture_creation
+```
+
+The DB trigger `guard_opportunity_stage` rejects `approved` and `venture_creation` unless an approved `opportunity_approval` or `venture_creation` request exists. The trigger `guard_approval_decision` lets only admins and owners decide pending requests, and honours the org's self-approval setting. Every decision is appended to `approval_history`.
+
+**Scoring.** Scores are 1–10 per active dimension, each with a confidence, a rationale and linked evidence. `summarizeScores()` computes:
+- the weighted mean
+- completeness
+- evidence and verified-evidence coverage
+- per-dimension gaps
+
+The UI always shows the caveat that a score is judgement, not validation.
+
+**Agent runs.** A run is either `dry_run` (zero cost, exercises the run, event and audit plumbing) or `live`. Live is refused while any blocker exists:
+- the agent is not implemented
+- it is disabled
+- no provider or model is set
+- the provider is not configured
+- a hard budget limit has been reached
+
+In Phase 1 every agent is `not_implemented`, so live runs are always refused. External runtimes can report runs through `POST /api/v1/agent-runs`. A cost is computed only if the model has a price in `model_pricing`; otherwise the cost is recorded as unknown, never guessed.
+
+**Budget.** Cost events roll up into the current month. When spend crosses a limit's alert threshold, the service writes a `budget.threshold_crossed` audit event, and the UI shows an alert.
+
+## Rendering
+
+Every authenticated page is dynamic. `cacheComponents` is off. Pages read cookies before configuration, so nothing user-specific is ever prerendered. Data is fetched in Server Components straight from services, so the browser receives no database credentials or service keys.
+
+## Testing strategy
+
+| Layer | Tool | Scope |
+|---|---|---|
+| Unit | Vitest | scoring engine, permissions, rate limiter, formatting, TS ↔ SQL vocabulary sync |
+| Integration | Vitest + in-memory PGlite | real migrations and RLS: tenancy isolation, role enforcement, approval gate, append-only logs, full workflow |
+| E2E | Playwright | signup → opportunity → evidence → score → approval → venture → audit, against a throwaway DB |
+| Python | pytest | agent-runtime scaffold |

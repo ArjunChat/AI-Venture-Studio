@@ -1,0 +1,169 @@
+# VentureOS — REST API (v1)
+
+Base path: `/api/v1`. JSON only. Every response is `Cache-Control: no-store`.
+
+The API uses the same service layer as the UI, so the same roles, validation, RLS, approval gate and audit logging apply.
+
+## Conventions
+
+**Success:**
+
+```json
+{ "data": ... }
+```
+
+**Error:**
+
+```json
+{ "error": { "code": "validation", "message": "Please correct the highlighted fields.", "fieldErrors": { "title": ["Title is required"] } } }
+```
+
+| HTTP | `code` | Meaning |
+|---|---|---|
+| 400 / 422 | `validation` | Invalid input (`fieldErrors`: field → messages) |
+| 401 | `unauthenticated` | Missing, invalid or expired credentials |
+| 403 | `forbidden` | Role too low, cross-site request, or no organization |
+| 404 | `not_found` | Not found **or not visible to you** (RLS) |
+| 409 | `conflict` | State conflict (e.g. approval already decided) |
+| 415 | `validation` | Body is not `application/json` |
+| 413 | `validation` | Body larger than 256 KB |
+| 429 | `rate_limited` | 300 requests/min per user; token exchange 10 per 15 min per IP |
+| 500 | `internal` | Unexpected error (details logged server-side only) |
+
+Request bodies for POST must be `Content-Type: application/json`. Field names are camelCase. Dates are `YYYY-MM-DD`; timestamps are ISO-8601.
+
+## Authentication
+
+Use one of these:
+
+1. **Bearer token**: `Authorization: Bearer <token>`.
+   - In local-auth mode, get a token from `POST /api/v1/auth/token` (1-hour expiry, audience `ventureos-api`).
+   - In Supabase mode, send a Supabase access token.
+2. **Session cookie** (same-origin browser calls). Requests other than GET must send an `Origin` header whose host equals `Host`, otherwise the response is **403** (CSRF protection).
+
+**Organization:** `X-Organization-Id: <uuid>` selects the org. Without it, the `vos_org` cookie or your first membership is used. You must be a member.
+
+### `POST /auth/token` *(local auth mode only)*
+
+```bash
+curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
+  -d '{"email":"you@example.com","password":"…"}'
+# { "data": { "token": "eyJ…", "tokenType": "Bearer", "expiresIn": 3600 } }
+```
+
+## Endpoints
+
+| Method & path | Min role | Description |
+|---|---|---|
+| `GET /health` | — (public) | `{ status, database: "pglite"\|"postgres", authMode: "local"\|"supabase", time }`. Returns 503 if the DB is unreachable. |
+| `POST /auth/token` | — | Exchange credentials for a bearer token (local mode) |
+| `GET /opportunities` | viewer | List. Query: `q`, `stage`, `tag`, `categoryId`, `includeArchived=true`, `sort=updated\|created\|title\|score` |
+| `POST /opportunities` | analyst | Create (body below). Returns the full record (201). |
+| `GET /opportunities/{id}` | viewer | Full bundle: opportunity, notes, assumptions, competitors, evidence, scores + summary, approvals |
+| `GET /evidence` | viewer | List. Query: `q`, `category`, `status`, `opportunityId` |
+| `POST /evidence` | analyst | Create evidence |
+| `GET /approvals` | viewer | List. Query: `status`, `opportunityId`, `ventureId` |
+| `POST /approvals` | analyst | Request an approval (always created as `pending`) |
+| `POST /approvals/{id}/decision` | admin | Decide a pending approval |
+| `GET /agents` | viewer | Registry with `liveBlockers` (system prompts are **not** returned) |
+| `GET /agent-runs` | viewer | Run history. Query: `agentId`, `status`, `limit` |
+| `POST /agent-runs` | analyst | Report a run executed by an external runtime |
+| `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
+| `POST /cost-events` | admin | Record a cost |
+| `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |
+
+### Bodies
+
+**`POST /opportunities`**
+
+```json
+{
+  "title": "Remittance reconciliation for dental clinics",
+  "summary": "…", "problemStatement": "…", "targetCustomer": "…", "customerSegments": "…",
+  "painPoints": "…", "proposedSolution": "…", "monetizationModel": "…",
+  "marketSizeAssumptions": "…", "estimatedTamUsd": 250000000, "researchNotes": "…",
+  "categoryName": "Healthcare ops", "tags": ["dental", "fintech"],
+  "stage": "inbox", "source": "manual", "discoveredAt": "2026-12-01"
+}
+```
+
+- Only `title` is required.
+- `stage` may be any research stage (inbox … opportunity_scored). Approval stages are set only by the approval workflow.
+
+**`POST /evidence`**
+
+```json
+{
+  "opportunityId": "uuid", "title": "Forum thread on reconciliation pain",
+  "category": "community_discussion", "evidenceStatus": "unverified_claim",
+  "sourceUrl": "https://…", "sourceName": "…", "collectedAt": "2026-12-01",
+  "customerSegment": "…", "painPoint": "…", "description": "…", "observation": "…",
+  "confidence": "medium", "notes": "…"
+}
+```
+
+- `evidenceStatus` is one of `verified_fact`, `unverified_claim`, `assumption`, `hypothesis`.
+- `verified_fact` requires `sourceUrl` and records the caller as the verifier.
+
+**`POST /approvals`**
+
+```json
+{
+  "approvalType": "opportunity_approval", "title": "Approve ClearRemit for venture creation",
+  "proposedAction": "…", "rationale": "…", "riskLevel": "medium",
+  "estimatedFinancialImpactUsd": 5000, "opportunityId": "uuid", "ventureId": null,
+  "evidenceIds": ["uuid"], "dueAt": "2026-12-31"
+}
+```
+
+**`POST /approvals/{id}/decision`**
+
+```json
+{ "decision": "approved" | "rejected" | "changes_requested", "comment": "required unless approved" }
+```
+
+- Self-approval follows the organization setting.
+- Recording a decision **executes nothing externally**.
+
+**`POST /agent-runs`** *(external runtime report)*
+
+```json
+{
+  "agentKey": "market_research", "status": "succeeded", "mode": "live",
+  "provider": "anthropic", "model": "model-id", "inputTokens": 1200, "outputTokens": 400,
+  "estimatedCostUsd": 0.02, "startedAt": "2026-12-12T10:00:00Z", "completedAt": "2026-12-12T10:00:05Z",
+  "output": { "summary": "…" }, "errorMessage": null, "opportunityId": "uuid"
+}
+```
+
+How the cost is set:
+- If `estimatedCostUsd` is supplied, it is used.
+- Otherwise the cost is computed from the org's `model_pricing`, if the model has a price.
+- Otherwise it is stored as **unknown** (null). It is never guessed.
+
+A positive cost also creates a linked cost event.
+
+**`POST /cost-events`**
+
+```json
+{
+  "provider": "anthropic", "costUsd": 12.5, "costCategory": "ai_model", "usageType": "completion",
+  "model": "…", "inputTokens": 100000, "outputTokens": 20000, "isEstimate": false,
+  "occurredAt": "2026-12-12", "description": "…", "agentId": null, "ventureId": null, "opportunityId": null
+}
+```
+
+- Crossing a spending limit's alert threshold writes a `budget.threshold_crossed` audit event.
+- This endpoint records spend. It does **not** make any payment.
+
+## Example session
+
+```bash
+TOKEN=$(curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
+  -d '{"email":"you@example.com","password":"…"}' | jq -r .data.token)
+curl -s localhost:3000/api/v1/opportunities -H "authorization: Bearer $TOKEN"
+curl -s localhost:3000/api/v1/opportunities -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"title":"New opportunity","tags":["b2b"]}'
+```
+
+The Python client in `services/agent-runtime/ventureos_agents/client.py` wraps the token exchange, agent listing and run reporting.
