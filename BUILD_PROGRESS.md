@@ -43,7 +43,7 @@ Phase 1 (milestones 1–15) and **Phase 1.5 (cloud infrastructure & capital effi
 | 1.5.2 | PGlite → Postgres/Supabase data transfer (export, dry-run atomic import) | ✅ | `488c45b` |
 | 1.5.3 | AI spending controls ($0 default, pre-flight, approvals for paid runs, emergency stop, per-agent caps) | ✅ | `e6357a4` |
 | 1.5.4 | Legal entities & Funding Intelligence (unincorporated-ready) | ✅ | `fa4b64c` |
-| 1.5.5 | Deployment, cost and funding docs; Vercel readiness | ✅ | this commit |
+| 1.5.5 | Deployment, cost and funding docs; Vercel readiness | ✅ | `e67c5c9` |
 
 ## Functional status
 
