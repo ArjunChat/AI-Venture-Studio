@@ -55,10 +55,18 @@ Done (rule-based / gated): customer intelligence, GTM strategy, channel and part
 
 ## Phase 3 follow-ups (venture execution)
 Done (rule-based / gated): venture blueprint, product development deliverables, MVP factory (structured artifacts, static checks, tasks), business operations documents, launch readiness with attestations, job orchestration, portfolio execution dashboard. Remaining:
-- A sandboxed build environment (isolated container per venture, no network, no secrets) so the MVP factory can compile and run its generated tests; results would still be recorded as runs, not claims.
+- ~~A sandboxed build environment~~: done in Phase 3.5 (namespace sandbox, worker-run; see below).
 - Live (model-backed) `AgentExecutor` implementations for the five execution agents, behind the existing pre-flight and the owner's budget approval.
-- A background worker for due retries (today pipelines advance on request).
+- ~~A background worker for due retries~~: done in Phase 3.5 (`npm run worker`).
 - Diff views between blueprint and deliverable versions; export of an implementation package as an archive.
+
+## Phase 3.5 follow-ups (execution infrastructure)
+Done: namespace sandbox (verified), allow-listed build runs, database-locked worker with leases, heartbeats, backoff, dead letters, cancellation and graceful shutdown; pre-execution enforcement decisions; per-venture workspaces with names-only env vars; observability dashboard; quality evaluations with human review. Remaining:
+- **Host the worker (owner decision).** It needs a long-running Linux host with user namespaces (root or CAP_SYS_ADMIN), not Vercel. Nothing is provisioned.
+- Verify the Docker provider on a host with a daemon, then enable it with `SANDBOX_DOCKER_VERIFIED=1`; or adopt gVisor/Firecracker for stronger isolation than namespaces.
+- Per-organization execution limits in settings (today: 2 running jobs per org, 50 sandbox runs per day, in code).
+- Worker metrics export (Prometheus/OpenTelemetry) and alerting on dead letters.
+- Live model providers stay unregistered until the owner authorizes a provider and budget.
 
 ## Phase 3+: Venture building
 - Live (model-backed) GTM and execution agents once authorized.

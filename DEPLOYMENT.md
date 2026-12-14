@@ -220,6 +220,20 @@ Steps for you, when ready:
 - Postgres 15+ with Supabase's `auth` schema, or vanilla Postgres plus `DB_APPLY_LOCAL_SHIM=true` (local/CI only).
 - Optional: Python 3.11+ for the agent-runtime scaffold.
 
+## 8a. Background worker and sandbox (Phase 3.5, optional)
+
+Background pipelines and sandbox build runs wait in the queue until a worker runs. **Do not run the worker on Vercel or any serverless host.** It is a long-running process.
+
+- **Host.** Linux with util-linux (`unshare`, `setpriv`, `prlimit`) and Node 20+. Run as root, or with CAP_SYS_ADMIN, so it can create namespaces. It needs `DATABASE_URL` and nothing else secret: no Supabase keys and no model keys.
+- **Start.** `DATABASE_URL=… npm run worker`. On start it registers, self-tests the sandbox, and logs which provider is usable. SIGTERM or SIGINT drains it gracefully, and in-flight jobs are released without losing an attempt.
+- **Settings** (all optional):
+  - `WORKER_CONCURRENCY` (default 2), `WORKER_PER_ORG_CONCURRENCY` (2), `WORKER_LEASE_SECONDS` (60), `WORKER_POLL_MS` (2000), `WORKER_SHUTDOWN_GRACE_MS` (30000).
+  - `SANDBOX_PROVIDER` = `auto` | `namespace` | `docker` | `none`.
+  - `SANDBOX_ROOT` (default `/var/tmp/ventureos-sandbox`), `SANDBOX_UID_RANGE`, `SANDBOX_HIDE_DIRS`, `SANDBOX_NODE_BIN`.
+  - Docker only: `SANDBOX_DOCKER_IMAGE`, and `SANDBOX_DOCKER_VERIFIED=1`, which you set only after reviewing the Docker provider on that host.
+- **No usable sandbox.** If none passes its self-test, build runs are **refused** with the reason. They are never faked. `SANDBOX_PROVIDER=none` disables execution entirely.
+- **Status.** Admins see worker status on **Execution Operations** (`/operations`).
+
 ## 9. Rollback
 
 - **Migrations.** All migrations are additive, so rolling the app back to an older commit still works against the newer schema.

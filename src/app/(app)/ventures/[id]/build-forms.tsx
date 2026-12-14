@@ -123,6 +123,12 @@ export function StartPipelineForm({ action, steps }: { action: Action; steps: { 
           <option value="live_model">Live model (refused under the $0 limit)</option>
         </Select>
       </Field>
+      <Field label="Run on" htmlFor="pl-dispatch" hint="Background pipelines wait until a separately started worker process claims them (npm run worker).">
+        <Select id="pl-dispatch" name="dispatch" defaultValue="request">
+          <option value="request">This request (runs now)</option>
+          <option value="worker">Background worker (queued)</option>
+        </Select>
+      </Field>
       <fieldset className="space-y-1.5">
         <legend className="mb-1 text-xs font-medium text-ink">Require human approval before these steps</legend>
         {steps.map((s) => <Checkbox key={s.key} name={`approve_${s.key}`} label={s.label} />)}

@@ -328,3 +328,16 @@ Phase 3 is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`.
 - `.data/pglite` was not modified. Its next `npm run dev` applies the new migrations automatically.
 - No model or provider was called; the AI budget is still $0. Nothing was deployed, published, sent, bought or paid. No code generated for a venture was executed.
 - **Untested:** the Phase 3 tables on the live Supabase project; compiling/running generated code (no sandbox is configured); live execution agents (not authorized).
+
+
+## Phase 3.5 stopping point (2026-12-14)
+Execution infrastructure is committed and pushed to `claude/upbeat-heisenberg-4jsrzq` (see ADR-013).
+
+- **Genuinely executable here:** the namespace sandbox. It passes its self-test, ran the generated scaffold's tests for real, and held 8 hostile boundary tests: no secrets, no capabilities, hidden files, PID isolation, read-only system, no network, process limit, redaction. Timeouts, memory caps and output caps were also tested. The worker (`npm run worker`) and database-locked claiming are real.
+- **Simulated (tests only, labelled):** the `simulated` provider, which is used to test retries, crashes and cancellation. It stores `executed = false`, and the UI says "SIMULATED".
+- **Needs infrastructure:**
+  - a long-running Linux host for the worker (not Vercel), with user namespaces and root or CAP_SYS_ADMIN;
+  - the Docker provider is unverified (no daemon here);
+  - live model providers are not registered ($0).
+- **One more runner migration:** `20261217000100_execution_infrastructure` (after the 8 parts: `npm run db:migrate`, then `-- --yes` with your approval). The phone parts are byte-identical; nothing was applied to live Supabase.
+- No model was called and nothing was deployed, sent or bought. Generated code ran only inside the sandbox, in this test container.

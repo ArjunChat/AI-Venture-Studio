@@ -14,6 +14,7 @@ import {
   acceptDeliverable, assessLaunchReadiness, attestLaunchItem, buildMvp, cancelJob, generateBlueprint, generateOperations, generateProductDeliverables,
   recordExternalTestRun, requestJobApproval, requestLaunchApproval, retryJob, runChecks, runPipeline, startPipeline, updateTaskStatus,
 } from "@/lib/services/venture-execution";
+import { deleteEnvVar, evaluateSubject, requestBuildRun, reviewEvaluation, upsertEnvVar } from "@/lib/services/execution-infra";
 
 async function run(fn: () => Promise<unknown>, message: string, values?: Record<string, unknown>): Promise<ActionState> {
   const r = await attempt(fn, values);
@@ -108,7 +109,9 @@ export async function startPipelineAction(ventureId: string, _p: ActionState, fd
   const approvalSteps = Object.keys(values).filter((k) => k.startsWith("approve_") && values[k]).map((k) => k.slice("approve_".length));
   let msg = "";
   const r = await run(async () => {
-    const { pipelineId } = await startPipeline(ctx, ventureId, { executor: values.executor ?? "rule_based", approvalSteps });
+    const dispatch = values.dispatch === "worker" ? "worker" : "request";
+    const { pipelineId } = await startPipeline(ctx, ventureId, { executor: values.executor ?? "rule_based", approvalSteps, dispatch });
+    if (dispatch === "worker") { msg = "Pipeline queued for the background worker. Jobs run when a worker claims them."; return; }
     const p = await runPipeline(ctx, pipelineId);
     msg = `Pipeline ran: ${p.progress.done}/${p.progress.total} succeeded${p.progress.awaitingApproval ? `, ${p.progress.awaitingApproval} awaiting approval` : ""}${p.progress.failed ? `, ${p.progress.failed} failed` : ""}${p.progress.blocked ? `, ${p.progress.blocked} blocked` : ""}.`;
   }, "", values);
@@ -124,7 +127,13 @@ export async function resumePipelineAction(pipelineId: string): Promise<ActionSt
 
 export async function retryJobAction(jobId: string): Promise<ActionState> {
   const ctx = await requireAuth();
-  return run(async () => { const { pipelineId } = await retryJob(ctx, jobId); await runPipeline(ctx, pipelineId); }, "Job retried.");
+  let msg = "Job retried.";
+  const r = await run(async () => {
+    const { pipelineId, dispatch } = await retryJob(ctx, jobId);
+    if (dispatch === "worker") msg = "Job re-queued for the background worker.";
+    else await runPipeline(ctx, pipelineId);
+  }, "");
+  return r.ok ? { ...r, message: msg } : r;
 }
 
 export async function cancelJobAction(jobId: string): Promise<ActionState> {
@@ -135,4 +144,34 @@ export async function cancelJobAction(jobId: string): Promise<ActionState> {
 export async function requestJobApprovalAction(jobId: string): Promise<ActionState> {
   const ctx = await requireAuth();
   return run(() => requestJobApproval(ctx, jobId), "Approval requested for this job.");
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3.5: sandbox build runs, quality review, environment variable names
+// ---------------------------------------------------------------------------
+export async function requestBuildRunAction(ventureId: string): Promise<ActionState> {
+  const ctx = await requireAuth();
+  return run(() => requestBuildRun(ctx, ventureId), "Build run queued. A background worker runs it in the sandbox.");
+}
+
+export async function evaluateSubjectAction(ventureId: string, subjectType: "deliverable" | "blueprint", subjectId: string): Promise<ActionState> {
+  const ctx = await requireAuth();
+  return run(() => evaluateSubject(ctx, ventureId, { subjectType, subjectId }), "Rule-based evaluation recorded. It needs a person's review.");
+}
+
+export async function reviewEvaluationAction(evaluationId: string, _p: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await requireAuth();
+  const values = formDataToObject(fd);
+  return run(() => reviewEvaluation(ctx, evaluationId, { decision: values.decision, note: values.note || undefined }), "Review recorded.", values);
+}
+
+export async function upsertEnvVarAction(ventureId: string, _p: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await requireAuth();
+  const values = formDataToObject(fd);
+  return run(() => upsertEnvVar(ctx, ventureId, { name: values.name, description: values.description ?? "", required: !!values.required, isSecret: !!values.isSecret }), "Variable name recorded (no value stored).", values);
+}
+
+export async function deleteEnvVarAction(envVarId: string): Promise<ActionState> {
+  const ctx = await requireAuth();
+  return run(() => deleteEnvVar(ctx, envVarId), "Variable name removed.");
 }

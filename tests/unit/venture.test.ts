@@ -317,7 +317,7 @@ describe("orchestration", () => {
     expect(retryDelaySeconds(DEFAULT_RETRY, 3)).toBe(120);
     expect(retryDelaySeconds(DEFAULT_RETRY, 99)).toBe(900);
     expect(onJobFailure(1, DEFAULT_RETRY, true, "boom")).toMatchObject({ to: "retry_scheduled", delaySeconds: 30 });
-    expect(onJobFailure(3, DEFAULT_RETRY, true, "boom").to).toBe("failed");
+    expect(onJobFailure(3, DEFAULT_RETRY, true, "boom").to).toBe("dead_letter");
     expect(onJobFailure(1, DEFAULT_RETRY, false, "boom").to).toBe("failed");
   });
 

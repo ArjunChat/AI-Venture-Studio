@@ -3,6 +3,10 @@
  * CHECK constraints: a value accepted by the UI but rejected by Postgres (or
  * vice versa) would otherwise only surface at runtime.
  */
+import { WORKER_STATUSES } from "@/lib/execution/worker-policy";
+import { COST_STATUSES } from "@/lib/execution/observability";
+import { BUILD_RUN_STATUSES, SANDBOX_PROVIDERS } from "@/lib/execution/sandbox-policy";
+import { QUALITY_EVALUATORS, QUALITY_SUBJECTS, REVIEW_STATUSES } from "@/lib/execution/quality";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -25,6 +29,9 @@ const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) =>
 
 /** Values listed in `check (<column> in (...))` inside `create table public.<table>`. */
 function checkValues(table: string, column: string): string[] {
+  // A later migration may replace the constraint (drop + add); the last one wins.
+  const replaced = [...sql.matchAll(new RegExp(`alter table public\\.${table} add constraint ${table}_${column}_check check \\(${column} in \\(([^)]*)\\)`, "gs"))].pop();
+  if (replaced) return [...replaced[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
   const start = sql.indexOf(`create table public.${table} (`);
   if (start < 0) throw new Error(`table ${table} not found`);
   const end = sql.indexOf("\n);", start);
@@ -87,6 +94,14 @@ const cases: [string, string, readonly { value: string }[]][] = [
   ["agent_jobs", "state", asOpts(JOB_STATES)],
   ["agent_jobs", "executor", asOpts(["rule_based", "live_model"])],
   ["launch_attestations", "status", asOpts(["completed", "not_applicable"])],
+  ["worker_registrations", "status", asOpts(WORKER_STATUSES)],
+  ["job_attempts", "cost_status", asOpts(COST_STATUSES)],
+  ["build_runs", "status", asOpts([...BUILD_RUN_STATUSES])],
+  ["build_runs", "provider", asOpts([...SANDBOX_PROVIDERS])],
+  ["quality_evaluations", "subject_type", asOpts(QUALITY_SUBJECTS)],
+  ["quality_evaluations", "review_status", asOpts(REVIEW_STATUSES)],
+  ["quality_evaluations", "evaluator", asOpts([...QUALITY_EVALUATORS])],
+  ["execution_decisions", "action", asOpts(["pipeline_step", "sandbox_build"])],
 ];
 
 describe("constants ↔ SQL CHECK constraints", () => {

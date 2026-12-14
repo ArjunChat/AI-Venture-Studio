@@ -104,9 +104,18 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `POST /ventures/{id}/launch` | analyst | Assess launch readiness (new version) |
 | `POST /ventures/{id}/launch/attestations` | admin | `{ itemKey, status: completed\|not_applicable, note, evidenceUrl? }` in the caller's name |
 | `POST /ventures/{id}/launch/approval` | analyst | Request a `product_launch` approval |
-| `POST /ventures/{id}/pipelines` | analyst | Queue (and by default run) the pipeline: `{ executor?: rule_based\|live_model, approvalSteps?: string[], run?: boolean }`. `live_model` is always refused under the $0 limit |
+| `POST /ventures/{id}/pipelines` | analyst | Queue (and by default run) the pipeline: `{ executor?: rule_based\|live_model, approvalSteps?: string[], dispatch?: request\|worker, run?: boolean }`. `worker` pipelines are never run in the request. `live_model` is always refused under the $0 limit |
 | `POST /pipelines/{id}/run` | analyst | Advance a pipeline (ready jobs and due retries, in dependency order) |
 | `POST /jobs/{id}/retry` · `/cancel` · `/approval` | analyst | Re-queue a failed job / cancel it and its dependents / request the approval it waits for |
+| `GET /operations` | viewer | Execution overview: totals, queue, failures/dead letters, agent metrics (unknown costs stay unknown), build runs, decisions; worker list for admins only |
+| `GET /jobs/{id}` | viewer | Job detail: events, attempts, enforcement decisions, build run |
+| `GET /ventures/{id}/workspace` | viewer | Workspace status: builds, tasks, env var names, build runs, evaluations, execution history |
+| `GET /ventures/{id}/build-runs` · `POST` | viewer · analyst | List / queue a sandbox build run of the current build (202). Runs only on a worker; 422 if one is open or no runnable tests |
+| `GET /build-runs/{id}` | viewer | Commands, exit codes, capped redacted output, test summary, quality evaluation |
+| `GET /ventures/{id}/env-vars` · `POST` | viewer · analyst | Names only: `{ name, description?, required?, isSecret? }`; a `value` key is rejected (422) |
+| `DELETE /env-vars/{id}` | admin | Remove a variable name |
+| `GET /ventures/{id}/evaluations` · `POST` | viewer · analyst | List / create a rule-based evaluation `{ subjectType: deliverable\|blueprint, subjectId }` (starts pending review) |
+| `POST /evaluations/{id}/review` | analyst | `{ decision: accepted\|needs_revision\|rejected, note? }` (note required unless accepted) |
 | `GET /portfolio/execution` | viewer | Portfolio execution dashboard (stage, blockers, approvals, budget requirements). Allocates nothing |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |

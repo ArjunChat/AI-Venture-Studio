@@ -60,6 +60,9 @@ A service-role connection (`withService`) is used only for authentication (looki
 | `src/lib/services/gtm.ts` | Persistence and orchestration for Phase 2.1: GTM plan, channel assessments, partners, revenue models, growth experiments, approval requests, rule-based GTM agent runs, portfolio growth. |
 | `src/lib/venture` | **Phase 3, pure and deterministic**: `blueprint.ts` (16 sections, basis per item, missing lists, completeness), `product.ts` (11 deliverables: requirements, stories, entities → SQL with RLS, OpenAPI 3.1, Gherkin, task graph), `mvp.ts` (implementation plan, artifacts, 9 static checks, deployment readiness), `artifacts.ts` (path validation, secret scanner, sha256), `graph.ts` (Kahn ordering, cycles, missing deps), `operations.ts` (7 operating documents), `launch.ts` (22 items in 11 areas, attestation rules), `orchestration.ts` (job states and transitions, pipeline, retries, cascade cancel, pre-flight, `AgentExecutor`), `dashboard.ts` (portfolio execution rows), `agents.ts` (5 agent definitions). |
 | `src/lib/services/venture-execution.ts` | Persistence and orchestration for Phase 3: eligibility, blueprint, deliverables, MVP build and checks, task updates, external test runs, operations, attestations, launch assessment and approval, pipelines (start, run, retry, cancel, approval), execution workspace, portfolio execution. |
+| `src/lib/execution` | **Phase 3.5, pure**: `sandbox-policy.ts` (limits, allow-listed command plan, env, output sanitizing, TAP parsing), `worker-policy.ts` (backoff, stale recovery, dead letter), `enforcement.ts`, `quality.ts` (8 dimensions), `observability.ts` (agent metrics), `model-providers.ts` (empty, inactive registry); `sandbox/workspace.ts` and `sandbox/providers.ts` (namespace, docker, simulated). |
+| `src/lib/worker` | `queue.ts` (registration, heartbeat, SKIP LOCKED claim, fenced finish, stale recovery), `handlers.ts` (pipeline step, sandbox build), `worker.ts` (loop, timeouts, heartbeats, cancellation, graceful shutdown). Run by `scripts/worker.ts` (`npm run worker`), never in a request. |
+| `src/lib/services/execution-infra.ts` · `execution-enforcement.ts` | Build runs, quality review, env var names, workspace status, execution overview, job detail; `decideExecution` (recorded decision + audit). |
 | `src/lib/agents/providers.ts` | Provider-independent `ModelProvider` interface. Phase 1: configuration detection only; `complete()` throws. |
 | `src/lib/api/http.ts` | API authentication, CSRF origin check, rate limits, JSON parsing, error mapping. |
 | `src/components` | Hand-written shadcn-style UI kit, app shell, form kit. |
@@ -135,7 +138,18 @@ approved opportunity/venture_creation ─▶ blueprint vN ─▶ product deliver
                                                                      launch assessment ◀──────┘
                                     (documents ≤ "unverified"; attestations; approved product_launch for launch-ready)
 ```
-Each step is a rule-based `agent_runs` row ($0) and, when run as a pipeline, an `agent_jobs` row with dependencies, retries, optional approval and an append-only event history. Nothing is compiled, run or deployed; external test results are recorded by people.
+**Execution infrastructure (Phase 3.5)**
+
+```
+web request ──▶ agent_jobs (dispatch=worker) + build_runs (queued)        [never executes code]
+worker process ──claim (FOR UPDATE SKIP LOCKED, lease)──▶ decideExecution ──▶ execution_decisions + audit
+      │ allowed                                                     │ refused → failed / released
+      ▼
+ handler ──▶ workspace (runs/<uuid>, 0700) ──▶ sandbox provider (namespace: netns/mountns/pidns, uid, no caps, rlimits)
+      │ heartbeat renews lease; cancel/lease loss aborts      ▼
+      └──▶ fenced finish ──▶ job_attempts, build_runs (exit codes, tests), quality_evaluations (pending_review)
+```
+Each step is a rule-based `agent_runs` row ($0) and, when run as a pipeline, an `agent_jobs` row with dependencies, retries, optional approval and an append-only event history. Generating does not compile, run or deploy anything; the scaffold's tests run only in a worker's sandbox (above), and other external test results are recorded by people.
 
 ## Rendering
 

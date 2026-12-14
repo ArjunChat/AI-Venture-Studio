@@ -14,3 +14,4 @@
 | [010](010-rule-based-agent-mode.md) | Labelled rule-based agent mode ($0, no model); phone bundle frozen, later migrations via the runner | Accepted |
 | [011](011-gtm-planning-not-execution.md) | GTM & revenue: basis on every finding, computed projections with missing inputs, DB-enforced approvals, draft-only commissions | Accepted |
 | [012](012-venture-execution-rule-based-and-gated.md) | Venture execution: rule-based agents, versioned append-only outputs, structured artifacts instead of fake builds, attestation + approval for launch readiness, explicit job orchestration | Accepted |
+| [013](013-execution-infrastructure.md) | Execution infrastructure: verified namespace sandbox (docker unverified, simulated tests-only), separate DB-locked worker with leases/backoff/dead letters, enforcement decision before every execution, names-only env vars, unknown costs stay unknown | Accepted |

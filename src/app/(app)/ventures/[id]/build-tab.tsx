@@ -10,6 +10,7 @@ import { Download, FileText } from "lucide-react";
 import type { AuthContext } from "@/lib/auth/types";
 import { can } from "@/lib/auth/permissions";
 import { getVentureExecution } from "@/lib/services/venture-execution";
+import { getWorkspaceStatus } from "@/lib/services/execution-infra";
 import { BLUEPRINT_CAVEAT } from "@/lib/venture/blueprint";
 import { DELIVERABLE_KINDS, deliverableLabel } from "@/lib/venture/product";
 import { BUILD_DISCLAIMER, CODE_GENERATION_ENVIRONMENT, type BuildReport } from "@/lib/venture/mvp";
@@ -22,11 +23,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Callout, EmptyState, KeyValue, Progress } from "@/components/ui/misc";
 import { MessageActionButton } from "./gtm-forms";
+import { EnvVarForm, ReviewEvaluationForm } from "./workspace-forms";
 import { AttestationForm, BlueprintInputsForm, ExternalTestRunForm, StartPipelineForm, TaskStatusForm } from "./build-forms";
 import {
   acceptDeliverableAction, assessLaunchAction, attestAction, buildMvpAction, cancelJobAction, generateBlueprintAction, generateDeliverablesAction,
   generateOperationsAction, recordTestRunAction, regenerateBlueprintAction, requestJobApprovalAction, requestLaunchApprovalAction, resumePipelineAction,
   retryJobAction, runChecksAction, startPipelineAction, updateTaskAction,
+  deleteEnvVarAction, evaluateSubjectAction, requestBuildRunAction, reviewEvaluationAction, upsertEnvVarAction,
 } from "../execution-actions";
 
 export const BUILD_SECTIONS = [
@@ -37,6 +40,7 @@ export const BUILD_SECTIONS = [
   { key: "operations", label: "Operations" },
   { key: "launch", label: "Launch readiness" },
   { key: "jobs", label: "Agent jobs" },
+  { key: "workspace", label: "Workspace" },
 ] as const;
 export type BuildSection = (typeof BUILD_SECTIONS)[number]["key"];
 
@@ -45,8 +49,9 @@ const label = (s: string) => s.replace(/_/g, " ");
 const TONES: Record<string, Tone> = {
   complete: "green", completed: "green", passed: "green", pass: "green", met: "green", succeeded: "green", accepted: "green", done: "green", approved: "green", not_applicable: "slate",
   draft: "amber", unverified: "amber", warn: "amber", passed_with_warnings: "amber", in_progress: "blue", running: "blue", ready: "blue", pending: "slate", todo: "slate",
-  awaiting_approval: "violet", retry_scheduled: "amber", superseded: "slate", skipped: "slate", cancelled: "slate",
+  awaiting_approval: "violet", retry_scheduled: "amber", dead_letter: "red", superseded: "slate", skipped: "slate", cancelled: "slate",
   missing: "red", incomplete: "neutral", blocked: "red", failed: "red", fail: "red", not_met: "red", rejected: "red",
+  queued: "slate", timed_out: "red", error: "red", refused: "amber", pending_review: "amber", acceptable: "green", needs_revision: "amber", insufficient_evidence: "amber",
 };
 const StatusBadge = ({ s }: { s: string }) => <Badge tone={TONES[s] ?? "neutral"}>{label(s)}</Badge>;
 const BASIS_TONE: Record<string, Tone> = { record: "green", research_backed: "green", computed: "blue", assumption: "amber", hypothesis: "amber", template: "slate" };
@@ -64,7 +69,8 @@ export async function BuildTab({ ctx, ventureId, section }: { ctx: AuthContext; 
     <div className="space-y-5">
       <Callout tone="info" title="Rule-based execution — nothing is deployed, published or sent">
         Agents here assemble documents and implementation artifacts from this venture&apos;s records using deterministic rules ($0, no model calls).
-        No code is compiled or run, nothing is deployed, and no one is contacted. Launch and deployment are human decisions that need approval.
+        Generated scaffold tests run only when you request a sandbox build run: a background worker executes them in an isolated sandbox with no network and no secrets.
+        Nothing is deployed and no one is contacted. Launch and deployment are human decisions that need approval.
       </Callout>
       {!eligible ? (
         <Callout tone="warning" title="Execution is locked for this venture">
@@ -157,6 +163,8 @@ export async function BuildTab({ ctx, ventureId, section }: { ctx: AuthContext; 
         </Card>
       ) : null}
 
+      {section === "workspace" ? <WorkspaceSection ctx={ctx} x={x} ventureId={ventureId} canRun={canRun && eligible} canWrite={canWrite} canDelete={canAttest} /> : null}
+
       {section === "mvp" ? <MvpSection x={x} ventureId={ventureId} canRun={canRun && eligible} canWrite={canWrite} /> : null}
 
       {section === "operations" ? (
@@ -232,6 +240,7 @@ export async function BuildTab({ ctx, ventureId, section }: { ctx: AuthContext; 
                         <div className="flex flex-wrap items-center gap-2">
                           <StatusBadge s={j.state} /><span className="text-sm font-medium text-ink">{j.label}</span>
                           <Badge tone="slate">{j.executor === "rule_based" ? "rule-based" : "live model"}</Badge>
+                          {j.dispatch === "worker" ? <Badge tone="blue">background worker</Badge> : null}
                           {j.requiresApproval ? <Badge tone="violet">approval {j.approvalStatus ? label(j.approvalStatus) : "required"}</Badge> : null}
                           <span className="text-xs text-ink-subtle">attempts {j.attempts}/{j.maxAttempts}</span>
                         </div>
@@ -239,15 +248,16 @@ export async function BuildTab({ ctx, ventureId, section }: { ctx: AuthContext; 
                         {j.lastError ? <p className="text-xs text-danger">{j.lastError}</p> : null}
                         {canRun ? (
                           <div className="flex flex-wrap gap-2">
-                            {j.state === "failed" || j.state === "retry_scheduled" ? <MessageActionButton action={retryJobAction.bind(null, j.id)} label="Retry" pendingLabel="Retrying…" /> : null}
+                            {j.state === "failed" || j.state === "dead_letter" ? <MessageActionButton action={retryJobAction.bind(null, j.id)} label="Retry" pendingLabel="Retrying…" /> : null}
                             {j.state === "awaiting_approval" && !j.approvalId && canRequest ? <MessageActionButton action={requestJobApprovalAction.bind(null, j.id)} label="Request approval" pendingLabel="Requesting…" /> : null}
-                            {["pending", "ready", "awaiting_approval", "retry_scheduled", "blocked"].includes(j.state) ? <MessageActionButton action={cancelJobAction.bind(null, j.id)} label="Cancel" pendingLabel="Cancelling…" /> : null}
+                            {["pending", "ready", "awaiting_approval", "retry_scheduled", "blocked"].includes(j.state) || (j.state === "running" && j.dispatch === "worker") ? <MessageActionButton action={cancelJobAction.bind(null, j.id)} label="Cancel" pendingLabel="Cancelling…" /> : null}
                           </div>
                         ) : null}
                       </li>
                     ))}
                   </ul>
-                  {canRun && x.pipeline.jobs.some((j) => ["pending", "ready", "retry_scheduled", "awaiting_approval"].includes(j.state)) ? (
+                  {x.pipeline.jobs[0]?.dispatch === "worker" ? <p className="text-xs text-ink-subtle">This pipeline runs on a background worker. Jobs advance when a worker (npm run worker) claims them; see <a href="/operations" className="text-blue hover:underline">Execution Operations</a>.</p> : null}
+                  {canRun && x.pipeline.jobs[0]?.dispatch !== "worker" && x.pipeline.jobs.some((j) => ["pending", "ready", "retry_scheduled", "awaiting_approval"].includes(j.state)) ? (
                     <MessageActionButton action={resumePipelineAction.bind(null, x.pipeline.id)} label="Advance pipeline" pendingLabel="Running…" variant="primary" />
                   ) : null}
                   <details className="text-xs">
@@ -431,6 +441,118 @@ function MvpSection({ x, ventureId, canRun, canWrite }: { x: X; ventureId: strin
           </Card>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+async function WorkspaceSection({ ctx, x, ventureId, canRun, canWrite, canDelete }: { ctx: AuthContext; x: X; ventureId: string; canRun: boolean; canWrite: boolean; canDelete: boolean }) {
+  const w = await getWorkspaceStatus(ctx, ventureId);
+  const openRun = w.runs.find((r) => r.status === "queued" || r.status === "running");
+  const runnable = x.artifacts.some((a) => a.path === "package.json") && x.artifacts.some((a) => a.kind === "test_spec" && a.path.endsWith(".test.js"));
+  const subjects = [
+    ...(x.blueprint ? [{ type: "blueprint" as const, id: x.blueprint.id, title: `Blueprint v${x.blueprint.version}` }] : []),
+    ...x.deliverables.filter((d) => d.status !== "superseded").map((d) => ({ type: "deliverable" as const, id: d.id, title: `${deliverableLabel(d.kind)} v${d.version}` })),
+  ];
+  return (
+    <div className="space-y-5" data-testid="workspace-section">
+      <Callout tone="info" title="Isolated project workspace">{w.note}</Callout>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <KeyValue label="Project">{w.project ? `${w.project.name} · build ${w.project.buildNumber}` : "Not built yet"}</KeyValue>
+        <KeyValue label="Build versions">{w.builds.length}</KeyValue>
+        <KeyValue label="Tasks">{w.tasks ? `${w.tasks.done}/${w.tasks.total} done${w.tasks.blocked ? ` · ${w.tasks.blocked} blocked` : ""}` : "—"}</KeyValue>
+        <KeyValue label="Latest sandbox run">{w.latestRun ? <Link href={`/operations/builds/${w.latestRun.id}`} className="text-blue hover:underline">{label(w.latestRun.status)}</Link> : "None for this build"}</KeyValue>
+      </div>
+
+      <Card data-testid="sandbox-runs">
+        <CardHeader title="Sandbox build runs" description="Runs the stored build's scaffold tests with an allow-listed command, CPU, memory, process and time limits, and no network."
+          action={canRun && w.project ? (openRun ? <Badge tone="blue">Run {label(openRun.status)}</Badge>
+            : runnable ? <MessageActionButton action={requestBuildRunAction.bind(null, ventureId)} label="Run tests in sandbox" pendingLabel="Queueing…" variant="primary" />
+            : <span className="text-xs text-ink-subtle">Regenerate the package to include runnable tests</span>) : null} />
+        <CardBody>
+          {w.runs.length === 0 ? <p className="text-sm text-ink-muted">No build runs yet. Runs stay queued until a background worker is running.</p> : (
+            <ul className="divide-y divide-line">{w.runs.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                <StatusBadge s={r.status} />
+                <Link href={`/operations/builds/${r.id}`} className="font-medium text-ink hover:text-blue">Build {r.buildNumber}</Link>
+                {r.provider === "simulated" ? <Badge tone="amber">simulated — not executed</Badge> : r.executed ? <Badge tone="slate">executed · {r.provider}</Badge> : null}
+                {r.testSummary ? <span className="text-xs text-ink-subtle">{r.testSummary.passed}/{r.testSummary.tests} tests passed</span> : null}
+                {r.reason ? <span className="text-xs text-ink-subtle">{r.reason}</span> : null}
+                <span className="ml-auto text-xs text-ink-subtle">{formatDateTime(r.createdAt)}{r.requestedByName ? ` · ${r.requestedByName}` : ""}</span>
+              </li>))}</ul>
+          )}
+        </CardBody>
+      </Card>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card data-testid="artifact-browser">
+          <CardHeader title="Artifact browser" description={`${x.artifacts.length} files in the current build. Files are scoped to this venture.`} />
+          <CardBody>
+            {x.artifacts.length === 0 ? <p className="text-sm text-ink-muted">No artifacts yet.</p> : (
+              <ul className="max-h-96 divide-y divide-line overflow-auto text-sm">{x.artifacts.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                  <span className="font-mono text-xs text-ink-muted">{a.path}</span>
+                  <span className="flex items-center gap-2 text-xs text-ink-subtle">{label(a.kind)} · {formatNumber(a.bytes)} B
+                    <a href={`/api/v1/artifacts/${a.id}`} className="text-blue hover:underline">Open</a></span>
+                </li>))}</ul>
+            )}
+            {w.builds.length > 1 ? <p className="mt-3 text-xs text-ink-subtle">Earlier builds: {w.builds.slice(1).map((b) => `#${b.buildNumber} (${b.files} files)`).join(", ")}</p> : null}
+          </CardBody>
+        </Card>
+        <Card data-testid="env-vars">
+          <CardHeader title="Environment variables" description="Names and purpose only. Values are never entered, stored or shown in VentureOS." />
+          <CardBody className="space-y-4">
+            {w.envVars.length === 0 ? <p className="text-sm text-ink-muted">No variables recorded.</p> : (
+              <ul className="divide-y divide-line text-sm">{w.envVars.map((e) => (
+                <li key={e.id} className="flex flex-wrap items-center gap-2 py-1.5">
+                  <span className="font-mono text-xs text-ink">{e.name}</span>
+                  {e.isSecret ? <Badge tone="violet">secret</Badge> : null}{e.required ? <Badge tone="slate">required</Badge> : null}
+                  <span className="text-xs text-ink-subtle">{e.description}</span>
+                  {canDelete ? <span className="ml-auto"><MessageActionButton action={deleteEnvVarAction.bind(null, e.id)} label="Remove" pendingLabel="Removing…" /></span> : null}
+                </li>))}</ul>
+            )}
+            {canWrite && w.project ? <EnvVarForm action={upsertEnvVarAction.bind(null, ventureId)} /> : null}
+          </CardBody>
+        </Card>
+      </div>
+
+      <Card data-testid="quality-evaluations">
+        <CardHeader title="Quality evaluations" description={w.qualityCaveat} />
+        <CardBody className="space-y-4">
+          {canWrite && subjects.length ? (
+            <ul className="flex flex-wrap gap-2">{subjects.slice(0, 12).map((s) => (
+              <li key={s.id}><MessageActionButton action={evaluateSubjectAction.bind(null, ventureId, s.type, s.id)} label={`Evaluate ${s.title}`} pendingLabel="Evaluating…" /></li>
+            ))}</ul>
+          ) : null}
+          {w.evaluations.length === 0 ? <p className="text-sm text-ink-muted">No evaluations yet.</p> : w.evaluations.map((q) => (
+            <div key={q.id} className="space-y-2 rounded-md border border-line p-3">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Badge tone="slate">{label(q.subjectType)}</Badge><Badge tone="slate">{label(q.evaluator)}</Badge>
+                <span>Overall {q.overall == null ? "—" : `${Math.round(q.overall * 100)}%`}</span>
+                <StatusBadge s={q.verdict} /><StatusBadge s={q.reviewStatus} />
+                {q.reviewedByName ? <span className="text-xs text-ink-subtle">by {q.reviewedByName}{q.reviewNote ? ` — ${q.reviewNote}` : ""}</span> : null}
+              </div>
+              <ul className="grid gap-1 text-xs sm:grid-cols-2">{q.dimensions.map((d) => (
+                <li key={d.key} className="text-ink-muted"><span className="text-ink">{label(d.key)}</span>: {d.status === "not_assessed" ? "not assessed" : `${Math.round((d.score ?? 0) * 100)}% (${d.status})`}{d.findings[0] ? ` — ${d.findings[0]}` : ""}</li>
+              ))}</ul>
+              {canWrite && q.reviewStatus === "pending_review" ? <ReviewEvaluationForm action={reviewEvaluationAction.bind(null, q.id)} id={q.id} /> : null}
+            </div>
+          ))}
+        </CardBody>
+      </Card>
+
+      <Card data-testid="execution-history">
+        <CardHeader title="Execution history" description="Every job for this venture, in-request and background." />
+        <CardBody>
+          {w.history.length === 0 ? <p className="text-sm text-ink-muted">No jobs yet.</p> : (
+            <ul className="divide-y divide-line text-sm">{w.history.map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center gap-2 py-1.5">
+                <StatusBadge s={h.state} /><Link href={`/operations/jobs/${h.id}`} className="text-ink hover:text-blue">{h.label}</Link>
+                <span className="text-xs text-ink-subtle">{h.dispatch === "worker" ? "worker" : "in-request"} · {h.attempts} attempt(s)</span>
+                <span className="ml-auto text-xs text-ink-subtle">{formatDateTime(h.createdAt)}</span>
+              </li>))}</ul>
+          )}
+        </CardBody>
+      </Card>
     </div>
   );
 }

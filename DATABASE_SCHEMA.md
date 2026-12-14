@@ -138,6 +138,19 @@ Migration `20261216000100_venture_execution`. **Not in the phone bundle**: apply
 | `agent_jobs` | Orchestrated jobs | `pipeline_id`, `step_key`, `agent_key`, `label`, `depends_on`, `state` (9 states), `executor` (rule_based/live_model), `requires_approval`, `approval_id`, `attempts`, `max_attempts`, `next_attempt_at`, `last_error`, `output`, `agent_run_id` |
 | `agent_job_events` | Job history (append-only) | `job_id`, `from_state`, `to_state`, `message`, `data`, `actor_id` |
 
+### Execution infrastructure (Phase 3.5)
+Migration `20261217000100_execution_infrastructure`. **Not in the phone bundle**: apply with `npm run db:migrate`.
+
+| Table / change | Purpose | Key columns and guards |
+|---|---|---|
+| `agent_jobs` (altered) | Worker dispatch and leases | `state` adds `dead_letter`; new `dispatch` (request/worker, fixed once set), `priority`, `timeout_seconds` (10–3600), `locked_by`, `locked_at`, `lease_expires_at`, `heartbeat_at`, `started_at`, `finished_at`, `dead_letter_reason`. End users may only clear lease columns and cannot start a worker job. Claim index on `(state, dispatch, priority, created_at)` |
+| `worker_registrations` | Worker processes | `id`, `status`, `concurrency`, `in_flight`, `jobs_succeeded/failed`, `busy_ms`, `heartbeat_at`, `capabilities` (sandbox self-test), `version`. **No org; RLS on with no policy; revoked from `authenticated`**. Read by the service for admins |
+| `execution_decisions` | Pre-execution enforcement (append-only) | `job_id`, `action`, `executor`, `allowed`, `retryable`, `checks` (jsonb), `reason`, `decided_by` (request/worker), `actor_id`. End users may insert only `decided_by = 'request'` as themselves |
+| `job_attempts` | One row per attempt (append-only) | `attempt`, `worker_id`, `outcome`, `error`, `duration_ms`, `provider`, `model`, `tokens_in/out`, `cost_usd` (NULL = unknown), `cost_status` (no_model_call/known/unknown), `decision_id`. End users: rule-based only |
+| `build_runs` | Sandbox runs | `build_number`, `job_id`, `status` (queued/running/passed/failed/timed_out/error/refused/cancelled), `executed`, `provider` (namespace/docker/simulated), `network` (`none` only), `limits`, `commands` (exit codes, capped redacted output), `test_summary`, `workspace_sha256`. CHECK: executed ⇒ provider; simulated ⇒ not executed. End users insert clean queued rows and may only cancel queued ones; finished runs are immutable |
+| `quality_evaluations` | 8-dimension evaluations | `subject_type` (deliverable/blueprint/build_run), `evaluator` (rule_based/human/agent_live), `dimensions`, `overall`, `verdict`, `review_status` (starts `pending_review`), `reviewed_by` (= `auth.uid()`), `review_note`. Scores immutable |
+| `project_env_vars` | Env variable **names** | `name` (UPPER_SNAKE CHECK), `description`, `required`, `is_secret`. **No value column** |
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|

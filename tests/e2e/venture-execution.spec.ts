@@ -133,6 +133,78 @@ test("venture creation and execution lifecycle", async ({ page }) => {
   const pf = await page.request.get("/api/v1/portfolio/execution");
   expect((await pf.json()).data.caveat).toMatch(/does not allocate capital/);
 
+  // Phase 3.5 workspace: sandbox build run is queued for a background worker
+  // (no worker runs during E2E, so it stays queued and nothing executes here).
+  await page.goto(`${ventureUrl}?tab=build&section=workspace`);
+  await expect(page.getByText("Isolated project workspace")).toBeVisible();
+  await expect(page.getByTestId("artifact-browser")).toContainText("package.json");
+  await page.getByRole("button", { name: "Run tests in sandbox" }).click();
+  // The button is replaced by the open run's status once the run is queued.
+  await expect(page.getByTestId("sandbox-runs").getByText("Run queued")).toBeVisible();
+  await expect(page.getByTestId("sandbox-runs")).toContainText("queued");
+  const runs = (await (await page.request.get(`/api/v1/ventures/${ventureId}/build-runs`)).json()).data;
+  expect(runs[0].status).toBe("queued");
+  expect(runs[0].executed).toBe(false);
+  // A second request while one is open is refused.
+  const origin = { origin: new URL(page.url()).origin };
+  const dup = await page.request.post(`/api/v1/ventures/${ventureId}/build-runs`, { headers: origin });
+  expect(dup.status()).toBe(422);
+
+  // Environment variable names only; values are refused.
+  await page.fill("#env-name", "PAYMENT_PROVIDER_KEY");
+  await page.fill("#env-desc", "Server-side key for the payment provider");
+  await page.getByTestId("env-var-form").getByRole("button", { name: "Record variable name" }).click();
+  await expect(page.getByText(/Variable name recorded/)).toBeVisible();
+  const leaked = await page.request.post(`/api/v1/ventures/${ventureId}/env-vars`, { headers: origin, data: { name: "OTHER_KEY", value: "should-not-be-accepted" } });
+  expect(leaked.status()).toBe(422);
+  const envs = (await (await page.request.get(`/api/v1/ventures/${ventureId}/env-vars`)).json()).data;
+  expect(envs.map((e: { name: string }) => e.name)).toEqual(["PAYMENT_PROVIDER_KEY"]);
+  expect(JSON.stringify(envs)).not.toContain("should-not-be-accepted");
+
+  // Quality: rule-based evaluation starts pending review; a person reviews it.
+  await page.reload();
+  await page.getByRole("button", { name: "Evaluate Blueprint v1" }).click();
+  await expect(page.getByText(/Rule-based evaluation recorded/)).toBeVisible();
+  await page.reload();
+  const review = page.getByTestId("quality-evaluations").locator("form[data-testid^=review-]").first();
+  await review.locator("select[name=decision]").selectOption("needs_revision");
+  await review.getByRole("button", { name: "Record review" }).click();
+  await expect(page.getByText("Say what needs to change.")).toBeVisible();
+  await review.locator("textarea[name=note]").fill("Pricing section still missing evidence.");
+  await review.getByRole("button", { name: "Record review" }).click();
+  await expect(page.getByTestId("quality-evaluations")).toContainText("Pricing section still missing evidence.");
+
+  // Execution operations dashboard, job detail and build run detail.
+  await page.goto("/operations");
+  await expect(page.getByRole("heading", { name: "Execution operations" })).toBeVisible();
+  await expect(page.getByTestId("worker-status")).toContainText(/No worker|worker/);
+  await expect(page.getByTestId("job-queue")).toContainText("Sandbox build 1");
+  await expect(page.getByTestId("job-failures")).toContainText("failed");
+  await expect(page.getByTestId("agent-metrics")).toContainText(/unknown|no model calls/);
+  await expect(page.getByTestId("decisions")).toContainText("refused");
+  await page.getByTestId("job-queue").getByRole("link", { name: "Sandbox build 1" }).click();
+  await expect(page.getByText("Background worker", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /queued \(not executed\)/ }).click();
+  await expect(page.getByRole("heading", { name: "Build 1 · sandbox run" })).toBeVisible();
+  await expect(page.getByText("not executed", { exact: true })).toBeVisible();
+  const ops = (await (await page.request.get("/api/v1/operations")).json()).data;
+  expect(ops.caveat).toMatch(/not that the venture succeeded/);
+  expect(Array.isArray(ops.workers)).toBe(true); // the owner is an admin
+
+  // Cancelling the queued build run cancels its job.
+  await page.goto("/operations");
+  await page.getByTestId("job-queue").locator("li", { hasText: "Sandbox build 1" }).getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByTestId("job-queue")).not.toContainText("Sandbox build 1");
+  expect((await (await page.request.get(`/api/v1/ventures/${ventureId}/build-runs`)).json()).data[0].status).toBe("cancelled");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/operations", `${ventureUrl}?tab=build&section=workspace`]) {
+    await page.goto(path);
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(o, path).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   // Phone layout: the build overview fits without sideways scrolling.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${ventureUrl}?tab=build`);

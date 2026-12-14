@@ -34,6 +34,8 @@ import {
 } from "@/lib/venture/orchestration";
 import { executionPortfolio, type ExecutionInput } from "@/lib/venture/dashboard";
 import { ventureAgent, VENTURE_RUN_DISCLAIMER, type VentureAgentKey } from "@/lib/venture/agents";
+import { jobTimeoutSeconds } from "@/lib/execution/worker-policy";
+import { decideExecution } from "./execution-enforcement";
 
 // ---------------------------------------------------------------------------
 // Eligibility: ventures from an approved opportunity, or with an approved venture_creation approval
@@ -542,9 +544,9 @@ export async function requestLaunchApproval(ctx: AuthContext, ventureId: string)
 // ---------------------------------------------------------------------------
 // Orchestration (agent jobs)
 // ---------------------------------------------------------------------------
-interface JobRow { id: string; pipelineId: string; stepKey: PipelineStepKey; agentKey: string; label: string; dependsOn: string[]; state: JobState; executor: ExecutorKind; requiresApproval: boolean; approvalId: string | null; approvalStatus: string | null; attempts: number; maxAttempts: number; nextAttemptAt: Date | null; lastError: string | null; output: Record<string, unknown>; agentRunId: string | null; createdAt: Date; updatedAt: Date }
+interface JobRow { id: string; pipelineId: string; dispatch: "request" | "worker"; stepKey: PipelineStepKey; agentKey: string; label: string; dependsOn: string[]; state: JobState; executor: ExecutorKind; requiresApproval: boolean; approvalId: string | null; approvalStatus: string | null; attempts: number; maxAttempts: number; nextAttemptAt: Date | null; lastError: string | null; output: Record<string, unknown>; agentRunId: string | null; createdAt: Date; updatedAt: Date }
 
-const JOB_COLUMNS = `j.id, j.pipeline_id as "pipelineId", j.step_key as "stepKey", j.agent_key as "agentKey", j.label, j.depends_on as "dependsOn", j.state, j.executor,
+const JOB_COLUMNS = `j.id, j.pipeline_id as "pipelineId", j.dispatch, j.step_key as "stepKey", j.agent_key as "agentKey", j.label, j.depends_on as "dependsOn", j.state, j.executor,
   j.requires_approval as "requiresApproval", j.approval_id as "approvalId", a.status as "approvalStatus", j.attempts, j.max_attempts as "maxAttempts",
   j.next_attempt_at as "nextAttemptAt", j.last_error as "lastError", j.output, j.agent_run_id as "agentRunId", j.created_at as "createdAt", j.updated_at as "updatedAt"`;
 
@@ -558,7 +560,11 @@ async function setJobState(tx: Queryable, ctx: AuthContext, job: Pick<JobRow, "i
   if (!canTransition(job.state, to)) throw validationError(`Job ${job.stepKey} cannot move from ${job.state} to ${to}.`);
   await tx.query(
     `update public.agent_jobs set state = $3, last_error = coalesce($4, case when $3 in ('succeeded') then null else last_error end),
-            next_attempt_at = $5, attempts = coalesce($6, attempts), output = coalesce($7::jsonb, output), agent_run_id = coalesce($8, agent_run_id)
+            next_attempt_at = $5, attempts = coalesce($6, attempts), output = coalesce($7::jsonb, output), agent_run_id = coalesce($8, agent_run_id),
+            locked_by = case when $3 = 'running' then locked_by end, lease_expires_at = case when $3 = 'running' then lease_expires_at end,
+            heartbeat_at = case when $3 = 'running' then heartbeat_at end,
+            finished_at = case when $3 in ('succeeded', 'failed', 'cancelled', 'dead_letter') then now() when $3 = 'pending' then null else finished_at end,
+            dead_letter_reason = case when $3 = 'dead_letter' then coalesce($4, dead_letter_reason) when $3 = 'pending' then null else dead_letter_reason end
       where id = $1 and organization_id = $2`,
     [job.id, ctx.orgId, to, extra.lastError ?? null, extra.nextAttemptAt ?? null, extra.attempts ?? null, extra.output ? JSON.stringify(extra.output) : null, extra.agentRunId ?? null]);
   await tx.query(`insert into public.agent_job_events (organization_id, job_id, venture_id, from_state, to_state, message, data, actor_id) values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,
@@ -568,6 +574,8 @@ async function setJobState(tx: Queryable, ctx: AuthContext, job: Pick<JobRow, "i
 
 const startPipelineSchema = z.object({
   executor: z.enum(["rule_based", "live_model"]).default("rule_based"),
+  /** request: advanced by "Run pipeline" in the app; worker: claimed and run by a background worker. */
+  dispatch: z.enum(["request", "worker"]).default("request"),
   approvalSteps: z.array(z.string()).max(PIPELINE_STEPS.length).default([]).refine((xs) => xs.every(isPipelineStep), "Unknown pipeline step"),
 });
 
@@ -579,23 +587,23 @@ export async function startPipeline(ctx: AuthContext, ventureId: string, input: 
   return asUser(ctx, async (tx) => {
     const v = await loadVenture(tx, ctx, ventureId);
     await assertEligible(tx, ctx, v);
-    const active = await one(tx, `select 1 from public.agent_jobs where venture_id = $1 and organization_id = $2 and state in ('pending', 'ready', 'running', 'retry_scheduled', 'awaiting_approval')`, [ventureId, ctx.orgId]);
+    const active = await one(tx, `select 1 from public.agent_jobs where venture_id = $1 and organization_id = $2 and state in ('pending', 'ready', 'running', 'retry_scheduled', 'awaiting_approval') and step_key <> 'sandbox_build'`, [ventureId, ctx.orgId]);
     if (active) throw validationError("A pipeline is already in progress for this venture. Finish or cancel it first.");
     const pipelineId = randomUUID();
     for (const s of PIPELINE_STEPS) {
       const job = await one<{ id: string }>(tx,
-        `insert into public.agent_jobs (organization_id, venture_id, pipeline_id, step_key, agent_key, label, depends_on, state, executor, requires_approval, max_attempts, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7::text[],'pending',$8,$9,$10,$11) returning id`,
-        [ctx.orgId, ventureId, pipelineId, s.key, s.agentKey, s.label, [...s.dependsOn], d.executor, (d.approvalSteps as string[]).includes(s.key), DEFAULT_RETRY.maxAttempts, ctx.userId]);
+        `insert into public.agent_jobs (organization_id, venture_id, pipeline_id, step_key, agent_key, label, depends_on, state, executor, requires_approval, max_attempts, created_by, dispatch, timeout_seconds)
+         values ($1,$2,$3,$4,$5,$6,$7::text[],'pending',$8,$9,$10,$11,$12,$13) returning id`,
+        [ctx.orgId, ventureId, pipelineId, s.key, s.agentKey, s.label, [...s.dependsOn], d.executor, (d.approvalSteps as string[]).includes(s.key), DEFAULT_RETRY.maxAttempts, ctx.userId, d.dispatch, jobTimeoutSeconds(s.key)]);
       await tx.query(`insert into public.agent_job_events (organization_id, job_id, venture_id, from_state, to_state, message, data, actor_id) values ($1,$2,$3,null,'pending',$4,$5::jsonb,$6)`,
-        [ctx.orgId, job!.id, ventureId, `Queued (${d.executor === "rule_based" ? "rule-based" : "live model"} executor)`, JSON.stringify({ requiresApproval: (d.approvalSteps as string[]).includes(s.key) }), ctx.userId]);
+        [ctx.orgId, job!.id, ventureId, `Queued (${d.executor === "rule_based" ? "rule-based" : "live model"} executor, ${d.dispatch === "worker" ? "background worker" : "in-app run"})`, JSON.stringify({ requiresApproval: (d.approvalSteps as string[]).includes(s.key) }), ctx.userId]);
     }
-    await audit(tx, ctx, { action: "pipeline.started", entityType: "venture", entityId: ventureId, summary: `Queued the execution pipeline for "${v.name}" (${PIPELINE_STEPS.length} jobs)`, metadata: { pipelineId, executor: d.executor, approvalSteps: d.approvalSteps } });
+    await audit(tx, ctx, { action: "pipeline.started", entityType: "venture", entityId: ventureId, summary: `Queued the execution pipeline for "${v.name}" (${PIPELINE_STEPS.length} jobs)`, metadata: { pipelineId, executor: d.executor, dispatch: d.dispatch, approvalSteps: d.approvalSteps } });
     return { pipelineId };
   });
 }
 
-async function executeStep(ctx: AuthContext, ventureId: string, step: PipelineStepKey): Promise<{ runId: string; output: Record<string, unknown> }> {
+export async function executeStep(ctx: AuthContext, ventureId: string, step: PipelineStepKey): Promise<{ runId: string; output: Record<string, unknown> }> {
   switch (step) {
     case "blueprint": { const r = await generateBlueprint(ctx, ventureId); return { runId: r.runId, output: { blueprintId: r.id, version: r.version, completeness: r.completeness } }; }
     case "product_development": { const r = await generateProductDeliverables(ctx, ventureId); return { runId: r.runId, output: { blueprintVersion: r.blueprintVersion, deliverables: r.deliverables.length } }; }
@@ -610,7 +618,7 @@ async function executeStep(ctx: AuthContext, ventureId: string, step: PipelineSt
   }
 }
 
-class StepFailure extends Error {
+export class StepFailure extends Error {
   constructor(message: string, readonly retryable: boolean, readonly runId: string | null = null) { super(message); }
 }
 
@@ -625,8 +633,9 @@ export async function runPipeline(ctx: AuthContext, pipelineId: string, opts: { 
   parse(uuid, pipelineId);
   const now = opts.now ?? new Date();
   const ventureId = await asUser(ctx, async (tx) => {
-    const j = await one<{ ventureId: string }>(tx, `select venture_id as "ventureId" from public.agent_jobs where pipeline_id = $1 and organization_id = $2 limit 1`, [pipelineId, ctx.orgId]);
+    const j = await one<{ ventureId: string; dispatch: string }>(tx, `select venture_id as "ventureId", dispatch from public.agent_jobs where pipeline_id = $1 and organization_id = $2 limit 1`, [pipelineId, ctx.orgId]);
     if (!j) throw notFound("Pipeline");
+    if (j.dispatch === "worker") throw validationError("This pipeline runs on the background worker. It advances when a worker claims its jobs.");
     return j.ventureId;
   });
   const policy = { spendLimitUsd: 0, liveProviderConfigured: false };
@@ -639,31 +648,51 @@ export async function runPipeline(ctx: AuthContext, pipelineId: string, opts: { 
       return jobs.find((j) => j.state === "ready" || (j.state === "retry_scheduled" && (!j.nextAttemptAt || j.nextAttemptAt <= now))) ?? null;
     });
     if (!next) break;
-    // 2. Preflight and mark running.
-    const pf = preflight(next.executor, policy);
+    // 2. Enforcement (recorded), then an atomic claim: only one request can move this job to running.
+    const startedAt = new Date();
     const started = await asUser(ctx, async (tx) => {
-      if (!pf.allowed) {
-        // Preflight refusal: the job never runs (the database also refuses live-model jobs in 'running').
-        await setJobState(tx, ctx, next, ventureId, "failed", `Preflight refused: ${pf.reason}`, { lastError: pf.reason, data: { preflight: pf } });
-        return false;
+      const d = await decideExecution(tx, { orgId: ctx.orgId, ventureId, jobId: next.id, action: "pipeline_step", executor: next.executor, actorUserId: ctx.userId, requiresApproval: next.requiresApproval, approvalId: next.approvalId, decidedBy: "request" });
+      const pf = preflight(next.executor, policy);
+      if (!d.allowed || !pf.allowed) {
+        const reason = !pf.allowed ? pf.reason : d.reason;
+        if (d.retryable && pf.allowed) {
+          await setJobState(tx, ctx, next, ventureId, "retry_scheduled", `Waiting for capacity: ${reason}`, { lastError: reason, nextAttemptAt: new Date(now.getTime() + 30_000), data: { decisionId: d.decisionId } });
+        } else {
+          // Refusal: the job never runs (the database also refuses live-model jobs in 'running').
+          await setJobState(tx, ctx, next, ventureId, "failed", `Preflight refused: ${reason}`, { lastError: reason, data: { preflight: pf, decisionId: d.decisionId } });
+        }
+        await recordAttempt(tx, ctx.orgId, next.id, ventureId, next.attempts + 1, "refused", reason, startedAt, d.decisionId);
+        return null;
       }
-      await setJobState(tx, ctx, next, ventureId, "running", `Attempt ${next.attempts + 1} started (rule-based, $0)`, { attempts: next.attempts + 1 });
-      next.attempts += 1;
-      return true;
+      const claimed = await one<{ attempts: number }>(tx,
+        `update public.agent_jobs set state = 'running', attempts = attempts + 1, started_at = now(), finished_at = null
+          where id = $1 and organization_id = $2 and state = $3 and dispatch = 'request' returning attempts`, [next.id, ctx.orgId, next.state]);
+      if (!claimed) return null; // another request claimed it first
+      await tx.query(`insert into public.agent_job_events (organization_id, job_id, venture_id, from_state, to_state, message, data, actor_id) values ($1,$2,$3,$4,'running',$5,$6::jsonb,$7)`,
+        [ctx.orgId, next.id, ventureId, next.state, `Attempt ${claimed.attempts} started (rule-based, $0)`, JSON.stringify({ decisionId: d.decisionId }), ctx.userId]);
+      next.state = "running";
+      next.attempts = claimed.attempts;
+      return d.decisionId;
     });
     if (!started) continue;
     // 3. Execute.
     try {
       const r = await executeStep(ctx, ventureId, next.stepKey);
-      await asUser(ctx, (tx) => setJobState(tx, ctx, next, ventureId, "succeeded", "Succeeded", { output: r.output, agentRunId: r.runId, data: r.output }));
+      await asUser(ctx, async (tx) => {
+        await setJobState(tx, ctx, next, ventureId, "succeeded", "Succeeded", { output: r.output, agentRunId: r.runId, data: r.output });
+        await recordAttempt(tx, ctx.orgId, next.id, ventureId, next.attempts, "succeeded", null, startedAt, started);
+      });
     } catch (e) {
       const retryable = e instanceof StepFailure ? e.retryable : !(e instanceof AppError && ["validation", "forbidden", "not_found"].includes(e.code));
       const msg = e instanceof Error ? e.message : String(e);
       const decision = onJobFailure(next.attempts, { ...DEFAULT_RETRY, maxAttempts: next.maxAttempts }, retryable, msg);
-      await asUser(ctx, (tx) => setJobState(tx, ctx, next, ventureId, decision.to, decision.reason, {
-        lastError: msg, nextAttemptAt: decision.delaySeconds != null ? new Date(now.getTime() + decision.delaySeconds * 1000) : null,
-        agentRunId: e instanceof StepFailure ? e.runId : null, data: { retryable, delaySeconds: decision.delaySeconds },
-      }));
+      await asUser(ctx, async (tx) => {
+        await setJobState(tx, ctx, next, ventureId, decision.to, decision.reason, {
+          lastError: msg, nextAttemptAt: decision.delaySeconds != null ? new Date(now.getTime() + decision.delaySeconds * 1000) : null,
+          agentRunId: e instanceof StepFailure ? e.runId : null, data: { retryable, delaySeconds: decision.delaySeconds },
+        });
+        await recordAttempt(tx, ctx.orgId, next.id, ventureId, next.attempts, decision.to === "retry_scheduled" ? "retry_scheduled" : decision.to === "dead_letter" ? "dead_letter" : "failed", msg, startedAt, started);
+      });
     }
   }
   return asUser(ctx, async (tx) => {
@@ -675,17 +704,32 @@ export async function runPipeline(ctx: AuthContext, pipelineId: string, opts: { 
   });
 }
 
-export async function retryJob(ctx: AuthContext, jobId: string): Promise<{ pipelineId: string }> {
+/** One append-only row per finished in-request attempt: rule-based, no model call, $0. */
+async function recordAttempt(tx: Queryable, orgId: string, jobId: string, ventureId: string, attempt: number, outcome: string, error: string | null, startedAt: Date, decisionId: string | null) {
+  const finishedAt = new Date();
+  await tx.query(
+    `insert into public.job_attempts (organization_id, job_id, venture_id, attempt, outcome, error, started_at, finished_at, duration_ms, provider, cost_status, decision_id)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'rule_based','no_model_call',$10)`,
+    [orgId, jobId, ventureId, Math.max(1, attempt), outcome, error?.slice(0, 4000) ?? null, startedAt, finishedAt, Math.max(0, finishedAt.getTime() - startedAt.getTime()), decisionId]);
+}
+
+export async function retryJob(ctx: AuthContext, jobId: string): Promise<{ pipelineId: string; dispatch: "request" | "worker" }> {
   authorize(ctx, "agent.run");
   parse(uuid, jobId);
   return asUser(ctx, async (tx) => {
     const j = await one<JobRow & { ventureId: string }>(tx, `select ${JOB_COLUMNS}, j.venture_id as "ventureId" from public.agent_jobs j left join public.approvals a on a.id = j.approval_id where j.id = $1 and j.organization_id = $2`, [jobId, ctx.orgId]);
     if (!j) throw notFound("Job");
-    if (j.state !== "failed") throw validationError("Only failed jobs can be retried.");
+    if (j.state !== "failed" && j.state !== "dead_letter") throw validationError("Only failed or dead-lettered jobs can be retried.");
     if (j.executor === "live_model") throw validationError("Live-model jobs cannot run while paid AI is disabled.");
     await setJobState(tx, ctx, j, j.ventureId, "pending", "Retry requested by a person", { attempts: 0 });
     await audit(tx, ctx, { action: "job.retried", entityType: "agent_job", entityId: jobId, summary: `Retried job ${j.stepKey}` });
-    return { pipelineId: j.pipelineId };
+    if ((j.stepKey as string) === "sandbox_build") {
+      // A retried build needs a queued build run again.
+      const prev = await one<{ projectId: string; buildNumber: number; limits: unknown }>(tx, `select project_id as "projectId", build_number as "buildNumber", limits from public.build_runs where job_id = $1 order by created_at desc limit 1`, [jobId]);
+      if (prev) await tx.query(`insert into public.build_runs (organization_id, venture_id, project_id, build_number, job_id, status, limits, requested_by) values ($1,$2,$3,$4,$5,'queued',$6::jsonb,$7)`,
+        [ctx.orgId, j.ventureId, prev.projectId, prev.buildNumber, jobId, JSON.stringify(prev.limits ?? {}), ctx.userId]);
+    }
+    return { pipelineId: j.pipelineId, dispatch: j.dispatch };
   });
 }
 
@@ -705,6 +749,8 @@ export async function cancelJob(ctx: AuthContext, jobId: string): Promise<{ canc
       const x = jobs.find((y) => y.stepKey === k)!;
       if (canTransition(x.state, "cancelled")) { await setJobState(tx, ctx, x, j.ventureId, "cancelled", k === target.stepKey ? "Cancelled by a person" : `Cancelled because ${target.stepKey} was cancelled`); done.push(k); }
     }
+    // A queued sandbox build is cancelled with its job; a running one is stopped by its worker.
+    await tx.query(`update public.build_runs set status = 'cancelled', reason = 'Cancelled by a person before it ran' where job_id = $1 and organization_id = $2 and status = 'queued'`, [jobId, ctx.orgId]);
     await audit(tx, ctx, { action: "job.cancelled", entityType: "agent_job", entityId: jobId, summary: `Cancelled ${done.join(", ")}` });
     return { cancelled: done };
   });
@@ -766,7 +812,7 @@ export async function getVentureExecution(ctx: AuthContext, ventureId: string) {
          from public.project_check_runs c left join public.users u on u.id = c.recorded_by where c.project_id = $1 order by c.created_at desc limit 20`, [project.id]) : [];
     const lastAssessment = await one<{ id: string; version: number; score: number; launchReady: boolean; createdAt: Date }>(tx,
       `select id, version, score::float8 as score, launch_ready as "launchReady", created_at as "createdAt" from public.launch_assessments where venture_id = $1 and organization_id = $2 order by version desc limit 1`, [ventureId, ctx.orgId]);
-    const latestPipeline = await one<{ pipelineId: string }>(tx, `select pipeline_id as "pipelineId" from public.agent_jobs where venture_id = $1 and organization_id = $2 order by created_at desc limit 1`, [ventureId, ctx.orgId]);
+    const latestPipeline = await one<{ pipelineId: string }>(tx, `select pipeline_id as "pipelineId" from public.agent_jobs where venture_id = $1 and organization_id = $2 and step_key <> 'sandbox_build' order by created_at desc limit 1`, [ventureId, ctx.orgId]);
     const jobs = latestPipeline ? await pipelineJobs(tx, ctx, latestPipeline.pipelineId) : [];
     const jobEvents = jobs.length ? await tx.query<{ jobId: string; fromState: string | null; toState: string; message: string; createdAt: Date; actorName: string | null }>(
       `select e.job_id as "jobId", e.from_state as "fromState", e.to_state as "toState", e.message, e.created_at as "createdAt", coalesce(u.full_name, u.email) as "actorName"

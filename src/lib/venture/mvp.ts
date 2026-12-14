@@ -10,12 +10,13 @@
  */
 import { analyzeGraph } from "./graph";
 import { checkArtifact, scanForSecrets, MAX_ARTIFACTS_PER_BUILD, type ArtifactInput, type CheckedArtifact } from "./artifacts";
+import { runnableScaffold } from "./mvp-code";
 import { featureFile, openApiSpec, schemaSql, type DevTask, type EntitySpec, type Requirement, type Story } from "./product";
 
 export const BUILD_DISCLAIMER =
   "VentureOS generated implementation artifacts and checked them statically. It did not compile, run or deploy any product code. Test results from an external environment must be recorded by a person.";
 
-export const CODE_GENERATION_ENVIRONMENT = { available: false, reason: "No sandboxed code-generation or build environment is configured. Structured implementation artifacts are produced instead." } as const;
+export const CODE_GENERATION_ENVIRONMENT = { available: false, reason: "No model-based code generation is enabled (the AI spending limit is $0). Implementation artifacts and a small runnable scaffold are produced from templates; the scaffold's tests can be run in the isolated sandbox from the Workspace section." } as const;
 
 export interface MvpInput {
   ventureName: string;
@@ -54,7 +55,7 @@ export function generateArtifacts(m: MvpInput): ArtifactInput[] {
     path: "README.md", kind: "plan", traces: [],
     content: [
       `# ${m.ventureName} — MVP implementation package`, "", `> ${BUILD_DISCLAIMER}`, "",
-      "## Contents", "- `db/migrations/001_init.sql` — proposed schema with row-level security", "- `api/openapi.json` — API contract", "- `tests/features/*.feature` — acceptance tests", "- `docs/tasks/*.md` — implementation instructions per task", "- `.env.example` — environment variable names (no values)", "",
+      "## Contents", "- `db/migrations/001_init.sql` — proposed schema with row-level security", "- `api/openapi.json` — API contract", "- `tests/features/*.feature` — acceptance tests", "- `docs/tasks/*.md` — implementation instructions per task", "- `.env.example` — environment variable names (no values)", ...(m.entities.length ? ["- `package.json`, `src/*.js`, `test/*.test.js` — zero-dependency runnable scaffold; run with `node --test` (no install step)"] : []), "",
       "## Phases", ...plan.phases.map((p) => `${p.index}. ${p.tasks.join(", ")}`), "",
       "## Requirements", ...m.requirements.map((r) => `- ${r.id} (${r.priority}): ${r.text}`), "",
     ].join("\n"),
@@ -76,6 +77,7 @@ export function generateArtifacts(m: MvpInput): ArtifactInput[] {
       ].join("\n"),
     });
   }
+  if (m.entities.length) files.push(...runnableScaffold(m.ventureName, m.entities, m.requirements, m.stories));
   const env = [...new Set([...DEFAULT_ENV, ...(m.envNames ?? [])])].filter((n) => /^[A-Z][A-Z0-9_]{1,63}$/.test(n));
   files.push({ path: ".env.example", kind: "config_template", traces: [], content: ["# Variable names only. Set values in your environment or secret manager; never commit them.", ...env.map((n) => `${n}=`), ""].join("\n") });
   return files.slice(0, MAX_ARTIFACTS_PER_BUILD);

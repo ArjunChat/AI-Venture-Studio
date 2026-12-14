@@ -12,20 +12,25 @@
  */
 import { analyzeGraph, dependentsOf } from "./graph";
 
-export const JOB_STATES = ["pending", "ready", "awaiting_approval", "running", "succeeded", "failed", "retry_scheduled", "blocked", "cancelled"] as const;
+export const JOB_STATES = ["pending", "ready", "awaiting_approval", "running", "succeeded", "failed", "retry_scheduled", "blocked", "cancelled", "dead_letter"] as const;
 export type JobState = (typeof JOB_STATES)[number];
-export const TERMINAL_STATES: JobState[] = ["succeeded", "failed", "cancelled"];
+/**
+ * dead_letter: a retryable job that exhausted its attempts (or kept losing its
+ * worker). It stops there until a person re-queues it; dependents are blocked.
+ */
+export const TERMINAL_STATES: JobState[] = ["succeeded", "failed", "cancelled", "dead_letter"];
 
 export const JOB_TRANSITIONS: Record<JobState, JobState[]> = {
   pending: ["ready", "awaiting_approval", "blocked", "cancelled"],
   ready: ["running", "awaiting_approval", "blocked", "cancelled", "failed"],
   awaiting_approval: ["ready", "blocked", "cancelled"],
-  running: ["succeeded", "failed", "retry_scheduled"],
-  retry_scheduled: ["running", "cancelled", "failed", "blocked"],
+  running: ["succeeded", "failed", "retry_scheduled", "dead_letter", "cancelled"],
+  retry_scheduled: ["running", "cancelled", "failed", "blocked", "dead_letter", "ready"],
   blocked: ["pending", "cancelled"],
   succeeded: [],
   failed: ["pending"],
   cancelled: [],
+  dead_letter: ["pending", "cancelled"],
 };
 
 export function canTransition(from: JobState, to: JobState): boolean {
@@ -88,7 +93,7 @@ export function resolveJobs(jobs: readonly JobView[]): JobUpdate[] {
     const j = jobs.find((x) => x.key === key)!;
     const s = state.get(key)!;
     const deps = j.dependsOn.map((d) => ({ key: d, state: state.get(d) }));
-    const bad = deps.find((d) => d.state === undefined || d.state === "failed" || d.state === "cancelled" || d.state === "blocked");
+    const bad = deps.find((d) => d.state === undefined || d.state === "failed" || d.state === "cancelled" || d.state === "blocked" || d.state === "dead_letter");
     if ((s === "pending" || s === "ready" || s === "awaiting_approval") && bad) {
       set(key, "blocked", bad.state === undefined ? `Unknown dependency ${bad.key}` : `Dependency ${bad.key} is ${bad.state}`);
       continue;
@@ -102,11 +107,11 @@ export function resolveJobs(jobs: readonly JobView[]): JobUpdate[] {
   return updates;
 }
 
-export interface FailureDecision { to: "retry_scheduled" | "failed"; delaySeconds: number | null; reason: string }
+export interface FailureDecision { to: "retry_scheduled" | "failed" | "dead_letter"; delaySeconds: number | null; reason: string }
 
 export function onJobFailure(attempts: number, policy: RetryPolicy, retryable: boolean, message: string): FailureDecision {
   if (!retryable) return { to: "failed", delaySeconds: null, reason: `Not retryable: ${message}` };
-  if (attempts >= policy.maxAttempts) return { to: "failed", delaySeconds: null, reason: `Failed after ${attempts} attempt(s): ${message}` };
+  if (attempts >= policy.maxAttempts) return { to: "dead_letter", delaySeconds: null, reason: `Dead-lettered after ${attempts} attempt(s): ${message}` };
   const delay = retryDelaySeconds(policy, attempts);
   return { to: "retry_scheduled", delaySeconds: delay, reason: `Attempt ${attempts} failed; retry in ${delay}s: ${message}` };
 }
@@ -140,7 +145,7 @@ export function pipelineProgress(jobs: readonly { state: JobState }[]): { done: 
   return {
     done: jobs.filter((j) => j.state === "succeeded").length,
     total: jobs.length,
-    failed: jobs.filter((j) => j.state === "failed").length,
+    failed: jobs.filter((j) => j.state === "failed" || j.state === "dead_letter").length,
     blocked: jobs.filter((j) => j.state === "blocked").length,
     awaitingApproval: jobs.filter((j) => j.state === "awaiting_approval").length,
     running: jobs.filter((j) => j.state === "running" || j.state === "retry_scheduled").length,

@@ -103,6 +103,21 @@ These are not security controls in the classic sense, but they are integrity req
   - Blueprints, artifacts, check runs, attestations, assessments and job events are append-only; deliverable content is immutable.
   - `live_model` jobs are refused at pre-flight and can never enter `running` (DB trigger). Every venture's records are scoped by composite `(venture_id, organization_id)` keys and RLS.
 
+- **Execution infrastructure (Phase 3.5, ADR-013):**
+  - Untrusted generated code never runs in the web server. It runs only in a worker's sandbox, which has:
+    - new network, mount and PID namespaces, with no network;
+    - a random unprivileged uid, no capabilities and no-new-privs;
+    - rlimits on memory, CPU, processes and file size, plus a timeout that kills the process group;
+    - an environment built from scratch, so no secrets reach it;
+    - only the run's own workspace mounted;
+    - capped output that is scanned for secrets.
+  - Commands come from an allow-list, never from generated content.
+  - Every execution first gets an enforcement decision (permissions, org/venture boundaries, budget, limits, approval, sandbox), recorded in `execution_decisions` and the audit log.
+  - Claims use `FOR UPDATE SKIP LOCKED`, and finishes are fenced on the lease holder.
+  - Environment variables are names only.
+  - Quality evaluations need a signed-in human reviewer; a model can never mark its own claims verified.
+  - Worker registrations are invisible to end users (RLS with no policy).
+
 ## Secrets handling checklist
 
 - `.env*` is git-ignored except `.env.example`, which contains placeholders only.
@@ -131,6 +146,7 @@ These are not security controls in the classic sense, but they are integrity req
 - The pre-flight check governs the agent runtime by contract: a runtime with its own provider keys could ignore it. Keep provider keys only in the runtime you control, and use provider-side spend limits as a second line.
 - No MFA, password-reset email, or account lockout beyond rate limiting. Local mode cannot send email by design.
 - The CSP still allows inline scripts (`'unsafe-inline'`). A nonce-based policy needs per-request rendering of the nonce through `proxy.ts`; it is a follow-up.
+- The namespace sandbox is kernel-namespace isolation, not a VM. A kernel exploit could escape it. Run the worker on a dedicated host, or use gVisor/Firecracker for stronger isolation. The Docker provider is unverified.
 - Audit logs are append-only for application roles. A database superuser can still alter them, so ship them to external WORM storage for tamper evidence.
 
 ## Reporting

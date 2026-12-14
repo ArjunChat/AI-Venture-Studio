@@ -70,6 +70,16 @@ export function scanForSecrets(text: string): SecretFinding[] {
   return findings;
 }
 
+/** Replaces every secret-shaped match with a marker. Returns the text and how many matches were replaced. */
+export function redactSecrets(text: string): { text: string; count: number } {
+  let count = 0;
+  let out = text;
+  for (const { rule, re } of SECRET_RULES) {
+    out = out.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`), () => { count++; return `[REDACTED ${rule}]`; });
+  }
+  return { text: out, count };
+}
+
 function redact(s: string): string {
   return s.length <= 6 ? "[redacted]" : `${s.slice(0, 4)}…[redacted ${s.length - 4} chars]`;
 }

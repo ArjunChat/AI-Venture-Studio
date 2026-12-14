@@ -18,7 +18,8 @@
     "data:export": "tsx scripts/data-export.ts",
     "data:import": "tsx scripts/data-import.ts",
     "supabase:check": "tsx scripts/supabase-check.ts",
-    "db:bundle": "tsx scripts/db-bundle.ts"
+    "db:bundle": "tsx scripts/db-bundle.ts",
+    "worker": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/worker.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
