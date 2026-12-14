@@ -97,6 +97,13 @@ How to use them on a phone, for each part 1 → 8:
 
 `initial_schema.sql` (one file) remains for a computer, where copying 90 KB is reliable. **Never mix the two methods.**
 
+**Phase 2 migration (after either option).** The bundle and the 8 parts are **frozen** at `20261213000300_entities_funding` so that parts already being pasted stay valid. Later migrations, starting with `20261214000100_venture_intelligence`, are applied from a computer with the runner, after your approval:
+1. `npm run db:migrate`: a dry run that lists only the pending migrations and changes nothing.
+2. `npm run db:migrate -- --yes`: applies them, each in its own transaction.
+3. `npm run db:status`: should report *No pending migrations*.
+
+Tested on PostgreSQL 16 after all 8 parts: the dry run listed only the Phase 2 migration, it applied cleanly, and both new tables have RLS and no `anon` grants.
+
 ### What gets created (preview, 2026-12-13)
 
 | Migration | Creates / changes |

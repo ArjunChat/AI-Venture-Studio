@@ -54,6 +54,8 @@ A service-role connection (`withService`) is used only for authentication (looki
 | `src/lib/domain/execution-policy.ts` | Pure pre-flight rules: emergency stop, readiness, token/daily caps, worst-case cost, $0 paid budget, limits, approval. Unit-tested. |
 | `src/lib/db/migrate.ts`, `src/lib/db/transfer.ts` | Migration runner (with a destructive-statement scanner and read-only status) and organization export/import between databases. |
 | `src/lib/domain` | Shared vocabularies (kept in sync with SQL CHECKs by a test) and the pure scoring engine. |
+| `src/lib/intelligence` | **Phase 2, pure and deterministic** (no I/O, no clock, no randomness): `evaluation.ts` (14 criteria, weights by business model), `evidence-quality.ts` (classification and grading), `validation.ts` (experiment templates and plans), `discovery.ts` (10-step workflow), `market-research.ts` (agent instructions, capabilities, rule-based reasoner, output validation), `business-models.ts`, `schemas.ts` (zod inputs). |
+| `src/lib/services/intelligence.ts` | Persistence and orchestration for Phase 2: evaluations, experiments, approval requests, rule-based research runs, problem discovery, pipeline signals. |
 | `src/lib/agents/providers.ts` | Provider-independent `ModelProvider` interface. Phase 1: configuration detection only; `complete()` throws. |
 | `src/lib/api/http.ts` | API authentication, CSRF origin check, rate limits, JSON parsing, error mapping. |
 | `src/components` | Hand-written shadcn-style UI kit, app shell, form kit. |
@@ -87,6 +89,21 @@ A live request goes through `evaluatePreflight()`, which gathers the policy, pri
 
 The runtime must call the pre-flight endpoint again immediately before each model call, passing `runId` once approved. A paid call is blocked while the paid AI budget is $0, which is the default. Every agent is still `not_implemented`, so live runs remain refused. External runtimes can report runs through `POST /api/v1/agent-runs`. A cost is computed only if the model has a price in `model_pricing`; otherwise the cost is recorded as unknown, never guessed.
 
+**Venture intelligence (Phase 2).** The Market Research Agent is split into layers, each replaceable without touching the others:
+
+| Layer | Where | Rule-based mode (now) | Live mode (blocked until authorized) |
+|---|---|---|---|
+| Instructions | `MARKET_RESEARCH_INSTRUCTIONS` (TS) / `INSTRUCTIONS` (Python) | same honesty rules | same honesty rules |
+| Retrieval | `ResearchSource` interface | `InternalEvidenceSource`: the opportunity's own recorded evidence only | a search API or curated documents chosen by the owner |
+| Extraction & classification | `classifyAgentFinding` / `classify_finding` | — | findings are never `verified_fact`; citations not in the retrieved set are dropped; unsourced figures are rejected |
+| Reasoning | `RuleBasedReasoner` | deterministic templates over the opportunity's fields | a model behind the provider-independent `ModelProvider` |
+| Scoring | `evaluate()` | draft scores only where data exists | same function; a human saves the evaluation |
+| Orchestration | `runMarketResearch`, Python `run_live` | web app, synchronous | runtime; `require_allowed()` before every model call |
+| Persistence | `agent_runs`, `agent_run_events`, `assumptions`, `validation_experiments` | `dry_run`, `output.kind = "rule_based_analysis"`, 0 tokens, $0 | `live` run reported through `POST /agent-runs`, cost from `model_pricing` |
+| Monitoring | run events, audit log, run page callout | labelled "Not an AI research run" | pre-flight decisions, cost events, budget alerts |
+
+Workflow: Problem Discovery → Market Research → Evidence → Evaluation → Validation Planning → **Human Approval** → Venture Creation. A person saves every evaluation, approves every experiment that contacts people or spends money (enforced by a DB trigger on `validation_experiments`), records every result, and approves venture creation (existing `guard_opportunity_stage`). A score is shown with its coverage, evidence quality and the caveat that it is not proof of viability. See [ADR-010](docs/decisions/010-rule-based-agent-mode.md) and [docs/agents/market-research-agent.md](docs/agents/market-research-agent.md).
+
 **Funding.** Programs (as stated by official sources) and assessments (per venture and actual applicant entity) live in `funding_programs`, `funding_assessments` and `legal_entities`. The service and DB triggers together keep "verified" claims honest:
 - a verified source needs an https URL and the signed-in verifier;
 - verified eligibility needs a verified source, a verified applicant and a written basis;
@@ -107,7 +124,7 @@ Every authenticated page is dynamic. `cacheComponents` is off. Pages read cookie
 
 | Layer | Tool | Scope |
 |---|---|---|
-| Unit | Vitest | scoring engine, pre-flight rules, permissions, rate limiter, formatting, deployment config checks, migration scanner, TS ↔ SQL vocabulary sync |
-| Integration | Vitest + in-memory PGlite | real migrations and RLS: tenancy isolation, role enforcement, approval gate, append-only logs, Data-API threat model (direct SQL as `authenticated`), AI controls, funding guards, export/import |
+| Unit | Vitest | intelligence domain (evaluation, evidence, validation, discovery, research output validation), scoring engine, pre-flight rules, permissions, rate limiter, formatting, deployment config checks, migration scanner, TS ↔ SQL vocabulary sync |
+| Integration | Vitest + in-memory PGlite | real migrations and RLS: tenancy isolation, role enforcement, approval gate, append-only logs, Data-API threat model (direct SQL as `authenticated`), AI controls, funding guards, export/import, evaluations and experiment approval guards |
 | E2E | Playwright | core workflow plus AI controls and funding, against a throwaway PGlite, or real Postgres via `E2E_DATABASE_URL` |
-| Python | pytest | agent-runtime scaffold |
+| Python | pytest | agent-runtime scaffold, market research live path (offline, fake provider and sources) |

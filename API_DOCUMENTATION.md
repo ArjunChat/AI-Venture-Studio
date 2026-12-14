@@ -70,6 +70,13 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `GET /ai-controls` | viewer | AI execution policy (emergency stop, paid budget, threshold, caps) and usage (paid spend this month, remaining, live runs and blocked pre-flights today) |
 | `GET /agent-runs` | viewer | Run history. Query: `agentId`, `status`, `limit` |
 | `POST /agent-runs` | analyst | Report a run executed by an external runtime |
+| `GET /opportunities/{id}/intelligence` | viewer | Phase 2 bundle: latest evaluation and history, experiments, workflow progress, latest research run, capabilities |
+| `POST /opportunities/{id}/evaluations` | analyst | Save a new evaluation version. Body: `{ businessModel, criteria: [{ criterion, score: 1–10\|null, rationale }], costEstimate?, notes? }`. The server computes weights, coverage, evidence quality and recommendation. |
+| `GET /opportunities/{id}/experiments` | viewer | Validation experiments |
+| `POST /opportunities/{id}/experiments` | analyst | Plan an experiment (always `planned`). Body: type, title, hypothesis, audience, method, resources, cost range, criteria, learning, next decision, `needsExternalContact`, `needsSpending`. |
+| `PATCH /experiments/{id}` | analyst | Move through the lifecycle: `{ status, approvalId?, outcome?, results? }`. Outreach or spending needs an approved approval; results are attributed to the caller. |
+| `POST /opportunities/{id}/research` | analyst | Run the Market Research Agent in **rule-based mode**: no model call, no web research, $0. Recorded as a `dry_run`. `?persist=0` returns the analysis without saving experiments or assumptions. |
+| `POST /discovery` | analyst | Structure the caller's own observations into inbox opportunities with "not yet validated" problem hypotheses. Nothing is searched. |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |
 | `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |

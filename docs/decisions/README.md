@@ -11,3 +11,4 @@
 | [007](007-ai-spending-preflight.md) | Paid AI is $0 until authorized; pre-flight before every live call; owner-only loosening | Accepted |
 | [008](008-funding-intelligence-honesty.md) | Funding Intelligence records verified facts only and never applies | Accepted |
 | [009](009-unincorporated-entity-model.md) | Explicit legal-entity model; no corporate structure assumed | Accepted |
+| [010](010-rule-based-agent-mode.md) | Labelled rule-based agent mode ($0, no model); phone bundle frozen, later migrations via the runner | Accepted |

@@ -9,6 +9,7 @@ The source of truth is SQL in [`supabase/migrations`](supabase/migrations):
 | `20261213000100_supabase_hardening.sql` | Phase 1.5: Data-API hardening (grants, TRUNCATE guards, verifier/requester guards), profile back-fill |
 | `20261213000200_ai_execution_controls.sql` | Phase 1.5: `ai_execution_policies`, per-agent run/token caps, owner-only loosening trigger |
 | `20261213000300_entities_funding.sql` | Phase 1.5: `legal_entities`, `ventures.legal_entity_id`, `funding_programs`, `funding_assessments` and their guards |
+| `20261214000100_venture_intelligence.sql` | Phase 2: `opportunity_evaluations`, `validation_experiments`, their guards and RLS. **Not in the phone bundle** (frozen at `20261213000300`); apply with `npm run db:migrate`. |
 | `db/local/001_auth_claims_empty_fix.sql` | **Local only.** Makes `auth.uid()`/`auth.role()` tolerate empty claims, matching Supabase |
 | `db/local/000_supabase_compat.sql` | **Local only.** Recreates the `auth` schema, `auth.uid()`, `auth.users` and the `anon` / `authenticated` / `service_role` roles so the same migrations run on PGlite or vanilla Postgres. Never applied to Supabase. |
 
@@ -100,6 +101,14 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 | `funding_programs` | Program terms as stated by the official source | `program_type` (12 types), `official_url` (https only), amounts, `takes_equity`, `deadline`, eligibility / structure / ownership / geography / use-of-funds / matching / reporting requirements, `source_status` (unverified/verified/outdated), `source_verified_by/at`, `source_note` |
 | `funding_assessments` | Program × venture/applicant | `eligibility_status` (not_assessed/potentially_eligible/needs_confirmation/verified_eligible/ineligible), rationale, open questions, `eligibility_basis`, `eligibility_verified_by/at`, `priority`, `application_status` (identified … submitted_externally/awarded …), `approval_id`, next action |
 
+### Venture intelligence (Phase 2)
+| Table | Purpose | Key columns |
+|---|---|---|
+| `opportunity_evaluations` | Versioned evaluations; never updated in place (UPDATE revoked from `authenticated`) | `opportunity_id`, `version` (unique per opportunity), `business_model`, `criteria` (jsonb: score 1–10 or null, rationale, weight, evidence per criterion), `summary` (jsonb: coverage, evidence quality, confidence, red flags, missing information, recommendation), `weighted_score` (NULL when fewer than 3 criteria are scored), `coverage`, `cost_estimate`, `source` (`rule_based`/`human`/`agent_live`), `agent_run_id`, `created_by` |
+| `validation_experiments` | Planned and executed validation experiments | `experiment_type` (8 types), `title`, `hypothesis`, `target_audience`, `method` / `resources` (jsonb arrays), `cost_usd_min/max`, `duration_days`, `success_criteria`, `failure_criteria`, `expected_learning`, `next_decision`, `needs_external_contact`, `needs_spending`, `status` (planned/approved/running/completed/cancelled), `approval_id`, `outcome` (supported/refuted/inconclusive), `results`, `results_recorded_by/at` |
+
+CHECKs: a cost above $0 requires `needs_spending`; `completed` requires an outcome, results and the recorder; `method` is a JSON array.
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|
@@ -123,6 +132,8 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 | statement `before truncate` triggers | trigger (hardening) | `audit_logs` / `approval_history` cannot be truncated |
 | `app.guard_ai_policy_change` | trigger (AI controls) | Only owners loosen AI limits or release the emergency stop; stamps `updated_by` |
 | `app.guard_entity_verifier`, `app.guard_funding_program` | triggers (funding) | Verifiers must be the signed-in user |
+| `app.guard_opportunity_evaluation` | trigger (Phase 2) | End users cannot write `source = 'agent_live'`; `created_by` must be the signed-in user |
+| `app.guard_validation_experiment` | trigger (Phase 2) | New experiments start `planned`, `approved` or `cancelled`. `approved`/`running`/`completed` with outreach or spending needs an **approved** approval for the **same opportunity** (`external_spending` or `budget_allocation` for spending; those or `other` for contact only). Results only by the signed-in user, never from service context. |
 | `app.guard_funding_assessment` | trigger (funding) | Verified eligibility needs verified source + verified applicant; submissions need an approved `funding_application` approval |
 
 ## RLS summary
@@ -133,6 +144,8 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 | Configuration: score dimensions, agents, model pricing, spending limits, integrations, system settings, ventures | member | admin+ | admin+ (pricing, limits) |
 | `ai_execution_policies` | member | admin+ (loosening: owner, via trigger) | never |
 | `legal_entities` | member | admin+ | admin+ |
+| `opportunity_evaluations` | member | analyst+ insert (no update) | admin+ |
+| `validation_experiments` | member | analyst+ | admin+ |
 | `funding_programs`, `funding_assessments` | member | analyst+ | admin+ |
 | `user_roles` | member | owner | owner |
 | `audit_logs`, `approval_history` | member | own actor only | never |

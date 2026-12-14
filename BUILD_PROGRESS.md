@@ -1,16 +1,16 @@
 # VentureOS — Build Progress
 
-_Last updated: 2026-12-13 · branch `claude/upbeat-heisenberg-4jsrzq`_
+_Last updated: 2026-12-14 · branch `claude/upbeat-heisenberg-4jsrzq`_
 
 ## Summary
 
-Phase 1 (milestones 1–15) and **Phase 1.5 (cloud infrastructure & capital efficiency)** are built and tested on real Postgres engines (embedded PGlite, and PostgreSQL 16 for the remote path) with row-level security.
+Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficiency)** and **Phase 2 (Venture Intelligence Engine)** are built and tested on real Postgres engines (embedded PGlite, and PostgreSQL 16 for the remote path) with row-level security.
 
 | Item | Status |
 |---|---|
 | Supabase | Integration hardened and migration path tested on PostgreSQL 16; **not connected to a live project** (no credentials) |
 | Vercel | Build-ready; **not deployed** (requires your approval; Hobby is non-commercial only) |
-| AI agents | Registered and dry-runnable. **No agent performs autonomous work.** |
+| AI agents | Registered and dry-runnable. The **Market Research Agent** runs in a **rule-based mode** ($0, no model, no web research, clearly labelled). Its live path exists in the Python runtime but is blocked by the $0 budget. **No agent performs autonomous work.** |
 | Paid AI | **$0 budget** by default; pre-flight + approval + emergency stop enforced |
 | Model calls | None were made to any provider |
 | Purchases / upgrades / deployments | None |
@@ -44,6 +44,17 @@ Phase 1 (milestones 1–15) and **Phase 1.5 (cloud infrastructure & capital effi
 | 1.5.3 | AI spending controls ($0 default, pre-flight, approvals for paid runs, emergency stop, per-agent caps) | ✅ | `e6357a4` |
 | 1.5.4 | Legal entities & Funding Intelligence (unincorporated-ready) | ✅ | `fa4b64c` |
 | 1.5.5 | Deployment, cost and funding docs; Vercel readiness | ✅ | `e67c5c9` |
+
+### Phase 2 — Venture Intelligence Engine
+
+| # | Milestone | Status | Commit |
+|---|---|---|---|
+| 2.1 | Domain layer: evaluation, evidence quality, validation, discovery workflow, Market Research Agent (pure, deterministic) | ✅ | `0758103` |
+| 2.2 | Migration (`opportunity_evaluations`, `validation_experiments`, guards, RLS), services, integration tests | ✅ | `54be051` |
+| 2.3 | Python runtime: market research live path, pre-flight gated, offline-tested | ✅ | `4618717` |
+| 2.4 | UI (Intelligence tab, agent panel, pipeline signals), API routes, E2E | ✅ | `3dc75c2` |
+| 2.5 | Fix: postgres.js adapter double-encoded JSON parameters | ✅ | `458e0a8` |
+| 2.6 | Documentation & ADR-010 | ✅ | (this commit) |
 
 ## Functional status
 
@@ -92,6 +103,24 @@ Phase 1 (milestones 1–15) and **Phase 1.5 (cloud infrastructure & capital effi
   - rate limits
   - 11 endpoints
 
+### Phase 2 — Venture Intelligence Engine (verified by tests)
+
+Status key: **Implemented** = works now, deterministic, tested. **Simulated (rule-based)** = runs now without a model and is labelled as such. **Needs live models** = code path exists, blocked until a provider, pricing and a budget above $0 are authorized. **Needs Supabase** = works locally and on PostgreSQL 16, not yet run on the live project.
+
+| Feature | Status |
+|---|---|
+| Venture Evaluation Engine: 14 criteria, weights by business model, coverage, evidence quality, confidence, red flags, missing information, recommendation, caveat; versioned evaluations | Implemented |
+| Evidence classification (verified fact / unverified claim / assumption / hypothesis) and grading (strong/moderate/weak/speculative); agent findings can never be "verified" | Implemented |
+| Validation Experiment Engine: 8 experiment types with hypothesis, audience, method, resources, cost, success/failure criteria, learning, next decision; free experiments first | Implemented |
+| Experiment lifecycle (planned → approved → running → completed/cancelled); outreach or spending needs an approved approval for the same opportunity (DB trigger); results recorded only by a signed-in person | Implemented |
+| 10-step discovery workflow with progress and review prerequisites | Implemented |
+| Market Research Agent: research plan (A1–D3), hypotheses, draft evaluation, validation plan, list of capabilities not run | **Simulated (rule-based)** — stored as a `dry_run` with `output.kind = "rule_based_analysis"`, 0 tokens, $0 |
+| Problem discovery from the owner's own observations → inbox opportunities + "not yet validated" hypotheses | **Simulated (rule-based)** — structures what a person typed; nothing is searched |
+| Market research with sources, market sizing, competitor and pricing findings | **Needs live models** and an authorized research source (Python `run_live`, pre-flight gated) |
+| Agent Command Center panel, opportunity Intelligence tab, pipeline signals (evaluation, evidence, validation, next action) | Implemented (mobile + desktop) |
+| REST endpoints (intelligence, evaluations, experiments, research, discovery) | Implemented |
+| Migration `20261214000100_venture_intelligence` on the live project | **Needs Supabase** (applied later with `npm run db:migrate`; the phone bundle is frozen) |
+
 ### Phase 1.5 (verified by tests)
 - **AI execution controls** (Finance): paid budget ($0 default), approval threshold, daily run and token caps, emergency stop (admin engages, owner releases), owner-only loosening enforced by a DB trigger. Agent page shows a worst-case cost estimate and pre-flight decision. `POST /api/v1/agents/{key}/preflight`, `GET /api/v1/ai-controls`; Python `preflight()` / `require_allowed()`.
 - **Funding Intelligence** (`/funding`): applicant entities, programs from official sources, assessments with four honest eligibility states, approval-gated "submitted externally"; automatic withdrawal of verified eligibility when its basis lapses. Ventures link an applicant entity; Finance breaks spend down by venture.
@@ -115,10 +144,10 @@ Phase 1 (milestones 1–15) and **Phase 1.5 (cloud infrastructure & capital effi
 |---|---|---|
 | TypeScript | `npm run typecheck` | ✅ clean |
 | ESLint | `npm run lint` | ✅ 0 errors, 0 warnings |
-| Unit (Vitest) | `npm run test:unit` | ✅ 68 passed |
-| Integration (Vitest + PGlite, real RLS) | `npm run test:integration` | ✅ 59 passed |
-| E2E (Playwright) | `npm run test:e2e` | ✅ 3 passed (PGlite) · ✅ 3 passed (PostgreSQL 16 via `E2E_DATABASE_URL`) |
-| Python (pytest) | `npm run test:python` | ✅ 11 passed |
+| Unit (Vitest) | `npm run test:unit` | ✅ 116 passed (24 new intelligence tests) |
+| Integration (Vitest + PGlite, real RLS) | `npm run test:integration` | ✅ 85 passed (16 new intelligence tests) + adapter serializer test; the real-PostgreSQL probe runs only with `TEST_DATABASE_URL` (✅ 2/2 on PostgreSQL 16) |
+| E2E (Playwright) | `npm run test:e2e` | ✅ 5 passed (PGlite) · ✅ 5 passed (PostgreSQL 16 via `E2E_DATABASE_URL`) |
+| Python (pytest) | `npm run test:python` | ✅ 20 passed (9 new market research tests) |
 | Production build | `npm run build` | ✅ all user routes dynamic |
 
 What the test suites cover:
@@ -128,6 +157,8 @@ What the test suites cover:
   - the rate limiter
   - formatting
   - a TS ↔ SQL CHECK vocabulary sync test
+- **Phase 2 (unit):** opportunity generation, scoring and weights per business model, evidence classification, missing data, validation-plan generation, execution planning, approval requirements, cost estimation, workflow transitions, rejection of unsourced figures.
+- **Phase 2 (integration):** versioned evaluations, experiment approval enforcement (DB trigger, same-opportunity approval, correct approval type), results attribution, organization isolation, no anon grants, rule-based runs recorded at $0 with no model call.
 - **E2E:** signup → opportunity → evidence (a verified fact without a URL is rejected) → scoring → approval → venture → audit, plus the unauthenticated redirect.
 - **Manual browser smoke tests, run during development:**
   - an analyst-role session: no cost form, no weight editing, no decision form
@@ -142,6 +173,8 @@ What the test suites cover:
 - The sidebar drawer reset via setState-in-effect, flagged by React lint. It now closes based on the path.
 - (1.5) postgres.js double-encoded a JSON string parameter in the importer (`$1::jsonb` on a string); now `($1::text)::jsonb`. The failed import rolled back atomically.
 - (1.5) `INSERT … ON CONFLICT` fired the AI-policy insert guard against the $0 defaults, so an admin could not engage the emergency stop once a budget existed; the service now updates existing rows.
+- (2) **postgres.js double-encoded every JSON parameter** on the remote path, so jsonb columns written through `DATABASE_URL` stored JSON *strings* instead of objects/arrays (pre-existing since Phase 1; PGlite was unaffected). Found when the new `validation_experiments` CHECK rejected a string `method`. Fixed with a JSON serializer in `src/lib/db/postgres.ts`; a probe test fails without the fix and passes with it. The live Supabase project is still empty, so no data needs repair.
+- (2) Costed experiment templates (outreach, concierge MVP) did not require a spending approval; a unit test caught it and they now require both `external_communication` and `spending`.
 - (1.5) The local `auth.uid()` shim raised on empty claims in service context; fixed with an additive local-only shim matching Supabase.
 
 ## Known issues / limitations
@@ -210,3 +243,13 @@ Supabase connection work complete up to the approval gate. Everything is committ
 1. Apply the schema: DEPLOYMENT.md §3, Option A or B.
 2. Create the owner account in Supabase Auth.
 3. Optionally import the Northwind Studio workspace (§5).
+
+## Phase 2 stopping point (2026-12-14)
+Phase 2 is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`.
+
+- **Your phone schema parts are unchanged.** The bundle is frozen at `20261213000300_entities_funding`; `part-1-of-8.sql` … `part-8-of-8.sql` are byte-identical to before.
+- **The Phase 2 migration is not in the parts.** After the 8 parts, apply it from a laptop: `npm run db:migrate` (dry run), then `npm run db:migrate -- --yes` (needs your approval). Tested on PostgreSQL 16: the dry run lists only `20261214000100_venture_intelligence`.
+- `.data/pglite` was not modified. Its next `npm run dev` applies the new migration automatically.
+- No model or provider was called; the AI budget is still $0.
+- **Untested:** the Phase 2 tables on the live Supabase project; any live research run (no provider is authorized).
+
