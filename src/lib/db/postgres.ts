@@ -4,6 +4,17 @@ import type { Database, Queryable, Row } from "./types";
 
 type Sql = ReturnType<typeof postgres>;
 
+/**
+ * Serializer for json/jsonb parameters. The services pass JSON that is
+ * already serialized (`JSON.stringify(x)` with a `$n::jsonb` cast), as PGlite
+ * expects. postgres.js would stringify that string again and store a JSON
+ * *string* ("{\"a\":1}") instead of the object, so strings pass through
+ * unchanged; any other value is serialized once.
+ */
+export function serializeJsonParam(x: unknown): string {
+  return typeof x === "string" ? x : JSON.stringify(x);
+}
+
 function wrap(tx: TransactionSql | Sql): Queryable {
   return {
     async query<T = Row>(sql: string, params: unknown[] = []) {
@@ -25,6 +36,9 @@ export class PostgresDatabase implements Database {
       // Supabase's transaction pooler (port 6543) does not support prepared statements.
       prepare: false,
       onnotice: () => {},
+      types: {
+        json: { to: 114, from: [114, 3802], serialize: serializeJsonParam, parse: (x: string) => JSON.parse(x) },
+      },
     });
   }
 
