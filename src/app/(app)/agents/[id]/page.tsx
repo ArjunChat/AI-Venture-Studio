@@ -15,6 +15,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ImplementationBadge, RunStatusBadge } from "@/components/status";
 import { AgentConfigForm, RunForm, TaskForm, TaskStatusSelect } from "../agent-forms";
 import { createTaskAction, startRunAction, updateAgentAction, updateTaskStatusAction } from "../actions";
+import { MarketResearchPanel } from "./market-research-panel";
 
 export const metadata = { title: "Agent" };
 
@@ -45,6 +46,7 @@ export default async function AgentPage({ params }: { params: Promise<{ id: stri
         <Badge tone="slate">key: {agent.key}</Badge>
         <span className="text-xs text-ink-subtle">{agent.runCount} runs · {formatUsd(agent.costThisMonthUsd)} this month{agent.monthlyBudgetUsd != null ? ` of ${formatUsd(agent.monthlyBudgetUsd)} budget` : ""}</span>
       </div>
+      {agent.key === "market_research" ? <div className="mb-5"><MarketResearchPanel ctx={ctx} /></div> : null}
       <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5">
           <Card>

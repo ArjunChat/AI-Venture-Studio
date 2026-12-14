@@ -33,10 +33,11 @@ import {
   restoreAction, saveAssumptionAction,
 } from "../actions";
 import { AssumptionForm, CompetitorForm, EditableAssumption, NoteForm, StageSelect } from "./workspace-forms";
+import { IntelligenceTab } from "./intelligence-tab";
 
 export const metadata: Metadata = { title: "Opportunity" };
 
-const TABS = ["overview", "evidence", "assumptions", "competitors", "scoring", "research", "notes", "activity"] as const;
+const TABS = ["overview", "intelligence", "evidence", "assumptions", "competitors", "scoring", "research", "notes", "activity"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function OpportunityPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
@@ -125,6 +126,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
         active={tab}
         tabs={[
           { key: "overview", label: "Overview", href: href("overview") },
+          { key: "intelligence", label: "Intelligence", href: href("intelligence") },
           { key: "evidence", label: "Evidence", href: href("evidence"), count: evidence.length },
           { key: "assumptions", label: "Assumptions", href: href("assumptions"), count: assumptions.length },
           { key: "competitors", label: "Competitors", href: href("competitors"), count: competitors.length },
@@ -136,6 +138,8 @@ export default async function OpportunityPage({ params, searchParams }: { params
       />
 
       {tab === "overview" ? <OverviewTab opp={opp} evidence={evidence} assumptions={assumptions} sheet={sheet} approvals={approvals} venture={venture} /> : null}
+
+      {tab === "intelligence" ? <IntelligenceTab ctx={ctx} id={id} archived={archived} /> : null}
 
       {tab === "evidence" ? (
         <Card>

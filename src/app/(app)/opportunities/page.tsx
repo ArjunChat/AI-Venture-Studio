@@ -11,8 +11,14 @@ import { Input, Select } from "@/components/ui/form";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ScorePill, StageBadge } from "@/components/status";
-import { formatDate, timeAgo, truncate } from "@/lib/utils/format";
+import { timeAgo, truncate } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
+import { getPipelineSignals, type PipelineSignal } from "@/lib/services/intelligence";
+import { PHASE_LABELS } from "@/lib/intelligence/discovery";
+
+type Signals = Record<string, PipelineSignal>;
+const GRADE_SHORT: Record<string, string> = { strong: "strong", moderate: "sourced", weak: "weak", speculative: "speculative", none: "none" };
+const VALIDATION_LABEL: Record<string, string> = { none: "No validation", planned: "Validation planned", approved: "Validation approved", running: "Validating", completed: "Validated (results in)" };
 
 export const metadata = { title: "Opportunity Pipeline" };
 
@@ -35,6 +41,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
     listCategories(ctx),
     listTags(ctx),
   ]);
+  const signals = await getPipelineSignals(ctx, items.map((i) => i.id));
   const filtered = !!(sp.q || validStage || sp.category || sp.tag || sp.archived);
   const qs = (patch: Partial<SP>) => {
     const p = new URLSearchParams(Object.entries({ ...sp, ...patch }).filter(([, val]) => val) as [string, string][]);
@@ -99,9 +106,9 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
           action={!filtered && can(ctx.role, "opportunity.write") ? <Button asChild variant="primary"><Link href="/opportunities/new"><Plus />Capture opportunity</Link></Button> : null}
         />
       ) : view === "board" ? (
-        <Board items={items} />
+        <Board items={items} signals={signals} />
       ) : (
-        <OpportunityTable items={items} />
+        <OpportunityTable items={items} signals={signals} />
       )}
     </div>
   );
@@ -111,7 +118,7 @@ function categories_safe(v?: string) {
   return v && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined;
 }
 
-function Board({ items }: { items: OpportunityListItem[] }) {
+function Board({ items, signals }: { items: OpportunityListItem[]; signals: Signals }) {
   const columns = PIPELINE_STAGES.map((stage) => ({ stage, items: items.filter((i) => i.stage === stage) }));
   const other = items.filter((i) => !PIPELINE_STAGES.includes(i.stage));
   return (
@@ -125,7 +132,7 @@ function Board({ items }: { items: OpportunityListItem[] }) {
                 <span className="tabular rounded bg-surface-2 px-1.5 text-[11px] text-ink-subtle">{col.items.length}</span>
               </header>
               <div className="flex min-h-32 flex-col gap-2 p-2">
-                {col.items.map((o) => <OpportunityCard key={o.id} o={o} />)}
+                {col.items.map((o) => <OpportunityCard key={o.id} o={o} signal={signals[o.id]} />)}
                 {col.items.length === 0 ? <p className="px-2 py-6 text-center text-[11px] text-ink-subtle/70">Empty</p> : null}
               </div>
             </section>
@@ -135,14 +142,14 @@ function Board({ items }: { items: OpportunityListItem[] }) {
       {other.length ? (
         <div className="mt-4">
           <p className="mb-2 text-xs font-medium text-ink-muted">Rejected & archived</p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{other.map((o) => <OpportunityCard key={o.id} o={o} />)}</div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{other.map((o) => <OpportunityCard key={o.id} o={o} signal={signals[o.id]} />)}</div>
         </div>
       ) : null}
     </>
   );
 }
 
-function OpportunityCard({ o }: { o: OpportunityListItem }) {
+function OpportunityCard({ o, signal }: { o: OpportunityListItem; signal?: PipelineSignal }) {
   return (
     <Link href={`/opportunities/${o.id}`} className="group block rounded-lg border border-line bg-surface-2/60 p-3 transition-colors hover:border-line-strong hover:bg-elevated">
       <p className="text-[13px] font-medium leading-snug text-ink group-hover:text-white">{o.title}</p>
@@ -156,17 +163,18 @@ function OpportunityCard({ o }: { o: OpportunityListItem }) {
         <ScorePill score={o.weightedScore} scored={o.scoredCount} total={o.activeDimensionCount} />
         <span className="flex items-center gap-1 text-[11px] text-ink-subtle" title="Evidence (verified / total)"><FileCheck2 className="size-3" />{o.verifiedEvidenceCount}/{o.evidenceCount}</span>
       </div>
+      {signal ? <SignalLine s={signal} /> : null}
     </Link>
   );
 }
 
-function OpportunityTable({ items }: { items: OpportunityListItem[] }) {
+function OpportunityTable({ items, signals }: { items: OpportunityListItem[]; signals: Signals }) {
   return (
     <Card>
       <Table>
         <THead>
           <TR className="hover:bg-transparent">
-            <TH>Opportunity</TH><TH>Stage</TH><TH>Category</TH><TH>Score</TH><TH>Evidence</TH><TH>Discovered</TH><TH>Updated</TH>
+            <TH>Opportunity</TH><TH>Stage</TH><TH>Category</TH><TH>Score</TH><TH>Evaluation</TH><TH>Evidence</TH><TH>Validation</TH><TH>Next action</TH><TH>Updated</TH>
           </TR>
         </THead>
         <TBody>
@@ -179,13 +187,31 @@ function OpportunityTable({ items }: { items: OpportunityListItem[] }) {
               <TD><StageBadge value={o.stage} /></TD>
               <TD>{o.categoryName ?? <span className="text-ink-subtle">—</span>}</TD>
               <TD><ScorePill score={o.weightedScore} scored={o.scoredCount} total={o.activeDimensionCount} /></TD>
-              <TD className="tabular text-xs"><span className="text-positive">{o.verifiedEvidenceCount}</span> verified / {o.evidenceCount}</TD>
-              <TD className="whitespace-nowrap text-xs">{formatDate(o.discoveredAt)}</TD>
+              <TD><ScorePill score={signals[o.id]?.evaluationScore ?? null} /></TD>
+              <TD className="tabular text-xs"><span className="text-positive">{o.verifiedEvidenceCount}</span> verified / {o.evidenceCount}{signals[o.id] ? <span className="block text-ink-subtle">quality: {GRADE_SHORT[signals[o.id].evidenceGrade]}</span> : null}</TD>
+              <TD className="whitespace-nowrap text-xs">{signals[o.id] ? VALIDATION_LABEL[signals[o.id].validationStatus] : "—"}</TD>
+              <TD className="max-w-48 text-xs">{signals[o.id]?.nextAction ?? "Human decision"}<span className="block text-ink-subtle">{signals[o.id] ? `${PHASE_LABELS[signals[o.id].phase]} · ${signals[o.id].completedSteps}/${signals[o.id].totalSteps}` : null}</span></TD>
               <TD className="whitespace-nowrap text-xs">{timeAgo(o.updatedAt)}</TD>
             </TR>
           ))}
         </TBody>
       </Table>
     </Card>
+  );
+}
+
+function SignalLine({ s }: { s: PipelineSignal }) {
+  return (
+    <div className="mt-2 space-y-1 text-[11px] text-ink-subtle">
+      <div className="flex items-center justify-between gap-2">
+        <span>{PHASE_LABELS[s.phase]} · {s.completedSteps}/{s.totalSteps}</span>
+        <span title="Venture evaluation (14 criteria)">{s.evaluationScore != null ? `Eval ${s.evaluationScore.toFixed(1)}` : "Not evaluated"}</span>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span>Evidence: {GRADE_SHORT[s.evidenceGrade]}</span>
+        <span>{VALIDATION_LABEL[s.validationStatus]}</span>
+      </div>
+      {s.nextAction ? <p className="truncate text-ink-muted" title={s.nextAction}>Next: {s.nextAction}</p> : null}
+    </div>
   );
 }

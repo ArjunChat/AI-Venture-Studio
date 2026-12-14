@@ -39,7 +39,12 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         <Badge tone="slate">trigger: {r.trigger}</Badge>
         <Link href={`/agents/${r.agentId}`} className="text-xs text-blue hover:underline">Agent configuration</Link>
       </div>
-      {r.mode === "dry_run" ? <Callout tone="info" title="Dry run" className="mb-5">No model was called and no research was produced. The output below is a configuration and readiness check only.</Callout> : null}
+      {r.mode === "dry_run" && (r.output as { kind?: string } | null)?.kind === "rule_based_analysis" ? (
+        <Callout tone="warning" title="Rule-based analysis — not an AI research run" className="mb-5">
+          No model was called and no web research was performed ($0). The output organises what was already recorded: a research plan, evidence grading,
+          hypotheses and planned experiments. It adds no new facts; anything it proposed is saved for human review.
+        </Callout>
+      ) : r.mode === "dry_run" ? <Callout tone="info" title="Dry run" className="mb-5">No model was called and no research was produced. The output below is a configuration and readiness check only.</Callout> : null}
       {r.errorMessage ? <Callout tone="danger" title="Run failed" className="mb-5">{r.errorMessage}</Callout> : null}
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">

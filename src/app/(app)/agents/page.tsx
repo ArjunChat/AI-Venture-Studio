@@ -24,14 +24,14 @@ export default async function AgentsPage() {
   return (
     <div>
       <PageHeader eyebrow="Agent Operations" title="Agent Command Center"
-        description="The registry of studio agents, their configuration and readiness. Agents are registered as foundations only — none performs autonomous research in Phase 1." />
+        description="The registry of studio agents, their capabilities, configuration and readiness. No agent performs autonomous or model-based research yet." />
       {policy.emergencyStop ? (
         <Callout tone="danger" title="AI emergency stop is engaged — all live execution is blocked." className="mb-3">
           {policy.emergencyStopReason ?? null} <Link href="/finance#ai-controls" className="underline">AI execution controls</Link>
         </Callout>
       ) : null}
-      <Callout tone="info" title="Phase 1: registry and dry runs only" className="mb-5">
-        Dry runs validate configuration and assemble context without calling any model ($0). Live execution stays blocked until an agent is implemented,
+      <Callout tone="info" title="Phase 2: Market Research Agent runs in rule-based mode; all others are registry and dry runs only" className="mb-5">
+        Rule-based runs and dry runs never call a model ($0) and are labelled as such. Live execution stays blocked until an agent is implemented,
         enabled, configured with server-side credentials, and within budget. Every live call must also pass the AI pre-flight check (paid budget is {formatUsd(policy.paidMonthlyBudgetUsd)}/month{policy.paidMonthlyBudgetUsd === 0 ? ", so no paid calls are authorized" : ""}).
       </Callout>
       <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -58,7 +58,10 @@ export default async function AgentsPage() {
                     <p className="text-[11px] uppercase tracking-wider text-violet">{optionLabel(AGENT_CATEGORIES, a.category)}</p>
                     <p className="mt-1 font-medium text-ink group-hover:text-blue">{a.name}</p>
                   </div>
-                  <ImplementationBadge value={a.implementationStatus} />
+                  <div className="flex flex-col items-end gap-1">
+                    <ImplementationBadge value={a.implementationStatus} />
+                    {a.key === "market_research" ? <Badge tone="green">Rule-based mode</Badge> : null}
+                  </div>
                 </div>
                 {a.description ? <p className="mt-2 line-clamp-2 text-sm text-ink-muted">{a.description}</p> : null}
                 <div className="mt-auto space-y-2 pt-4 text-xs">
