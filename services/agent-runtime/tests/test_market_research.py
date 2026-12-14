@@ -26,6 +26,8 @@ def test_rules_match_web_app_instructions():
 
 def test_registry_flags_are_honest():
     assert AGENTS["market_research"].rule_based is True
+    for key in ("customer_intelligence", "gtm_strategy", "gtm_research", "financial_analysis", "growth_experiments"):
+        assert AGENTS[key].rule_based is True
     assert not any(a.implemented for a in AGENTS.values())
 
 

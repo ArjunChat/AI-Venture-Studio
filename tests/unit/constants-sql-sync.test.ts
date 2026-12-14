@@ -9,6 +9,12 @@ import { describe, expect, it } from "vitest";
 import * as C from "@/lib/domain/constants";
 import { BUSINESS_MODELS } from "@/lib/intelligence/business-models";
 import { EXPERIMENT_OUTCOMES, EXPERIMENT_STATUSES, EXPERIMENT_TYPES } from "@/lib/intelligence/validation";
+import { CHANNELS } from "@/lib/gtm/channels";
+import { REVENUE_MODEL_TYPES } from "@/lib/gtm/revenue";
+import { GROWTH_OUTCOMES, GROWTH_STATUSES } from "@/lib/gtm/growth";
+import { CHANNEL_STATUSES, PARTNER_STATUSES, PARTNER_TYPES } from "@/lib/gtm/schemas";
+
+const asOpts = (xs: readonly string[]) => xs.map((value) => ({ value }));
 
 const dir = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(path.join(dir, f), "utf8")).join("\n");
@@ -62,6 +68,16 @@ const cases: [string, string, readonly { value: string }[]][] = [
   ["validation_experiments", "experiment_type", EXPERIMENT_TYPES],
   ["validation_experiments", "status", EXPERIMENT_STATUSES],
   ["validation_experiments", "outcome", EXPERIMENT_OUTCOMES],
+  ["gtm_plans", "business_model", BUSINESS_MODELS],
+  ["channel_assessments", "channel", CHANNELS],
+  ["channel_assessments", "status", asOpts(CHANNEL_STATUSES)],
+  ["distribution_partners", "partner_type", PARTNER_TYPES],
+  ["distribution_partners", "channel", CHANNELS],
+  ["distribution_partners", "status", PARTNER_STATUSES],
+  ["revenue_models", "model_type", REVENUE_MODEL_TYPES],
+  ["growth_experiments", "channel", CHANNELS],
+  ["growth_experiments", "status", asOpts(GROWTH_STATUSES)],
+  ["growth_experiments", "outcome", asOpts(GROWTH_OUTCOMES)],
 ];
 
 describe("constants ↔ SQL CHECK constraints", () => {

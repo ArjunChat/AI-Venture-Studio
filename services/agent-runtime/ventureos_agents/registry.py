@@ -25,8 +25,13 @@ AGENTS: dict[str, AgentSpec] = {
         AgentSpec("competitor_intelligence", "Competitor Intelligence Agent", "competitor_intelligence"),
         AgentSpec("opportunity_scoring", "Opportunity Scoring Agent", "opportunity_scoring"),
         AgentSpec("product_strategy", "Product Strategy Agent", "product_strategy"),
-        AgentSpec("gtm_research", "GTM Research Agent", "gtm_research"),
-        AgentSpec("financial_analysis", "Financial Analysis Agent", "financial_analysis"),
+        AgentSpec("gtm_research", "GTM Research Agent", "gtm_research", rule_based=True),
+        AgentSpec("financial_analysis", "Financial Analysis Agent", "financial_analysis", rule_based=True),
+        # Phase 2.1 GTM agents. Rule-based in the web app (TypeScript, src/lib/gtm);
+        # no model calls and no external execution from this runtime.
+        AgentSpec("customer_intelligence", "Customer Intelligence Agent", "gtm_research", rule_based=True),
+        AgentSpec("gtm_strategy", "GTM Strategy Agent", "gtm_research", rule_based=True),
+        AgentSpec("growth_experiments", "Growth Experiment Planning Agent", "gtm_research", rule_based=True),
     )
 }
 

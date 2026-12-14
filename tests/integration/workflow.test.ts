@@ -27,11 +27,11 @@ beforeAll(async () => {
 });
 
 describe("organization bootstrap", () => {
-  it("seeds configuration: 12 dimensions, 8 disabled unimplemented agents, $1,000 budget", async () => {
+  it("seeds configuration: 12 dimensions, 11 disabled unimplemented agents, $1,000 budget", async () => {
     const sheet = await getScoreSheet(owner, oppId);
     expect(sheet.dimensions).toHaveLength(12);
     const agents = await listAgents(owner);
-    expect(agents).toHaveLength(8);
+    expect(agents).toHaveLength(11);
     expect(agents.every((a) => !a.enabled && a.implementationStatus === "not_implemented")).toBe(true);
     const fin = await getFinanceSummary(owner);
     expect(fin.budget.monthlyBudgetUsd).toBe(1000);

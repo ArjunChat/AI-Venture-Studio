@@ -8,6 +8,7 @@ from ventureos_agents.__main__ import main
 EXPECTED_KEYS = {
     "market_research", "problem_detection", "opportunity_validation", "competitor_intelligence",
     "opportunity_scoring", "product_strategy", "gtm_research", "financial_analysis",
+    "customer_intelligence", "gtm_strategy", "growth_experiments",
 }
 
 
