@@ -19,6 +19,7 @@ import { ActionForm } from "@/components/forms/action-form";
 import { DocumentForm } from "../venture-forms";
 import { addVentureDocumentAction, removeDocumentAction } from "../actions";
 import { GTM_SECTIONS, GtmTab, type GtmSection } from "./gtm-tab";
+import { BUILD_SECTIONS, BuildTab, type BuildSection } from "./build-tab";
 
 export const metadata = { title: "Venture" };
 
@@ -26,8 +27,9 @@ const money = (v: number | null) => (v == null ? <span className="text-ink-subtl
 
 export default async function VenturePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; section?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const tab = sp.tab === "gtm" ? "gtm" : "overview";
+  const tab = sp.tab === "gtm" || sp.tab === "build" ? sp.tab : "overview";
   const section: GtmSection = GTM_SECTIONS.some((s) => s.key === sp.section) ? (sp.section as GtmSection) : "overview";
+  const buildSection: BuildSection = BUILD_SECTIONS.some((s) => s.key === sp.section) ? (sp.section as BuildSection) : "overview";
   const ctx = await requireAuth();
   let data;
   try {
@@ -70,9 +72,10 @@ export default async function VenturePage({ params, searchParams }: { params: Pr
         tabs={[
           { key: "overview", label: "Overview", href: `/ventures/${id}` },
           { key: "gtm", label: "GTM & revenue", href: `/ventures/${id}?tab=gtm` },
+          { key: "build", label: "Build & launch", href: `/ventures/${id}?tab=build` },
         ]}
       />
-      {tab === "gtm" ? <GtmTab ctx={ctx} ventureId={id} section={section} /> : (
+      {tab === "build" ? <BuildTab ctx={ctx} ventureId={id} section={buildSection} /> : tab === "gtm" ? <GtmTab ctx={ctx} ventureId={id} section={section} /> : (
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <div className="space-y-5">
           <Card>

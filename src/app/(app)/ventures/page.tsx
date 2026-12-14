@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, Plus, TrendingUp } from "lucide-react";
+import { Briefcase, Plus, Rocket, TrendingUp } from "lucide-react";
 import { requireAuth } from "@/lib/auth/current";
 import { can } from "@/lib/auth/permissions";
 import { listVentures, monthlyProfit } from "@/lib/services/ventures";
@@ -39,7 +39,7 @@ export default async function VenturesPage({ searchParams }: { searchParams: Pro
         eyebrow="Portfolio"
         title="Venture Portfolio"
         description="Ventures created from approved opportunities. Financial metrics are manually reported and shown only when entered."
-        actions={<div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><Link href="/ventures/growth"><TrendingUp />Growth view</Link></Button>{can(ctx.role, "venture.write") ? <Button asChild><Link href="/ventures/new"><Plus />New venture</Link></Button> : null}</div>}
+        actions={<div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><Link href="/ventures/execution"><Rocket />Execution view</Link></Button><Button asChild variant="secondary"><Link href="/ventures/growth"><TrendingUp />Growth view</Link></Button>{can(ctx.role, "venture.write") ? <Button asChild><Link href="/ventures/new"><Plus />New venture</Link></Button> : null}</div>}
       />
       <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Ventures" value={all.length} icon={<Briefcase />} />
