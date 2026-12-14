@@ -587,3 +587,14 @@ export async function getPipelineSignals(ctx: AuthContext, opportunityIds: strin
     return out;
   });
 }
+
+/**
+ * The evaluation basis of one opportunity inside the caller's transaction
+ * (request or worker). Used by the decision engine; same rules as the
+ * intelligence page, so a recommendation never sees different numbers.
+ */
+export async function opportunityBasis(tx: Queryable, ctx: Pick<AuthContext, "orgId">, opportunityId: string) {
+  const l = await load(tx, ctx as AuthContext, opportunityId);
+  const { evaluation, progress } = build(l);
+  return { opportunity: l.opp, evidence: l.evidence, assumptions: l.assumptions, experiments: l.experiments, competitorCount: l.competitorCount, latest: l.latest, evaluation, progress };
+}

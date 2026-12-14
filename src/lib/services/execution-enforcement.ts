@@ -17,7 +17,9 @@ import { one, type Queryable } from "./base";
 
 export interface DecisionRequest {
   orgId: string;
-  ventureId: string;
+  /** Exactly one of ventureId / researchRunId: the boundary the job belongs to. */
+  ventureId: string | null;
+  researchRunId?: string | null;
   jobId: string;
   action: ExecutionAction;
   executor: ExecutorKind;
@@ -37,14 +39,18 @@ export async function currentRole(tx: Queryable, orgId: string, userId: string |
 
 export async function decideExecution(tx: Queryable, req: DecisionRequest): Promise<EnforcementDecision & { decisionId: string }> {
   const role = await currentRole(tx, req.orgId, req.actorUserId);
-  const venture = await one<{ organizationId: string }>(tx, `select organization_id as "organizationId" from public.ventures where id = $1`, [req.ventureId]);
+  const venture = req.ventureId
+    ? await one<{ organizationId: string }>(tx, `select organization_id as "organizationId" from public.ventures where id = $1`, [req.ventureId])
+    : req.researchRunId
+      ? await one<{ organizationId: string }>(tx, `select organization_id as "organizationId" from public.research_runs where id = $1`, [req.researchRunId])
+      : null;
   const policy = await one<{ emergencyStop: boolean; paid: string }>(tx,
     `select emergency_stop as "emergencyStop", paid_monthly_budget_usd::text as paid from public.ai_execution_policies where organization_id = $1`, [req.orgId]);
   const counts = await one<{ running: number; sandboxToday: number }>(tx,
     `select (select count(*)::int from public.agent_jobs where organization_id = $1 and state = 'running' and id <> $2) as running,
             (select count(*)::int from public.build_runs where organization_id = $1 and status not in ('queued', 'cancelled') and created_at >= date_trunc('day', now())) as "sandboxToday"`,
     [req.orgId, req.jobId]);
-  const approval = req.approvalId
+  const approval = req.approvalId && req.ventureId
     ? await one<{ status: string }>(tx, `select status from public.approvals where id = $1 and organization_id = $2 and venture_id = $3`, [req.approvalId, req.orgId, req.ventureId])
     : null;
 

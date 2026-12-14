@@ -556,7 +556,7 @@ async function pipelineJobs(tx: Queryable, ctx: AuthContext, pipelineId: string)
   return rows.sort((x, y) => order.indexOf(x.stepKey) - order.indexOf(y.stepKey));
 }
 
-async function setJobState(tx: Queryable, ctx: AuthContext, job: Pick<JobRow, "id" | "state" | "stepKey">, ventureId: string, to: JobState, message: string, extra: { lastError?: string | null; nextAttemptAt?: Date | null; attempts?: number; output?: Record<string, unknown>; agentRunId?: string | null; data?: Record<string, unknown> } = {}) {
+async function setJobState(tx: Queryable, ctx: AuthContext, job: Pick<JobRow, "id" | "state" | "stepKey">, ventureId: string | null, to: JobState, message: string, extra: { lastError?: string | null; nextAttemptAt?: Date | null; attempts?: number; output?: Record<string, unknown>; agentRunId?: string | null; data?: Record<string, unknown> } = {}) {
   if (!canTransition(job.state, to)) throw validationError(`Job ${job.stepKey} cannot move from ${job.state} to ${to}.`);
   await tx.query(
     `update public.agent_jobs set state = $3, last_error = coalesce($4, case when $3 in ('succeeded') then null else last_error end),
@@ -717,7 +717,7 @@ export async function retryJob(ctx: AuthContext, jobId: string): Promise<{ pipel
   authorize(ctx, "agent.run");
   parse(uuid, jobId);
   return asUser(ctx, async (tx) => {
-    const j = await one<JobRow & { ventureId: string }>(tx, `select ${JOB_COLUMNS}, j.venture_id as "ventureId" from public.agent_jobs j left join public.approvals a on a.id = j.approval_id where j.id = $1 and j.organization_id = $2`, [jobId, ctx.orgId]);
+    const j = await one<JobRow & { ventureId: string | null }>(tx, `select ${JOB_COLUMNS}, j.venture_id as "ventureId" from public.agent_jobs j left join public.approvals a on a.id = j.approval_id where j.id = $1 and j.organization_id = $2`, [jobId, ctx.orgId]);
     if (!j) throw notFound("Job");
     if (j.state !== "failed" && j.state !== "dead_letter") throw validationError("Only failed or dead-lettered jobs can be retried.");
     if (j.executor === "live_model") throw validationError("Live-model jobs cannot run while paid AI is disabled.");
@@ -737,7 +737,7 @@ export async function cancelJob(ctx: AuthContext, jobId: string): Promise<{ canc
   authorize(ctx, "agent.run");
   parse(uuid, jobId);
   return asUser(ctx, async (tx) => {
-    const j = await one<{ pipelineId: string; ventureId: string; stepKey: string }>(tx, `select pipeline_id as "pipelineId", venture_id as "ventureId", step_key as "stepKey" from public.agent_jobs where id = $1 and organization_id = $2`, [jobId, ctx.orgId]);
+    const j = await one<{ pipelineId: string; ventureId: string | null; stepKey: string }>(tx, `select pipeline_id as "pipelineId", venture_id as "ventureId", step_key as "stepKey" from public.agent_jobs where id = $1 and organization_id = $2`, [jobId, ctx.orgId]);
     if (!j) throw notFound("Job");
     const jobs = await pipelineJobs(tx, ctx, j.pipelineId);
     const target = jobs.find((x) => x.id === jobId)!;

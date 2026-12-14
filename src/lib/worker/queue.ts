@@ -16,14 +16,14 @@ import { canTransition, onJobFailure, DEFAULT_RETRY, resolveJobs, type JobState,
 import { recoverStale, type WorkerStatus } from "@/lib/execution/worker-policy";
 
 export interface ClaimedJob {
-  id: string; organizationId: string; ventureId: string; pipelineId: string; stepKey: string; agentKey: string; label: string;
+  id: string; organizationId: string; ventureId: string | null; researchRunId: string | null; pipelineId: string; stepKey: string; agentKey: string; label: string;
   executor: "rule_based" | "live_model"; requiresApproval: boolean; approvalId: string | null; attempts: number; maxAttempts: number;
   timeoutSeconds: number; createdBy: string | null; startedAt: Date;
 }
 
 const db = (): Promise<Database> => getDb();
 
-async function event(tx: Queryable, j: { id: string; organizationId: string; ventureId: string }, from: string | null, to: string, message: string, data: Record<string, unknown> = {}) {
+export async function event(tx: Queryable, j: { id: string; organizationId: string; ventureId: string | null }, from: string | null, to: string, message: string, data: Record<string, unknown> = {}) {
   await tx.query(`insert into public.agent_job_events (organization_id, job_id, venture_id, from_state, to_state, message, data, actor_id) values ($1,$2,$3,$4,$5,$6,$7::jsonb,null)`,
     [j.organizationId, j.id, j.ventureId, from, to, message.slice(0, 4000), JSON.stringify(data)]);
 }
@@ -34,7 +34,7 @@ async function systemAudit(tx: Queryable, orgId: string, action: string, jobId: 
 }
 
 export async function recordWorkerAttempt(tx: Queryable, a: {
-  orgId: string; jobId: string; ventureId: string; attempt: number; workerId: string | null; outcome: string; error: string | null; startedAt: Date; decisionId: string | null;
+  orgId: string; jobId: string; ventureId: string | null; attempt: number; workerId: string | null; outcome: string; error: string | null; startedAt: Date; decisionId: string | null;
 }) {
   const finishedAt = new Date();
   await tx.query(
@@ -89,7 +89,7 @@ export async function markLostWorkers(staleSeconds: number): Promise<number> {
 // ---------------------------------------------------------------------------
 export async function recoverStaleJobs(recoveredBy: string, now = new Date()): Promise<{ id: string; to: string }[]> {
   return (await db()).withService(async (tx) => {
-    const stale = await tx.query<{ id: string; organizationId: string; ventureId: string; lockedBy: string | null; leaseExpiresAt: Date | null; attempts: number; maxAttempts: number; startedAt: Date | null; stepKey: string }>(
+    const stale = await tx.query<{ id: string; organizationId: string; ventureId: string | null; lockedBy: string | null; leaseExpiresAt: Date | null; attempts: number; maxAttempts: number; startedAt: Date | null; stepKey: string }>(
       `select id, organization_id as "organizationId", venture_id as "ventureId", locked_by as "lockedBy", lease_expires_at as "leaseExpiresAt",
               attempts, max_attempts as "maxAttempts", started_at as "startedAt", step_key as "stepKey"
          from public.agent_jobs where dispatch = 'worker' and state = 'running' and (lease_expires_at is null or lease_expires_at <= $1)
@@ -123,7 +123,7 @@ export async function resolveWorkerPipelines(now = new Date()): Promise<number> 
         where dispatch = 'worker' and state in ('pending', 'awaiting_approval', 'retry_scheduled', 'ready') limit 200`);
     let changes = 0;
     for (const { pipelineId } of pipelines) {
-      const jobs = await tx.query<{ id: string; organizationId: string; ventureId: string; stepKey: string; state: JobState; dependsOn: string[]; attempts: number; requiresApproval: boolean; approvalStatus: string | null; nextAttemptAt: Date | null; executor: string }>(
+      const jobs = await tx.query<{ id: string; organizationId: string; ventureId: string | null; stepKey: string; state: JobState; dependsOn: string[]; attempts: number; requiresApproval: boolean; approvalStatus: string | null; nextAttemptAt: Date | null; executor: string }>(
         `select j.id, j.organization_id as "organizationId", j.venture_id as "ventureId", j.step_key as "stepKey", j.state, j.depends_on as "dependsOn", j.attempts,
                 j.requires_approval as "requiresApproval", a.status as "approvalStatus", j.next_attempt_at as "nextAttemptAt", j.executor
            from public.agent_jobs j left join public.approvals a on a.id = j.approval_id where j.pipeline_id = $1 for update of j skip locked`, [pipelineId]);
@@ -152,7 +152,7 @@ export async function resolveWorkerPipelines(now = new Date()): Promise<number> 
 // ---------------------------------------------------------------------------
 // Claiming
 // ---------------------------------------------------------------------------
-const CLAIMED_COLUMNS = `id, organization_id as "organizationId", venture_id as "ventureId", pipeline_id as "pipelineId", step_key as "stepKey", agent_key as "agentKey",
+const CLAIMED_COLUMNS = `id, organization_id as "organizationId", venture_id as "ventureId", research_run_id as "researchRunId", pipeline_id as "pipelineId", step_key as "stepKey", agent_key as "agentKey",
   label, executor, requires_approval as "requiresApproval", approval_id as "approvalId", attempts, max_attempts as "maxAttempts",
   timeout_seconds as "timeoutSeconds", created_by as "createdBy", started_at as "startedAt"`;
 

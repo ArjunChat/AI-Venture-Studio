@@ -303,12 +303,12 @@ export async function getExecutionOverview(ctx: AuthContext) {
   });
 }
 
-const QUEUE_SELECT = `select j.id, j.venture_id as "ventureId", v.name as "ventureName", j.step_key as "stepKey", j.agent_key as "agentKey", j.label, j.state, j.dispatch,
+const QUEUE_SELECT = `select j.id, j.venture_id as "ventureId", coalesce(v.name, 'Research: ' || rr.segment) as "ventureName", j.research_run_id as "researchRunId", j.step_key as "stepKey", j.agent_key as "agentKey", j.label, j.state, j.dispatch,
   j.executor, j.attempts, j.max_attempts as "maxAttempts", j.next_attempt_at as "nextAttemptAt", j.locked_by as "lockedBy", j.lease_expires_at as "leaseExpiresAt",
   j.last_error as "lastError", j.dead_letter_reason as "deadLetterReason", j.created_at as "createdAt", j.updated_at as "updatedAt"
-  from public.agent_jobs j join public.ventures v on v.id = j.venture_id`;
+  from public.agent_jobs j left join public.ventures v on v.id = j.venture_id left join public.research_runs rr on rr.id = j.research_run_id`;
 export interface QueueRow {
-  id: string; ventureId: string; ventureName: string; stepKey: string; agentKey: string; label: string; state: string; dispatch: string; executor: string;
+  id: string; ventureId: string | null; researchRunId: string | null; ventureName: string; stepKey: string; agentKey: string; label: string; state: string; dispatch: string; executor: string;
   attempts: number; maxAttempts: number; nextAttemptAt: Date | null; lockedBy: string | null; leaseExpiresAt: Date | null; lastError: string | null; deadLetterReason: string | null; createdAt: Date; updatedAt: Date;
 }
 

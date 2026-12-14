@@ -36,7 +36,7 @@ export async function actorContext(job: Pick<ClaimedJob, "organizationId" | "cre
 }
 
 export async function runPipelineStep(ctx: AuthContext, job: ClaimedJob): Promise<HandlerResult> {
-  if (!isPipelineStep(job.stepKey)) throw new HandlerFailure(`Unknown step ${job.stepKey}`, false);
+  if (!isPipelineStep(job.stepKey) || !job.ventureId) throw new HandlerFailure(`Unknown step ${job.stepKey}`, false);
   try {
     const r = await executeStep(ctx, job.ventureId, job.stepKey);
     return { output: r.output, agentRunId: r.runId };
@@ -64,7 +64,7 @@ export async function runSandboxBuild(job: ClaimedJob, workerId: string, sel: { 
   const db = await getDb();
   const run = (await db.withService((tx) => tx.query<{ id: string; projectId: string; buildNumber: number; status: string; limits: Record<string, unknown> }>(
     `select id, project_id as "projectId", build_number as "buildNumber", status, limits from public.build_runs where job_id = $1 and organization_id = $2 order by created_at desc limit 1`, [job.id, job.organizationId])))[0];
-  if (!run) throw new HandlerFailure("No build run is linked to this job", false);
+  if (!run || !job.ventureId) throw new HandlerFailure("No build run is linked to this job", false);
   if (run.status !== "queued" && run.status !== "running") throw new HandlerFailure(`Build run is already ${run.status}`, false);
   if (!sel.provider || !sel.availability.available) {
     await db.withService((tx) => tx.query(`update public.build_runs set status = 'refused', reason = $2, finished_at = now(), worker_id = $3 where id = $1`, [run.id, `No usable sandbox: ${sel.availability.reason}`.slice(0, 4000), workerId]));

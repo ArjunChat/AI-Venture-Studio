@@ -16,7 +16,7 @@ import { can, type Permission } from "@/lib/auth/permissions";
 import type { Role } from "@/lib/domain/constants";
 import type { ExecutorKind } from "@/lib/venture/orchestration";
 
-export type ExecutionAction = "pipeline_step" | "sandbox_build";
+export type ExecutionAction = "pipeline_step" | "sandbox_build" | "research_step";
 
 export interface EnforcementInput {
   action: ExecutionAction;
@@ -38,6 +38,7 @@ export interface EnforcementDecision { allowed: boolean; checks: EnforcementChec
 export const REQUIRED_PERMISSIONS: Record<ExecutionAction, Permission[]> = {
   pipeline_step: ["agent.run", "research.write"],
   sandbox_build: ["agent.run", "research.write"],
+  research_step: ["agent.run", "research.write"],
 };
 
 export const DEFAULT_EXECUTION_LIMITS = { maxRunningPerOrg: 2, maxSandboxRunsPerDay: 50 };
