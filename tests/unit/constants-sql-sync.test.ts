@@ -7,6 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as C from "@/lib/domain/constants";
+import { BUSINESS_MODELS } from "@/lib/intelligence/business-models";
+import { EXPERIMENT_OUTCOMES, EXPERIMENT_STATUSES, EXPERIMENT_TYPES } from "@/lib/intelligence/validation";
 
 const dir = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(path.join(dir, f), "utf8")).join("\n");
@@ -56,6 +58,10 @@ const cases: [string, string, readonly { value: string }[]][] = [
   ["funding_assessments", "eligibility_status", C.ELIGIBILITY_STATUSES],
   ["funding_assessments", "application_status", C.FUNDING_APPLICATION_STATUSES],
   ["funding_assessments", "priority", C.FUNDING_PRIORITIES],
+  ["opportunity_evaluations", "business_model", BUSINESS_MODELS],
+  ["validation_experiments", "experiment_type", EXPERIMENT_TYPES],
+  ["validation_experiments", "status", EXPERIMENT_STATUSES],
+  ["validation_experiments", "outcome", EXPERIMENT_OUTCOMES],
 ];
 
 describe("constants ↔ SQL CHECK constraints", () => {

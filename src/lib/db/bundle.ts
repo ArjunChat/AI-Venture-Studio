@@ -14,8 +14,22 @@ import { findDestructiveStatements, loadMigrations } from "./migrate";
  *  - is never generated if a migration contains a data-destroying statement.
  * Never includes the local-only db/local shim.
  */
+/**
+ * The bundle and the phone parts are FROZEN at this migration. Someone may be
+ * part-way through pasting the parts, so they must never change underneath
+ * them. Later migrations are applied with `npm run db:migrate` (which sees
+ * the bundled ones as already applied).
+ */
+export const BUNDLE_LAST_VERSION = "20261213000300_entities_funding";
+
+export function bundledMigrations(rootDir: string) {
+  const all = loadMigrations(rootDir, false);
+  if (!all.some((m) => m.version === BUNDLE_LAST_VERSION)) throw new Error(`Bundle cutoff ${BUNDLE_LAST_VERSION} not found`);
+  return all.filter((m) => m.version <= BUNDLE_LAST_VERSION);
+}
+
 export function buildMigrationBundle(rootDir: string): string {
-  const migrations = loadMigrations(rootDir, false);
+  const migrations = bundledMigrations(rootDir);
   const destructive = migrations.flatMap((m) => findDestructiveStatements(m.sql).map((s) => `${m.version}: ${s}`));
   if (destructive.length) throw new Error(`Refusing to bundle data-destroying statements:\n${destructive.join("\n")}`);
   const versions = migrations.map((m) => `'${m.version.replace(/'/g, "''")}'`).join(", ");
@@ -134,7 +148,7 @@ export interface MigrationPart {
  *  - ends by returning one row naming itself, so success is visible.
  */
 export function buildMigrationParts(rootDir: string, maxStatementBytes = 12_000): MigrationPart[] {
-  const migrations = loadMigrations(rootDir, false);
+  const migrations = bundledMigrations(rootDir);
   const destructive = migrations.flatMap((m) => findDestructiveStatements(m.sql).map((s) => `${m.version}: ${s}`));
   if (destructive.length) throw new Error(`Refusing to bundle data-destroying statements:\n${destructive.join("\n")}`);
 

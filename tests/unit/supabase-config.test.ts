@@ -10,7 +10,7 @@ import {
   publicSupabaseKey,
 } from "@/lib/config/supabase-keys";
 import { supabaseKeyProblems } from "@/lib/config/env";
-import { buildMigrationBundle, buildMigrationParts, splitSqlStatements } from "@/lib/db/bundle";
+import { BUNDLE_LAST_VERSION, bundledMigrations, buildMigrationBundle, buildMigrationParts, splitSqlStatements } from "@/lib/db/bundle";
 import { loadMigrations } from "@/lib/db/migrate";
 import { readdirSync } from "node:fs";
 import { buildCsp } from "@/lib/security/csp";
@@ -120,12 +120,20 @@ describe("phone-paste SQL parts", () => {
     for (const p of parts) expect(readFileSync(path.join(dir, `part-${p.part}-of-${p.of}.sql`), "utf8"), `part ${p.part}`).toBe(p.sql);
   });
 
+  it("is frozen: later migrations are left to the runner", () => {
+    const all = loadMigrations(root, false).map((m) => m.version);
+    const bundled = bundledMigrations(root).map((m) => m.version);
+    expect(bundled.at(-1)).toBe(BUNDLE_LAST_VERSION);
+    expect(all.slice(0, bundled.length)).toEqual(bundled);
+    expect(parts).toHaveLength(8);
+  });
+
   it("parts are small enough to copy on a phone", () => {
     for (const p of parts) expect(Buffer.byteLength(p.sql), `part ${p.part}`).toBeLessThan(16_000);
   });
 
   it("together they contain every migration statement exactly once, in order", () => {
-    const expected = loadMigrations(root, false).flatMap((m) => splitSqlStatements(m.sql).map((s) => s.trim()));
+    const expected = bundledMigrations(root).flatMap((m) => splitSqlStatements(m.sql).map((s) => s.trim()));
     const joined = parts.map((p) => p.sql).join("\n");
     let from = 0;
     for (const st of expected) {
@@ -133,7 +141,7 @@ describe("phone-paste SQL parts", () => {
       expect(at, st.slice(0, 80)).toBeGreaterThanOrEqual(from);
       from = at + st.length;
     }
-    expect(parts.flatMap((p) => p.completes)).toEqual(loadMigrations(root, false).map((m) => m.version));
+    expect(parts.flatMap((p) => p.completes)).toEqual(bundledMigrations(root).map((m) => m.version));
   });
 
   it("every part is one guarded transaction that announces itself", () => {

@@ -205,3 +205,27 @@ export function evaluationCaveat(score: number | null, coverage: number, confide
   return `Judgement-based estimate (${Math.round(coverage * 100)}% of weight assessed, ${CONFIDENCE_LABELS[confidence].toLowerCase()}). ` +
     "A score is not evidence that the business is commercially viable; only validation results are.";
 }
+
+/**
+ * Which evidence categories inform which criteria. Evidence is not linked to
+ * criteria individually yet, so each criterion considers the opportunity's
+ * evidence in its categories. Shown in the UI so the mapping is transparent.
+ */
+export const EVIDENCE_CATEGORY_CRITERIA: Record<string, CriterionKey[]> = {
+  customer_complaint: ["problem_severity"],
+  customer_review: ["problem_severity", "differentiation", "competitive_intensity"],
+  community_discussion: ["problem_severity", "distribution_advantage"],
+  customer_interview: ["problem_severity", "willingness_to_pay", "acquisition_difficulty"],
+  industry_report: ["market_opportunity"],
+  market_research: ["market_opportunity"],
+  competitor_analysis: ["competitive_intensity", "differentiation"],
+  pricing: ["willingness_to_pay", "gross_margin", "recurring_revenue"],
+  search_trend: ["market_opportunity", "acquisition_difficulty"],
+  regulatory: ["regulatory_risk"],
+};
+
+export function evidenceByCriterion<E extends EvidenceLike & { category: string }>(items: E[]): Record<CriterionKey, E[]> {
+  const out = Object.fromEntries(CRITERION_KEYS.map((k) => [k, [] as E[]])) as Record<CriterionKey, E[]>;
+  for (const e of items) for (const k of EVIDENCE_CATEGORY_CRITERIA[e.category] ?? []) out[k].push(e);
+  return out;
+}
