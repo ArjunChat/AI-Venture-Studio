@@ -58,6 +58,8 @@ A service-role connection (`withService`) is used only for authentication (looki
 | `src/lib/services/intelligence.ts` | Persistence and orchestration for Phase 2: evaluations, experiments, approval requests, rule-based research runs, problem discovery, pipeline signals. |
 | `src/lib/gtm` | **Phase 2.1, pure and deterministic**: `basis.ts` (research-backed / assumption / hypothesis; unsourced "research-backed" is downgraded), `customer.ts` (profile shape per business model, segment ranking, review, rule-based draft), `strategy.ts` (playbooks per business model, sections, validation, funnel and KPIs), `channels.ts` (13 channels, 8 criteria, weights by model, fit), `commissions.ts` (5 compensation types, payout maths, draft proposals), `revenue.ts` (7 revenue models, metrics with formulas, missing inputs, scenarios, projections), `growth.ts` (experiment schema, priority, approval requirement, templates), `portfolio.ts` (7 transparent dimensions), `agents.ts` (5 GTM agent definitions), `schemas.ts` (zod inputs). |
 | `src/lib/services/gtm.ts` | Persistence and orchestration for Phase 2.1: GTM plan, channel assessments, partners, revenue models, growth experiments, approval requests, rule-based GTM agent runs, portfolio growth. |
+| `src/lib/venture` | **Phase 3, pure and deterministic**: `blueprint.ts` (16 sections, basis per item, missing lists, completeness), `product.ts` (11 deliverables: requirements, stories, entities → SQL with RLS, OpenAPI 3.1, Gherkin, task graph), `mvp.ts` (implementation plan, artifacts, 9 static checks, deployment readiness), `artifacts.ts` (path validation, secret scanner, sha256), `graph.ts` (Kahn ordering, cycles, missing deps), `operations.ts` (7 operating documents), `launch.ts` (22 items in 11 areas, attestation rules), `orchestration.ts` (job states and transitions, pipeline, retries, cascade cancel, pre-flight, `AgentExecutor`), `dashboard.ts` (portfolio execution rows), `agents.ts` (5 agent definitions). |
+| `src/lib/services/venture-execution.ts` | Persistence and orchestration for Phase 3: eligibility, blueprint, deliverables, MVP build and checks, task updates, external test runs, operations, attestations, launch assessment and approval, pipelines (start, run, retry, cancel, approval), execution workspace, portfolio execution. |
 | `src/lib/agents/providers.ts` | Provider-independent `ModelProvider` interface. Phase 1: configuration detection only; `complete()` throws. |
 | `src/lib/api/http.ts` | API authentication, CSRF origin check, rate limits, JSON parsing, error mapping. |
 | `src/components` | Hand-written shadcn-style UI kit, app shell, form kit. |
@@ -123,6 +125,17 @@ Nothing is ever submitted by the system. See [FUNDING_INTELLIGENCE_PLAN.md](FUND
 **Organizations and ventures.** A workspace (organization) holds many ventures. Venture costs are kept separate through `cost_events.venture_id`. Each venture can name its applicant legal entity. No corporate structure is assumed, so a future holding company is just another `legal_entities` row when it actually exists.
 
 **Budget.** Cost events roll up into the current month. When spend crosses a limit's alert threshold, the service writes a `budget.threshold_crossed` audit event, and the UI shows an alert.
+
+**Venture execution (Phase 3)**
+
+```
+approved opportunity/venture_creation ─▶ blueprint vN ─▶ product deliverables (11) ─▶ implementation package
+   (eligibility gate)                       │                                          (artifacts, tasks, static checks)
+                                            └▶ operations documents (7)                       │
+                                                                     launch assessment ◀──────┘
+                                    (documents ≤ "unverified"; attestations; approved product_launch for launch-ready)
+```
+Each step is a rule-based `agent_runs` row ($0) and, when run as a pipeline, an `agent_jobs` row with dependencies, retries, optional approval and an append-only event history. Nothing is compiled, run or deployed; external test results are recorded by people.
 
 ## Rendering
 

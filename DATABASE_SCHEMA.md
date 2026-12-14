@@ -122,6 +122,22 @@ Migration `20261215000100_gtm_revenue`. **Not in the phone bundle**: apply with 
 
 CHECKs mirror `validation_experiments`: a budget above $0 requires `needs_spending`; `completed` requires an outcome, results and the recorder.
 
+### Venture execution (Phase 3)
+Migration `20261216000100_venture_execution`. **Not in the phone bundle**: apply with `npm run db:migrate` after the 8 parts (see DEPLOYMENT.md). Every table has composite FKs on `(venture_id, organization_id)`.
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `venture_blueprints` | Versioned blueprints (append-only) | `version` (unique per venture), `inputs` (jsonb: capabilities, entities, nonFunctional, platforms, risks, launchMilestones), `content` (jsonb: 16 sections with status, items with basis/source, missing), `completeness` (0–1), `agent_run_id`, `created_by` |
+| `venture_deliverables` | Versioned product and operations documents | `category` (product/operations), `kind` (11 product + 7 operations kinds), `version`, `blueprint_id`, `title`, `content` (jsonb: sections, data, missing), `body_md`, `missing_count`, `status` (draft/accepted/superseded), `accepted_by/at`. Content is immutable. |
+| `venture_projects` | One MVP workspace per venture | `name`, `status`, `plan` (jsonb: order, levels), `build_number`, `deliverable_set` |
+| `project_tasks` | Implementation tasks | `key` (unique per project), `title`, `kind`, `description`, `depends_on` (text[]), `requirement_ids`, `status` (todo/in_progress/blocked/done/cancelled), `blocked_reason`, `completed_by/at` |
+| `project_artifacts` | Generated artifacts per build (append-only) | `build_number`, `path` (CHECK: relative, no `..`, text extensions), `kind` (8 kinds), `content` (≤ 200 KB), `sha256`, `bytes`, `scan_status` (`clean` only) |
+| `project_check_runs` | Check results (append-only) | `build_number`, `run_type` (static/external), `status` (passed/failed/passed_with_warnings), `report` (jsonb), `external_ref` (https), `notes`, `recorded_by` |
+| `launch_attestations` | Human attestations (append-only) | `item_key`, `status` (completed/not_applicable), `note`, `evidence_url`, `attested_by` |
+| `launch_assessments` | Versioned launch assessments (append-only) | `version`, `content` (jsonb: items, byArea, counts, blockers), `score`, `launch_ready`, `approval_id` |
+| `agent_jobs` | Orchestrated jobs | `pipeline_id`, `step_key`, `agent_key`, `label`, `depends_on`, `state` (9 states), `executor` (rule_based/live_model), `requires_approval`, `approval_id`, `attempts`, `max_attempts`, `next_attempt_at`, `last_error`, `output`, `agent_run_id` |
+| `agent_job_events` | Job history (append-only) | `job_id`, `from_state`, `to_state`, `message`, `data`, `actor_id` |
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|
@@ -152,6 +168,14 @@ CHECKs mirror `validation_experiments`: a budget above $0 requires `needs_spendi
 | `app.guard_channel_assessment` | trigger (Phase 2.1) | `approved`/`active` needs an approved approval for the same venture (budget_allocation, external_spending, contract_commitment or other) |
 | `app.guard_distribution_partner` | trigger (Phase 2.1) | Moving to `approved_to_contact`/`in_discussion` needs an approved approval; `agreement_signed_externally` needs an approved **contract_commitment** |
 | `app.guard_growth_experiment` | trigger (Phase 2.1) | New experiments start `planned`, `approved` or `cancelled`; external execution or spending needs an approved approval for the same venture (spending: external_spending or budget_allocation); results only by the signed-in user, never from service context |
+| `app.forbid_mutation_except_cascade` | trigger (Phase 3) | Append-only for blueprints, artifacts, check runs, attestations, assessments and job events, except a trusted cascade delete of the venture (`pg_trigger_depth() > 1`) |
+| `app.guard_live_source` | trigger (Phase 3) | End users cannot write `agent_live` sources |
+| `app.guard_deliverable` | trigger (Phase 3) | Content, kind, version and blueprint are immutable; acceptance only as the signed-in user |
+| `app.guard_project_task` | trigger (Phase 3) | Key and dependencies are fixed; `done` only by the signed-in user and only once its dependencies are done or cancelled |
+| `app.guard_check_run` | trigger (Phase 3) | External test runs only by the signed-in user |
+| `app.guard_launch_attestation` | trigger (Phase 3) | Attestations only in the caller's own name |
+| `app.guard_launch_assessment` | trigger (Phase 3) | `launch_ready = true` needs an **approved** `product_launch` approval for the same venture |
+| `app.guard_agent_job` | trigger (Phase 3) | Job definition fixed; a `live_model` job can never be `running`; leaving `awaiting_approval` for `ready` needs an approved linked approval |
 | `app.guard_funding_assessment` | trigger (funding) | Verified eligibility needs verified source + verified applicant; submissions need an approved `funding_application` approval |
 
 ## RLS summary

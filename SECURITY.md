@@ -95,6 +95,13 @@ These are not security controls in the classic sense, but they are integrity req
   - Programs are "verified" only against an official https source by a named person; unverified programs are shown as leads, never as available funding.
   - Eligibility uses four honest states and is assessed against the actual applicant entity, never a future structure.
   - No applications are submitted, signed or represented by the system. No tax IDs or bank details are stored.
+- **Venture execution (Phase 3):**
+  - Execution needs an approved opportunity/venture-creation approval; launch-ready needs an approved `product_launch` approval (DB trigger).
+  - Generated artifacts are stored only if their path is safe (relative, no `..`, text extensions, DB CHECK) and the secret scanner finds nothing (`scan_status = 'clean'` only). `.env.example` contains variable names only. Downloads are `text/plain` attachments with `nosniff`.
+  - No code is compiled, executed or deployed. Static checks are labelled static; executed test results are recorded by a named person with a link.
+  - Documents alone never complete a launch item; attestations are in the attester's own name (admin+); blocked items cannot be attested away.
+  - Blueprints, artifacts, check runs, attestations, assessments and job events are append-only; deliverable content is immutable.
+  - `live_model` jobs are refused at pre-flight and can never enter `running` (DB trigger). Every venture's records are scoped by composite `(venture_id, organization_id)` keys and RLS.
 
 ## Secrets handling checklist
 

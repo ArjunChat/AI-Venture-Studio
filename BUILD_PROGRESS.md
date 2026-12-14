@@ -1,20 +1,21 @@
 # VentureOS — Build Progress
 
-_Last updated: 2026-12-14 (Phase 2.1) · branch `claude/upbeat-heisenberg-4jsrzq`_
+_Last updated: 2026-12-14 (Phase 3) · branch `claude/upbeat-heisenberg-4jsrzq`_
 
 ## Summary
 
-Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficiency)**, **Phase 2 (Venture Intelligence Engine)** and **Phase 2.1 (GTM & Revenue Intelligence Engine)** are built and tested on real Postgres engines (embedded PGlite, and PostgreSQL 16 for the remote path) with row-level security.
+Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficiency)**, **Phase 2 (Venture Intelligence Engine)**, **Phase 2.1 (GTM & Revenue Intelligence Engine)** and **Phase 3 (Autonomous Venture Creation & Execution, rule-based)** are built and tested on real Postgres engines (embedded PGlite, and PostgreSQL 16 for the remote path) with row-level security.
 
 | Item | Status |
 |---|---|
 | Supabase | Integration hardened and migration path tested on PostgreSQL 16; **not connected to a live project** (no credentials) |
 | Vercel | Build-ready; **not deployed** (requires your approval; Hobby is non-commercial only) |
-| AI agents | Registered and dry-runnable. The **Market Research Agent** and the **five GTM agents** run in a **rule-based mode** ($0, no model, no web research, clearly labelled). Its live path exists in the Python runtime but is blocked by the $0 budget. **No agent performs autonomous work.** |
+| AI agents | Registered and dry-runnable. The **Market Research Agent** and the **five GTM agents** and the **five venture execution agents** run in a **rule-based mode** ($0, no model, no web research, clearly labelled). Its live path exists in the Python runtime but is blocked by the $0 budget. **No agent performs autonomous work.** |
 | Paid AI | **$0 budget** by default; pre-flight + approval + emergency stop enforced |
 | Model calls | None were made to any provider |
 | Purchases / upgrades / deployments | None |
 | Outreach, campaigns, ads, partner contact, payments | None. GTM records plans; people execute after approval. |
+| Code compiled / run / deployed by VentureOS | None. The MVP factory produces structured implementation artifacts and static checks only. |
 
 ## Milestones
 
@@ -65,6 +66,15 @@ Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficie
 | 2.1.2 | Migration `20261215000100_gtm_revenue` (5 tables, guards, RLS, 3 agents), services, Python registry, integration tests | ✅ | `ccded99` |
 | 2.1.3 | Venture GTM & revenue workspace, portfolio growth view, agent panels, REST endpoints, E2E | ✅ | `570ce0c` |
 | 2.1.4 | Documentation & ADR-011 | ✅ | `ac7265c` |
+
+### Phase 3 — Autonomous Venture Creation & Execution (rule-based, gated)
+
+| # | Milestone | Status | Commit |
+|---|---|---|---|
+| 3.1 | Domain layer: blueprint, product development, MVP factory (artifacts, secret scan, static checks), operations, launch readiness, orchestration, portfolio execution (pure, deterministic) | ✅ | `b4903d0` |
+| 3.2 | Migration `20261216000100_venture_execution` (10 tables, guards, RLS, 5 agents), services, Python registry, integration tests | ✅ | `27c756d` |
+| 3.3 | Build & launch workspace, deliverable viewer, artifact downloads, portfolio execution dashboard, REST endpoints, E2E | ✅ | `06cdcfc` |
+| 3.4 | Documentation & ADR-012 | ✅ | _this commit_ |
 
 ## Functional status
 
@@ -146,6 +156,22 @@ Status key: **Implemented** = works now, deterministic, tested. **Simulated (rul
 | Source-backed customer research, partner discovery, CAC benchmarks, copywriting | **Needs live models** and/or authorized sources |
 | Migration `20261215000100_gtm_revenue` on the live project | **Needs Supabase** (runner only, after the 8 parts; tested on PostgreSQL 16) |
 
+### Phase 3 — Venture execution (verified by tests)
+
+| Feature | Status |
+|---|---|
+| Eligibility: execution only after an approved opportunity/venture-creation approval | Implemented |
+| Venture blueprint: 16 sections from opportunity, evaluation, competitors, experiments, GTM plan and revenue model plus human inputs; basis and source per item; missing sections listed with where to add them; versioned | Implemented |
+| Product development: PRD, functional requirements, user stories, acceptance criteria, user journeys, database schema (SQL + RLS), API spec (OpenAPI 3.1), architecture, UI/UX spec, task breakdown (dependency graph), testing strategy; versioned, accepted by a person | Implemented |
+| MVP factory: workspace, plan, tasks with dependencies, artifacts (README, migration, OpenAPI, Gherkin, task docs, names-only `.env.example`), path validation + secret scan, 9 static checks, build report, deployment-readiness checklist, external test runs recorded by people | Implemented — **no code is compiled, run or deployed** (no sandboxed build environment) |
+| Business operations: SOPs, onboarding, support, operating checklists, sales playbook, partnership playbook, knowledge base | Implemented (drafts) |
+| Launch readiness: 22 items in 11 areas; completed / incomplete / blocked / unverified / not applicable; attestations; launch-ready needs an approved `product_launch` (DB trigger) | Implemented |
+| Orchestration: job queue, dependencies, 9 states, retries with backoff, failure handling, cascade cancel, approval-gated steps, event history; `live_model` refused | Implemented (synchronous, advanced on request) |
+| Portfolio execution dashboard (stage, progress, blockers, approvals, budget requirements; allocates nothing) | Implemented (mobile + desktop) |
+| Venture Blueprint, Product Development, MVP Factory, Business Operations, Launch Readiness agents | **Simulated (rule-based)** — `dry_run`, 0 tokens, $0 |
+| Compiling and running generated code, live model execution | **Needs a sandboxed build environment / live models** (not authorized) |
+| Migration `20261216000100_venture_execution` on the live project | **Needs Supabase** (runner only, after the 8 parts; tested on PostgreSQL 16) |
+
 ### Phase 1.5 (verified by tests)
 - **AI execution controls** (Finance): paid budget ($0 default), approval threshold, daily run and token caps, emergency stop (admin engages, owner releases), owner-only loosening enforced by a DB trigger. Agent page shows a worst-case cost estimate and pre-flight decision. `POST /api/v1/agents/{key}/preflight`, `GET /api/v1/ai-controls`; Python `preflight()` / `require_allowed()`.
 - **Funding Intelligence** (`/funding`): applicant entities, programs from official sources, assessments with four honest eligibility states, approval-gated "submitted externally"; automatic withdrawal of verified eligibility when its basis lapses. Ventures link an applicant entity; Finance breaks spend down by venture.
@@ -169,11 +195,11 @@ Status key: **Implemented** = works now, deterministic, tested. **Simulated (rul
 |---|---|---|
 | TypeScript | `npm run typecheck` | ✅ clean |
 | ESLint | `npm run lint` | ✅ 0 errors, 0 warnings |
-| Unit (Vitest) | `npm run test:unit` | ✅ 169 passed (43 new GTM tests + 10 new vocabulary-sync cases) |
-| Integration (Vitest + PGlite, real RLS) | `npm run test:integration` | ✅ 105 passed, 1 skipped (19 new GTM tests); the skipped one is the real-PostgreSQL probe, which runs only with `TEST_DATABASE_URL` |
-| E2E (Playwright) | `npm run test:e2e` | ✅ 6 passed (PGlite) · ✅ 6 passed (PostgreSQL 16 via `E2E_DATABASE_URL`) |
-| Python (pytest) | `npm run test:python` | ✅ 20 passed (registry now 11 agents) |
-| Production build | `npm run build` | ✅ all user routes dynamic, 14 new API routes |
+| Unit (Vitest) | `npm run test:unit` | ✅ 207 passed (33 new Phase 3 tests + 5 new vocabulary-sync cases) |
+| Integration (Vitest + PGlite, real RLS) | `npm run test:integration` | ✅ 122 passed, 1 skipped (17 new Phase 3 tests); the skipped one is the real-PostgreSQL probe, which runs only with `TEST_DATABASE_URL` |
+| E2E (Playwright) | `npm run test:e2e` | ✅ 7 passed (PGlite) · ✅ 7 passed (PostgreSQL 16 via `E2E_DATABASE_URL`) |
+| Python (pytest) | `npm run test:python` | ✅ 20 passed (registry now 16 agents) |
+| Production build | `npm run build` | ✅ all user routes dynamic, 20 new API routes |
 
 What the test suites cover:
 - **Unit:**
@@ -186,6 +212,9 @@ What the test suites cover:
 - **Phase 2 (integration):** versioned evaluations, experiment approval enforcement (DB trigger, same-opportunity approval, correct approval type), results attribution, organization isolation, no anon grants, rule-based runs recorded at $0 with no model call.
 - **Phase 2.1 (unit):** segmentation and ranking, ICP/profile drafts (sourced evidence only), basis downgrade, strategy validation per model, channel scoring and weights, commissions (all 5 types, caps, tiers), pricing models, revenue projections, unit economics, missing inputs, scenarios and inheritance, growth planning and priority, approval requirements, portfolio scoring.
 - **Phase 2.1 (integration):** rule-based GTM agents ($0, empty sections only, no prices), revenue models, channel/partner/growth approval enforcement in the service **and** by direct SQL (cross-venture approvals rejected, contact vs agreement types), results attribution, portfolio, organization isolation, no `anon` grants, `agent_live` guard.
+- **Phase 3 (unit):** blueprint assembly and missing sections, dependency graph (cycles, missing, duplicates), artifact path validation and secret scanning, product deliverables, SQL/OpenAPI/Gherkin generation, static checks (including failures), deployment readiness, operations docs, launch assessment rules (docs ≤ unverified, blocked not overridable, approval required), job transitions, retries, cascade cancel, pre-flight refusal, portfolio stages.
+- **Phase 3 (integration):** full lifecycle, eligibility gate, immutable deliverables and append-only tables, task dependency guard, external runs by the user only, attestation and launch-ready guards, pipelines (full run, approval-gated step, live refused, cancel cascade), trusted venture delete cascade, portfolio, organization isolation.
+- **E2E (Phase 3):** approved opportunity → venture → blueprint → deliverable accepted → implementation package (checks, artifacts, task dependency refusal, plain-text download) → operations → launch assessment (not launch-ready) → live pipeline refused → API → portfolio execution → phone layout.
 - **E2E:** GTM tab → business model → rule-based agent → revenue model with missing inputs → growth experiment approval request → portfolio growth view → API → phone layout without sideways scrolling. Also signup → opportunity → evidence (a verified fact without a URL is rejected) → scoring → approval → venture → audit, plus the unauthenticated redirect.
 - **Manual browser smoke tests, run during development:**
   - an analyst-role session: no cost form, no weight editing, no decision form
@@ -289,3 +318,13 @@ Phase 2.1 is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`.
 - `.data/pglite` was not modified. Its next `npm run dev` applies the two new migrations automatically.
 - No model or provider was called; the AI budget is still $0. Nothing was sent, published, bought or paid.
 - **Untested:** the GTM tables on the live Supabase project; any live GTM research (no provider or source is authorized).
+
+
+## Phase 3 stopping point (2026-12-14)
+Phase 3 is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`.
+
+- **Your phone schema parts are unchanged** (byte-identical; the bundle stays frozen at `20261213000300_entities_funding`).
+- **One more runner migration:** `20261216000100_venture_execution`. After the 8 parts, from a computer: `npm run db:migrate` (dry run; lists the Phase 2, 2.1 and 3 migrations), then `npm run db:migrate -- --yes` (needs your approval). Tested on PostgreSQL 16 after the 8 parts.
+- `.data/pglite` was not modified. Its next `npm run dev` applies the new migrations automatically.
+- No model or provider was called; the AI budget is still $0. Nothing was deployed, published, sent, bought or paid. No code generated for a venture was executed.
+- **Untested:** the Phase 3 tables on the live Supabase project; compiling/running generated code (no sandbox is configured); live execution agents (not authorized).

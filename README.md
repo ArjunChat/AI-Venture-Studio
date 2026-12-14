@@ -2,6 +2,8 @@
 
 An operating system for an AI-native venture studio. VentureOS takes a business opportunity from first capture, through research, evidence, scoring and a **human approval gate**, into a venture portfolio. It also keeps a registry of AI agents, their execution history, costs against a budget, and an append-only audit trail.
 
+> **Phase 3 (venture execution):** an approved venture gets a 16-section blueprint (missing sections stay missing), 11 product deliverables, a structured implementation package with static checks and tasks (no code is compiled or deployed), 7 operating documents, a launch readiness checklist that documents alone cannot complete, an agent job pipeline with retries and approval gates, and a portfolio execution dashboard that allocates nothing. All rule-based at $0. See [ADR-012](docs/decisions/012-venture-execution-rule-based-and-gated.md).
+>
 > **Phase 1.5 (cloud & capital efficiency):** AI spending controls with a **$0 paid-AI default**, a pre-flight check and emergency stop; a Funding Intelligence module that is honest about eligibility for an **unincorporated** studio; Supabase hardening, a safe PGlite→Postgres migration path and Vercel readiness. Nothing is deployed and nothing is purchased. See [DEPLOYMENT.md](DEPLOYMENT.md), [COST_STRATEGY.md](COST_STRATEGY.md) and [FUNDING_INTELLIGENCE_PLAN.md](FUNDING_INTELLIGENCE_PLAN.md).
 >
 > **Phase 1 status:** the core platform is functional end-to-end on a real Postgres database (embedded PGlite locally) with row-level security. **No AI agent performs autonomous work yet.** Agents are registered and can be *dry-run* to test the plumbing; live execution is blocked until an agent is implemented and a model provider is configured. See [BUILD_PROGRESS.md](BUILD_PROGRESS.md).

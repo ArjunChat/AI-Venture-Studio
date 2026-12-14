@@ -91,6 +91,23 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `POST /ventures/{id}/gtm/agents/{key}` | analyst | Run a GTM agent (`customer_intelligence`, `gtm_strategy`, `gtm_research`, `financial_analysis`, `growth_experiments`) in **rule-based mode** ($0, no model, no web research). Optional body `{ persist: false }`. |
 | `GET /portfolio/growth` | viewer | Portfolio growth comparison with the caveat and dimension rules. Allocates nothing. |
 | `GET /opportunities/{id}/gtm-draft` | viewer | Rule-based GTM preview for an opportunity (not saved) |
+| `GET /ventures/{id}/execution` | viewer | Phase 3 execution workspace: eligibility, blueprint (+ Markdown) and versions, deliverables, operations, project, tasks, artifacts, check runs, deployment readiness, launch assessment, launch approval, latest pipeline with events |
+| `POST /ventures/{id}/blueprint` | analyst | New blueprint version. Optional body: `{ capabilities[], entities[], nonFunctional[], platforms[], risks[], launchMilestones[{ title, targetDate? }] }`; omitted, the previous inputs are reused |
+| `POST /ventures/{id}/deliverables` | analyst | Generate the 11 product deliverables (new versions) from the latest blueprint |
+| `GET /deliverables/{id}` · `POST /deliverables/{id}/accept` | viewer / analyst | One deliverable version / accept a draft in the caller's name |
+| `POST /ventures/{id}/operations` | analyst | Draft the 7 operating documents |
+| `POST /ventures/{id}/mvp` | analyst | Generate the implementation package (artifacts, tasks, static checks). Nothing is compiled or deployed |
+| `POST /ventures/{id}/mvp/checks` | analyst | Re-run static checks on the current build |
+| `POST /ventures/{id}/mvp/test-runs` | analyst | Record an external test run: `{ status: passed\|failed, externalRef? (https), notes? }` |
+| `PATCH /tasks/{id}` | analyst | `{ status: todo\|in_progress\|blocked\|done\|cancelled, blockedReason? }`; `done` needs its dependencies done |
+| `GET /artifacts/{id}` | viewer | Download one artifact as `text/plain` (attachment, `nosniff`, `X-Artifact-Sha256`) |
+| `POST /ventures/{id}/launch` | analyst | Assess launch readiness (new version) |
+| `POST /ventures/{id}/launch/attestations` | admin | `{ itemKey, status: completed\|not_applicable, note, evidenceUrl? }` in the caller's name |
+| `POST /ventures/{id}/launch/approval` | analyst | Request a `product_launch` approval |
+| `POST /ventures/{id}/pipelines` | analyst | Queue (and by default run) the pipeline: `{ executor?: rule_based\|live_model, approvalSteps?: string[], run?: boolean }`. `live_model` is always refused under the $0 limit |
+| `POST /pipelines/{id}/run` | analyst | Advance a pipeline (ready jobs and due retries, in dependency order) |
+| `POST /jobs/{id}/retry` · `/cancel` · `/approval` | analyst | Re-queue a failed job / cancel it and its dependents / request the approval it waits for |
+| `GET /portfolio/execution` | viewer | Portfolio execution dashboard (stage, blockers, approvals, budget requirements). Allocates nothing |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |
 | `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |

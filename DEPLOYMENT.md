@@ -97,12 +97,12 @@ How to use them on a phone, for each part 1 → 8:
 
 `initial_schema.sql` (one file) remains for a computer, where copying 90 KB is reliable. **Never mix the two methods.**
 
-**Phase 2 and 2.1 migrations (after either option).** The bundle and the 8 parts are **frozen** at `20261213000300_entities_funding` so that parts already being pasted stay valid. Later migrations — `20261214000100_venture_intelligence` (Phase 2) and `20261215000100_gtm_revenue` (Phase 2.1) — are applied from a computer with the runner, after your approval:
+**Phase 2 and 2.1 migrations (after either option).** The bundle and the 8 parts are **frozen** at `20261213000300_entities_funding` so that parts already being pasted stay valid. Later migrations — `20261214000100_venture_intelligence` (Phase 2), `20261215000100_gtm_revenue` (Phase 2.1) and `20261216000100_venture_execution` (Phase 3) — are applied from a computer with the runner, after your approval:
 1. `npm run db:migrate`: a dry run that lists only the pending migrations and changes nothing.
 2. `npm run db:migrate -- --yes`: applies them, each in its own transaction.
 3. `npm run db:status`: should report *No pending migrations*.
 
-Tested on PostgreSQL 16 after all 8 parts: the dry run listed only the Phase 2 migration, it applied cleanly, and both new tables have RLS and no `anon` grants. The Phase 2.1 migration is additive in the same way (5 tables with RLS and no `anon` grants, 4 guard triggers, 3 new agent rows per organization, an updated `create_organization`); it was tested on PostgreSQL 16 after applying the 8 unchanged parts: the dry run listed exactly the two runner-only migrations, both applied, and all 5 new tables have RLS and no `anon` grants. The full E2E suite also passed on PostgreSQL 16.
+Tested on PostgreSQL 16 after all 8 parts: the dry run listed only the Phase 2 migration, it applied cleanly, and both new tables have RLS and no `anon` grants. The Phase 2.1 migration is additive in the same way (5 tables with RLS and no `anon` grants, 4 guard triggers, 3 new agent rows per organization, an updated `create_organization`); it was tested on PostgreSQL 16 after applying the 8 unchanged parts: the dry run listed exactly the two runner-only migrations, both applied, and all 5 new tables have RLS and no `anon` grants. The full E2E suite also passed on PostgreSQL 16. The Phase 3 migration was tested the same way (2026-12-14): after the 8 unchanged parts the runner applied exactly the three runner-only migrations; the 10 new tables have RLS and no `anon` grants.
 
 ### What gets created (preview, 2026-12-13)
 
@@ -115,6 +115,7 @@ Tested on PostgreSQL 16 after all 8 parts: the dry run listed only the Phase 2 m
 | `20261213000300_entities_funding` | tables `legal_entities`, `funding_programs`, `funding_assessments`; `ventures.legal_entity_id`, `ventures.ownership_notes`; verification and submission guards |
 | `20261214000100_venture_intelligence` *(runner only, not in the parts)* | tables `opportunity_evaluations`, `validation_experiments`; evaluation and experiment guards |
 | `20261215000100_gtm_revenue` *(runner only, not in the parts)* | tables `gtm_plans`, `channel_assessments`, `distribution_partners`, `revenue_models`, `growth_experiments`; `app.has_venture_approval`; channel, partner, growth and source guards; 3 GTM agent rows per organization; `create_organization` seeds 11 agents |
+| `20261216000100_venture_execution` *(runner only, not in the parts)* | tables `venture_blueprints`, `venture_deliverables`, `venture_projects`, `project_tasks`, `project_artifacts`, `project_check_runs`, `launch_attestations`, `launch_assessments`, `agent_jobs`, `agent_job_events`; append-only, deliverable, task, check-run, attestation, assessment and job guards; 5 execution agent rows per organization; `create_organization` seeds 16 agents |
 
 **Totals** for the five bundled migrations above (the runner-only migrations add more), measured on a throwaway PostgreSQL 16 with Supabase-like roles:
 

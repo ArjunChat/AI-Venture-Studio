@@ -53,8 +53,15 @@ Done (rule-based / gated): customer intelligence, GTM strategy, channel and part
 - KPI history (time series) instead of the latest reported value.
 - Editable portfolio dimension weights per organization.
 
-## Phase 3: Venture building
-- Product Strategy agent for approved ventures; live (model-backed) GTM agents once authorized.
+## Phase 3 follow-ups (venture execution)
+Done (rule-based / gated): venture blueprint, product development deliverables, MVP factory (structured artifacts, static checks, tasks), business operations documents, launch readiness with attestations, job orchestration, portfolio execution dashboard. Remaining:
+- A sandboxed build environment (isolated container per venture, no network, no secrets) so the MVP factory can compile and run its generated tests; results would still be recorded as runs, not claims.
+- Live (model-backed) `AgentExecutor` implementations for the five execution agents, behind the existing pre-flight and the owner's budget approval.
+- A background worker for due retries (today pipelines advance on request).
+- Diff views between blueprint and deliverable versions; export of an implementation package as an archive.
+
+## Phase 3+: Venture building
+- Live (model-backed) GTM and execution agents once authorized.
 - Venture KPI ingestion from connected tools: read-only, with metrics marked by source and date.
 - Portfolio reporting and investment-committee packs.
 
