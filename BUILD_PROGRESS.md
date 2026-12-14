@@ -54,7 +54,7 @@ Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficie
 | 2.3 | Python runtime: market research live path, pre-flight gated, offline-tested | ✅ | `4618717` |
 | 2.4 | UI (Intelligence tab, agent panel, pipeline signals), API routes, E2E | ✅ | `3dc75c2` |
 | 2.5 | Fix: postgres.js adapter double-encoded JSON parameters | ✅ | `458e0a8` |
-| 2.6 | Documentation & ADR-010 | ✅ | (this commit) |
+| 2.6 | Documentation & ADR-010 | ✅ | `800c852` |
 
 ## Functional status
 
