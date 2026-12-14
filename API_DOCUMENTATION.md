@@ -77,6 +77,20 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `PATCH /experiments/{id}` | analyst | Move through the lifecycle: `{ status, approvalId?, outcome?, results? }`. Outreach or spending needs an approved approval; results are attributed to the caller. |
 | `POST /opportunities/{id}/research` | analyst | Run the Market Research Agent in **rule-based mode**: no model call, no web research, $0. Recorded as a `dry_run`. `?persist=0` returns the analysis without saving experiments or assumptions. |
 | `POST /discovery` | analyst | Structure the caller's own observations into inbox opportunities with "not yet validated" problem hypotheses. Nothing is searched. |
+| `GET /ventures/{id}/gtm` | viewer | Phase 2.1 GTM workspace: business model, customer profile + review, strategy + validation, funnel requirements, KPIs, channels (score, fit, flags, commission), partners (commission, draft proposal), revenue models with analysis, growth experiments (priority, approval requirement), growth profile, last agent runs |
+| `PATCH /ventures/{id}/gtm` | analyst | Save any subset of the plan: `{ businessModel?, customer?, strategy?, funnel?, kpis? }` |
+| `GET/POST /ventures/{id}/gtm/channels` | viewer / analyst | List / create-or-update one channel's assessment: `{ channel, scores: { reach…contribution_margin: 1–5 }, rationale?, estimatedCacUsd?, compensation?, status: idea\|assessing\|shortlisted\|paused\|rejected }` |
+| `PATCH /gtm/channels/{id}` | analyst | `{ status, approvalId? }`. `approved`/`active` need an approved approval for the same venture. |
+| `GET/POST /ventures/{id}/gtm/partners` | viewer / analyst | List / record a partner `{ name, partnerType, channel?, website?, audienceNotes?, compensation?, notes? }`. Nobody is contacted. |
+| `PATCH /gtm/partners/{id}` | analyst | `{ status, approvalId? }`. Contact and agreement statuses need approved approvals. |
+| `GET/POST /ventures/{id}/gtm/revenue-models` | viewer / analyst | List with analysis / create `{ name, modelType, horizonMonths, scenarios: { base, conservative?, optimistic? }, notes?, isPrimary? }`. Missing inputs are reported, never filled in. |
+| `PUT /ventures/{id}/gtm/revenue-models/{modelId}` | analyst | Replace a model's inputs |
+| `GET/POST /ventures/{id}/gtm/growth-experiments` | viewer / analyst | List / plan an experiment (hypothesis, segment, channel, design, budget range, expected outcome, success metrics, failure criteria, measurement days, next decision, impact, `needsExternalExecution`, `needsSpending`) |
+| `PATCH /gtm/growth-experiments/{id}` | analyst | `{ status, approvalId?, outcome?, results? }` |
+| `POST /gtm/approvals` | analyst | `{ kind: channel\|partner\|partner_agreement\|growth, id }`: requests the right approval type for the action and links it |
+| `POST /ventures/{id}/gtm/agents/{key}` | analyst | Run a GTM agent (`customer_intelligence`, `gtm_strategy`, `gtm_research`, `financial_analysis`, `growth_experiments`) in **rule-based mode** ($0, no model, no web research). Optional body `{ persist: false }`. |
+| `GET /portfolio/growth` | viewer | Portfolio growth comparison with the caveat and dimension rules. Allocates nothing. |
+| `GET /opportunities/{id}/gtm-draft` | viewer | Rule-based GTM preview for an opportunity (not saved) |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |
 | `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |

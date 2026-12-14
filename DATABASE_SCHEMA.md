@@ -109,6 +109,19 @@ The runner (`src/lib/db/migrate.ts`) records applied versions in `app.schema_mig
 
 CHECKs: a cost above $0 requires `needs_spending`; `completed` requires an outcome, results and the recorder; `method` is a JSON array.
 
+### GTM & revenue intelligence (Phase 2.1)
+Migration `20261215000100_gtm_revenue`. **Not in the phone bundle**: apply with `npm run db:migrate` after the 8 parts (see DEPLOYMENT.md).
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `gtm_plans` | One GTM plan per venture (unique `venture_id`) | `business_model` (8 models), `customer` (jsonb: ICP, segments, personas, stakeholders, pains, triggers, wtp, objections, alternatives — each item has `basis` research_backed/assumption/hypothesis and `sources`), `strategy` (jsonb: sections, pricing approach, primary channels), `funnel` (jsonb), `kpis` (jsonb; an actual value needs `asOf`), `source` (`human`/`rule_based`/`agent_live`) |
+| `channel_assessments` | One assessment per venture × channel (13 channels) | `scores` (jsonb, 8 criteria rated 1–5), `rationale`, `estimated_cac_usd`, `compensation` (jsonb draft), `status` (idea/assessing/shortlisted/approved/active/paused/rejected), `approval_id`, `source` |
+| `distribution_partners` | Potential partners, recorded only | `name`, `partner_type` (10 types), `channel`, `website` (http/https), `audience_notes`, `proposed_compensation` (jsonb draft), `status` (identified/researching/proposal_drafted/approved_to_contact/in_discussion/agreement_signed_externally/declined/inactive), `approval_id` |
+| `revenue_models` | Named revenue models; inputs only (metrics are computed on read) | `model_type` (subscription/one_time/usage_based/transaction_fee/marketplace_commission/service/hybrid), `horizon_months` (6–60), `inputs` (jsonb: base/conservative/optimistic), `is_primary` (at most one per venture: partial unique index) |
+| `growth_experiments` | Planned and executed growth experiments | `title`, `hypothesis`, `target_segment`, `channel`, `design`, `budget_usd_min/max`, `expected_outcome`, `success_metrics` (jsonb array), `failure_criteria`, `measurement_days`, `next_decision`, `impact` (1–5), `needs_external_execution` (default true), `needs_spending`, `status`, `approval_id`, `outcome`, `results`, `results_recorded_by/at` |
+
+CHECKs mirror `validation_experiments`: a budget above $0 requires `needs_spending`; `completed` requires an outcome, results and the recorder.
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|
@@ -134,6 +147,11 @@ CHECKs: a cost above $0 requires `needs_spending`; `completed` requires an outco
 | `app.guard_entity_verifier`, `app.guard_funding_program` | triggers (funding) | Verifiers must be the signed-in user |
 | `app.guard_opportunity_evaluation` | trigger (Phase 2) | End users cannot write `source = 'agent_live'`; `created_by` must be the signed-in user |
 | `app.guard_validation_experiment` | trigger (Phase 2) | New experiments start `planned`, `approved` or `cancelled`. `approved`/`running`/`completed` with outreach or spending needs an **approved** approval for the **same opportunity** (`external_spending` or `budget_allocation` for spending; those or `other` for contact only). Results only by the signed-in user, never from service context. |
+| `app.has_venture_approval(approval, org, venture, types[])` | helper (Phase 2.1) | True when the approval is **approved**, in the same org, for the **same venture**, and of one of the given types |
+| `app.guard_gtm_source` | trigger (Phase 2.1) | End users cannot write `source = 'agent_live'` on GTM plans |
+| `app.guard_channel_assessment` | trigger (Phase 2.1) | `approved`/`active` needs an approved approval for the same venture (budget_allocation, external_spending, contract_commitment or other) |
+| `app.guard_distribution_partner` | trigger (Phase 2.1) | Moving to `approved_to_contact`/`in_discussion` needs an approved approval; `agreement_signed_externally` needs an approved **contract_commitment** |
+| `app.guard_growth_experiment` | trigger (Phase 2.1) | New experiments start `planned`, `approved` or `cancelled`; external execution or spending needs an approved approval for the same venture (spending: external_spending or budget_allocation); results only by the signed-in user, never from service context |
 | `app.guard_funding_assessment` | trigger (funding) | Verified eligibility needs verified source + verified applicant; submissions need an approved `funding_application` approval |
 
 ## RLS summary
@@ -147,6 +165,7 @@ CHECKs: a cost above $0 requires `needs_spending`; `completed` requires an outco
 | `opportunity_evaluations` | member | analyst+ insert (no update) | admin+ |
 | `validation_experiments` | member | analyst+ | admin+ |
 | `funding_programs`, `funding_assessments` | member | analyst+ | admin+ |
+| `gtm_plans`, `channel_assessments`, `distribution_partners`, `revenue_models`, `growth_experiments` | member | analyst+ | admin+ |
 | `user_roles` | member | owner | owner |
 | `audit_logs`, `approval_history` | member | own actor only | never |
 
@@ -156,7 +175,7 @@ Note: services authorize *before* writing, so the UI shows clear errors. RLS is 
 
 There is no global demo data. Each organization is seeded at creation with:
 - the 12 scoring dimensions
-- 8 agent definitions (disabled, `not_implemented`)
+- 11 agent definitions (disabled, `not_implemented`). Phase 2.1 added Customer Intelligence, GTM Strategy and Growth Experiment Planning; its migration also adds them to existing organizations.
 - the organization spending limit ($1,000/month, 80% alert)
 - default settings and integration status rows
 

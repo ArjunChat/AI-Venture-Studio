@@ -1,19 +1,20 @@
 # VentureOS — Build Progress
 
-_Last updated: 2026-12-14 · branch `claude/upbeat-heisenberg-4jsrzq`_
+_Last updated: 2026-12-14 (Phase 2.1) · branch `claude/upbeat-heisenberg-4jsrzq`_
 
 ## Summary
 
-Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficiency)** and **Phase 2 (Venture Intelligence Engine)** are built and tested on real Postgres engines (embedded PGlite, and PostgreSQL 16 for the remote path) with row-level security.
+Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficiency)**, **Phase 2 (Venture Intelligence Engine)** and **Phase 2.1 (GTM & Revenue Intelligence Engine)** are built and tested on real Postgres engines (embedded PGlite, and PostgreSQL 16 for the remote path) with row-level security.
 
 | Item | Status |
 |---|---|
 | Supabase | Integration hardened and migration path tested on PostgreSQL 16; **not connected to a live project** (no credentials) |
 | Vercel | Build-ready; **not deployed** (requires your approval; Hobby is non-commercial only) |
-| AI agents | Registered and dry-runnable. The **Market Research Agent** runs in a **rule-based mode** ($0, no model, no web research, clearly labelled). Its live path exists in the Python runtime but is blocked by the $0 budget. **No agent performs autonomous work.** |
+| AI agents | Registered and dry-runnable. The **Market Research Agent** and the **five GTM agents** run in a **rule-based mode** ($0, no model, no web research, clearly labelled). Its live path exists in the Python runtime but is blocked by the $0 budget. **No agent performs autonomous work.** |
 | Paid AI | **$0 budget** by default; pre-flight + approval + emergency stop enforced |
 | Model calls | None were made to any provider |
 | Purchases / upgrades / deployments | None |
+| Outreach, campaigns, ads, partner contact, payments | None. GTM records plans; people execute after approval. |
 
 ## Milestones
 
@@ -55,6 +56,15 @@ Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficie
 | 2.4 | UI (Intelligence tab, agent panel, pipeline signals), API routes, E2E | ✅ | `3dc75c2` |
 | 2.5 | Fix: postgres.js adapter double-encoded JSON parameters | ✅ | `458e0a8` |
 | 2.6 | Documentation & ADR-010 | ✅ | `800c852` |
+
+### Phase 2.1 — GTM & Revenue Intelligence Engine
+
+| # | Milestone | Status | Commit |
+|---|---|---|---|
+| 2.1.1 | Domain layer: basis, customer intelligence, GTM strategy/playbooks, channels, commissions, revenue models, growth experiments, portfolio, GTM agents (pure, deterministic) | ✅ | `d16291e` |
+| 2.1.2 | Migration `20261215000100_gtm_revenue` (5 tables, guards, RLS, 3 agents), services, Python registry, integration tests | ✅ | `ccded99` |
+| 2.1.3 | Venture GTM & revenue workspace, portfolio growth view, agent panels, REST endpoints, E2E | ✅ | `570ce0c` |
+| 2.1.4 | Documentation & ADR-011 | ✅ | see git log |
 
 ## Functional status
 
@@ -121,6 +131,21 @@ Status key: **Implemented** = works now, deterministic, tested. **Simulated (rul
 | REST endpoints (intelligence, evaluations, experiments, research, discovery) | Implemented |
 | Migration `20261214000100_venture_intelligence` on the live project | **Needs Supabase** (applied later with `npm run db:migrate`; the phone bundle is frozen) |
 
+### Phase 2.1 — GTM & Revenue Intelligence Engine (verified by tests)
+
+| Feature | Status |
+|---|---|
+| Customer intelligence: ICP, segments (ranked), personas, buying stakeholders, pains, triggers, WTP hypotheses, objections, alternatives; required shape per business model (e.g. both marketplace sides, B2B committee); every item labelled research-backed / assumption / hypothesis, unsourced "research-backed" downgraded | Implemented |
+| GTM strategy: 10 core sections + model-specific sections (liquidity, supply, sales process, capacity, activation, partner program), pricing approaches, primary channels, validation | Implemented |
+| Distribution: 13 channels × 8 criteria, weights by business model, fit, flags (paid channel, negative contribution); partner records; 5 compensation types with payout maths and draft proposals | Implemented |
+| Revenue & unit economics: 7 revenue models; ARPA, MRR/ARR, gross margin, CAC, LTV, LTV/CAC, payback, contribution margin, churn, retention, break-even, capital required; conservative/base/optimistic; formulas shown; missing inputs listed; projection labelled "not actual results" | Implemented |
+| Growth experiments: full design fields, priority (impact, cost, speed, measurability), lifecycle, results by a signed-in person | Implemented |
+| Approval gates: channel activation, partner contact, partner agreement (contract_commitment), external/spending growth experiments — approved approval for the same venture, enforced in service **and** DB trigger | Implemented |
+| Venture GTM & revenue tab (8 sections), portfolio growth view (7 dimensions, rules shown, allocates nothing), funnel requirements, commercial KPIs (actuals need a date) | Implemented (mobile + desktop) |
+| Customer Intelligence, GTM Strategy, Distribution Research, Revenue Modeling, Growth Experiment Planning agents | **Simulated (rule-based)** — `dry_run`, `output.kind = "rule_based_gtm"`, 0 tokens, $0; fill empty sections only; never write financial inputs |
+| Source-backed customer research, partner discovery, CAC benchmarks, copywriting | **Needs live models** and/or authorized sources |
+| Migration `20261215000100_gtm_revenue` on the live project | **Needs Supabase** (runner only, after the 8 parts; tested on PostgreSQL 16) |
+
 ### Phase 1.5 (verified by tests)
 - **AI execution controls** (Finance): paid budget ($0 default), approval threshold, daily run and token caps, emergency stop (admin engages, owner releases), owner-only loosening enforced by a DB trigger. Agent page shows a worst-case cost estimate and pre-flight decision. `POST /api/v1/agents/{key}/preflight`, `GET /api/v1/ai-controls`; Python `preflight()` / `require_allowed()`.
 - **Funding Intelligence** (`/funding`): applicant entities, programs from official sources, assessments with four honest eligibility states, approval-gated "submitted externally"; automatic withdrawal of verified eligibility when its basis lapses. Ventures link an applicant entity; Finance breaks spend down by venture.
@@ -144,11 +169,11 @@ Status key: **Implemented** = works now, deterministic, tested. **Simulated (rul
 |---|---|---|
 | TypeScript | `npm run typecheck` | ✅ clean |
 | ESLint | `npm run lint` | ✅ 0 errors, 0 warnings |
-| Unit (Vitest) | `npm run test:unit` | ✅ 116 passed (24 new intelligence tests) |
-| Integration (Vitest + PGlite, real RLS) | `npm run test:integration` | ✅ 85 passed (16 new intelligence tests) + adapter serializer test; the real-PostgreSQL probe runs only with `TEST_DATABASE_URL` (✅ 2/2 on PostgreSQL 16) |
-| E2E (Playwright) | `npm run test:e2e` | ✅ 5 passed (PGlite) · ✅ 5 passed (PostgreSQL 16 via `E2E_DATABASE_URL`) |
-| Python (pytest) | `npm run test:python` | ✅ 20 passed (9 new market research tests) |
-| Production build | `npm run build` | ✅ all user routes dynamic |
+| Unit (Vitest) | `npm run test:unit` | ✅ 169 passed (43 new GTM tests + 10 new vocabulary-sync cases) |
+| Integration (Vitest + PGlite, real RLS) | `npm run test:integration` | ✅ 105 passed, 1 skipped (19 new GTM tests); the skipped one is the real-PostgreSQL probe, which runs only with `TEST_DATABASE_URL` |
+| E2E (Playwright) | `npm run test:e2e` | ✅ 6 passed (PGlite) · ✅ 6 passed (PostgreSQL 16 via `E2E_DATABASE_URL`) |
+| Python (pytest) | `npm run test:python` | ✅ 20 passed (registry now 11 agents) |
+| Production build | `npm run build` | ✅ all user routes dynamic, 14 new API routes |
 
 What the test suites cover:
 - **Unit:**
@@ -159,7 +184,9 @@ What the test suites cover:
   - a TS ↔ SQL CHECK vocabulary sync test
 - **Phase 2 (unit):** opportunity generation, scoring and weights per business model, evidence classification, missing data, validation-plan generation, execution planning, approval requirements, cost estimation, workflow transitions, rejection of unsourced figures.
 - **Phase 2 (integration):** versioned evaluations, experiment approval enforcement (DB trigger, same-opportunity approval, correct approval type), results attribution, organization isolation, no anon grants, rule-based runs recorded at $0 with no model call.
-- **E2E:** signup → opportunity → evidence (a verified fact without a URL is rejected) → scoring → approval → venture → audit, plus the unauthenticated redirect.
+- **Phase 2.1 (unit):** segmentation and ranking, ICP/profile drafts (sourced evidence only), basis downgrade, strategy validation per model, channel scoring and weights, commissions (all 5 types, caps, tiers), pricing models, revenue projections, unit economics, missing inputs, scenarios and inheritance, growth planning and priority, approval requirements, portfolio scoring.
+- **Phase 2.1 (integration):** rule-based GTM agents ($0, empty sections only, no prices), revenue models, channel/partner/growth approval enforcement in the service **and** by direct SQL (cross-venture approvals rejected, contact vs agreement types), results attribution, portfolio, organization isolation, no `anon` grants, `agent_live` guard.
+- **E2E:** GTM tab → business model → rule-based agent → revenue model with missing inputs → growth experiment approval request → portfolio growth view → API → phone layout without sideways scrolling. Also signup → opportunity → evidence (a verified fact without a URL is rejected) → scoring → approval → venture → audit, plus the unauthenticated redirect.
 - **Manual browser smoke tests, run during development:**
   - an analyst-role session: no cost form, no weight editing, no decision form
   - a budget alert at 85%
@@ -253,3 +280,12 @@ Phase 2 is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`.
 - No model or provider was called; the AI budget is still $0.
 - **Untested:** the Phase 2 tables on the live Supabase project; any live research run (no provider is authorized).
 
+
+## Phase 2.1 stopping point (2026-12-14)
+Phase 2.1 is committed and pushed to `claude/upbeat-heisenberg-4jsrzq`.
+
+- **Your phone schema parts are unchanged** (byte-identical; the bundle stays frozen at `20261213000300_entities_funding`).
+- **One more runner migration:** `20261215000100_gtm_revenue`. After the 8 parts, from a computer: `npm run db:migrate` (dry run; lists the Phase 2 and 2.1 migrations), then `npm run db:migrate -- --yes` (needs your approval). Tested on PostgreSQL 16 after the 8 parts.
+- `.data/pglite` was not modified. Its next `npm run dev` applies the two new migrations automatically.
+- No model or provider was called; the AI budget is still $0. Nothing was sent, published, bought or paid.
+- **Untested:** the GTM tables on the live Supabase project; any live GTM research (no provider or source is authorized).

@@ -4,6 +4,8 @@ Phase 1 (this build) delivered the operating platform: data model, security, wor
 
 Phase 2 added the Venture Intelligence Engine: evaluation, evidence quality, validation experiments, the discovery workflow and the Market Research Agent (rule-based now; live path built and blocked by the $0 budget).
 
+Phase 2.1 added GTM & Revenue Intelligence: customer profiles per business model, GTM strategy and pricing, channel scoring and partner compensation drafts, deterministic revenue models and unit economics, growth experiments behind approvals, and a transparent portfolio growth view. Five GTM agents run rule-based ($0). Nothing is sent, published, bought or paid.
+
 Phase 1.5 added cost controls ($0 paid AI by default), Funding Intelligence for an unincorporated studio, and a tested Supabase/Vercel path. Nothing has been deployed or purchased.
 
 ## Next five tasks (highest value first)
@@ -11,7 +13,7 @@ Phase 1.5 added cost controls ($0 paid AI by default), Funding Intelligence for 
 1. **Connect and verify Supabase (owner action first).** Follow [DEPLOYMENT.md](DEPLOYMENT.md):
    - create a free project;
    - put `DATABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`;
-   - run `npm run db:migrate` (dry run), then `npm run db:migrate -- --yes`. If the schema was applied with the 8 phone parts, this step still applies the Phase 2 migration.
+   - run `npm run db:migrate` (dry run), then `npm run db:migrate -- --yes`. If the schema was applied with the 8 phone parts, this step still applies the Phase 2 and Phase 2.1 migrations.
 
    Then verify sign-up, RLS and the `proxy.ts` session refresh live, and disable the Data API's `public` schema. Optionally import local data (`data:export` / `data:import`).
 2. **Enter real funding programs.** Add candidate non-dilutive programs from their official sources and assess them honestly for the actual applicant (see [FUNDING_INTELLIGENCE_PLAN.md](FUNDING_INTELLIGENCE_PLAN.md)). Prioritize credits, competitions, non-equity programs and paid pilots while unincorporated.
@@ -44,8 +46,15 @@ Done in Phase 2 (rule-based / gated): evaluation engine, validation experiments,
 - File uploads for documents (Supabase Storage with RLS).
 - Funding research agent: proposes programs as **unverified** leads with source links; never marks anything verified; runs within the AI spending controls.
 
+## Phase 2.1 follow-ups (GTM & revenue)
+Done (rule-based / gated): customer intelligence, GTM strategy, channel and partner assessment, revenue models, growth experiments, portfolio growth view. Remaining:
+- Source-backed customer research (reviews, communities, interview notes) feeding research-backed findings with citations — needs authorized sources and, for synthesis, a model within the AI budget.
+- Commission payout tracking against recorded partner revenue (read-only until a payment integration is authorized).
+- KPI history (time series) instead of the latest reported value.
+- Editable portfolio dimension weights per organization.
+
 ## Phase 3: Venture building
-- Product Strategy and GTM agents for approved ventures.
+- Product Strategy agent for approved ventures; live (model-backed) GTM agents once authorized.
 - Venture KPI ingestion from connected tools: read-only, with metrics marked by source and date.
 - Portfolio reporting and investment-committee packs.
 
