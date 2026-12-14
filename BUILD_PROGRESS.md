@@ -64,7 +64,7 @@ Phase 1 (milestones 1–15), **Phase 1.5 (cloud infrastructure & capital efficie
 | 2.1.1 | Domain layer: basis, customer intelligence, GTM strategy/playbooks, channels, commissions, revenue models, growth experiments, portfolio, GTM agents (pure, deterministic) | ✅ | `d16291e` |
 | 2.1.2 | Migration `20261215000100_gtm_revenue` (5 tables, guards, RLS, 3 agents), services, Python registry, integration tests | ✅ | `ccded99` |
 | 2.1.3 | Venture GTM & revenue workspace, portfolio growth view, agent panels, REST endpoints, E2E | ✅ | `570ce0c` |
-| 2.1.4 | Documentation & ADR-011 | ✅ | see git log |
+| 2.1.4 | Documentation & ADR-011 | ✅ | `ac7265c` |
 
 ## Functional status
 
