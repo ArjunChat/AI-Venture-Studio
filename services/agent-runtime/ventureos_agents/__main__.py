@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.cmd == "status":
-        print(json.dumps({"agents": [a.key for a in AGENTS.values()], "providers": provider_status(), "implemented": []}, indent=2))
+        print(json.dumps({"agents": [a.key for a in AGENTS.values()], "providers": provider_status(), "implemented": [], "ruleBasedInWebApp": [a.key for a in AGENTS.values() if a.rule_based]}, indent=2))
         return 0
 
     p = plan_run(args.agent_key, provider=args.provider, model=args.model, enabled=args.enabled)
