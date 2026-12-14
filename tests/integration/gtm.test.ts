@@ -54,10 +54,10 @@ beforeAll(async () => {
 });
 
 describe("agent registry", () => {
-  it("seeds the three new GTM agents for new organizations (11 total, all disabled and not implemented)", async () => {
+  it("seeds the three new GTM agents for new organizations (16 total, all disabled and not implemented)", async () => {
     const agents = await listAgents(owner);
     expect(agents.map((a) => a.key)).toEqual(expect.arrayContaining(["customer_intelligence", "gtm_strategy", "growth_experiments", "gtm_research", "financial_analysis"]));
-    expect(agents).toHaveLength(11);
+    expect(agents).toHaveLength(16);
     expect(agents.every((a) => !a.enabled && a.implementationStatus === "not_implemented")).toBe(true);
   });
 });

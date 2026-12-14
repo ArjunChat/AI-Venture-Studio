@@ -32,6 +32,13 @@ AGENTS: dict[str, AgentSpec] = {
         AgentSpec("customer_intelligence", "Customer Intelligence Agent", "gtm_research", rule_based=True),
         AgentSpec("gtm_strategy", "GTM Strategy Agent", "gtm_research", rule_based=True),
         AgentSpec("growth_experiments", "Growth Experiment Planning Agent", "gtm_research", rule_based=True),
+        # Phase 3 execution agents (migration 20261216000100): rule-based only in
+        # the web app; this runtime has no implementation and calls no model.
+        AgentSpec("venture_blueprint", "Venture Blueprint Agent", "product_strategy", rule_based=True),
+        AgentSpec("product_development", "Product Development Agent", "product_strategy", rule_based=True),
+        AgentSpec("mvp_factory", "MVP Factory Agent", "product_strategy", rule_based=True),
+        AgentSpec("business_operations", "Business Operations Agent", "other", rule_based=True),
+        AgentSpec("launch_readiness", "Launch Readiness Agent", "other", rule_based=True),
     )
 }
 

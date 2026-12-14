@@ -18,10 +18,10 @@ export const TERMINAL_STATES: JobState[] = ["succeeded", "failed", "cancelled"];
 
 export const JOB_TRANSITIONS: Record<JobState, JobState[]> = {
   pending: ["ready", "awaiting_approval", "blocked", "cancelled"],
-  ready: ["running", "awaiting_approval", "blocked", "cancelled"],
+  ready: ["running", "awaiting_approval", "blocked", "cancelled", "failed"],
   awaiting_approval: ["ready", "blocked", "cancelled"],
   running: ["succeeded", "failed", "retry_scheduled"],
-  retry_scheduled: ["running", "cancelled", "failed"],
+  retry_scheduled: ["running", "cancelled", "failed", "blocked"],
   blocked: ["pending", "cancelled"],
   succeeded: [],
   failed: ["pending"],

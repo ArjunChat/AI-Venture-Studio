@@ -9,6 +9,7 @@ EXPECTED_KEYS = {
     "market_research", "problem_detection", "opportunity_validation", "competitor_intelligence",
     "opportunity_scoring", "product_strategy", "gtm_research", "financial_analysis",
     "customer_intelligence", "gtm_strategy", "growth_experiments",
+    "venture_blueprint", "product_development", "mvp_factory", "business_operations", "launch_readiness",
 }
 
 

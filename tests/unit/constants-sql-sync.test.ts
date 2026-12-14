@@ -13,6 +13,10 @@ import { CHANNELS } from "@/lib/gtm/channels";
 import { REVENUE_MODEL_TYPES } from "@/lib/gtm/revenue";
 import { GROWTH_OUTCOMES, GROWTH_STATUSES } from "@/lib/gtm/growth";
 import { CHANNEL_STATUSES, PARTNER_STATUSES, PARTNER_TYPES } from "@/lib/gtm/schemas";
+import { DELIVERABLE_KIND_KEYS } from "@/lib/venture/product";
+import { OPERATIONS_KIND_KEYS } from "@/lib/venture/operations";
+import { ARTIFACT_KINDS } from "@/lib/venture/artifacts";
+import { JOB_STATES } from "@/lib/venture/orchestration";
 
 const asOpts = (xs: readonly string[]) => xs.map((value) => ({ value }));
 
@@ -78,6 +82,11 @@ const cases: [string, string, readonly { value: string }[]][] = [
   ["growth_experiments", "channel", CHANNELS],
   ["growth_experiments", "status", asOpts(GROWTH_STATUSES)],
   ["growth_experiments", "outcome", asOpts(GROWTH_OUTCOMES)],
+  ["venture_deliverables", "kind", asOpts([...DELIVERABLE_KIND_KEYS, ...OPERATIONS_KIND_KEYS])],
+  ["project_artifacts", "kind", asOpts(ARTIFACT_KINDS)],
+  ["agent_jobs", "state", asOpts(JOB_STATES)],
+  ["agent_jobs", "executor", asOpts(["rule_based", "live_model"])],
+  ["launch_attestations", "status", asOpts(["completed", "not_applicable"])],
 ];
 
 describe("constants ↔ SQL CHECK constraints", () => {
