@@ -16,6 +16,8 @@ import { ImplementationBadge, RunStatusBadge } from "@/components/status";
 import { AgentConfigForm, RunForm, TaskForm, TaskStatusSelect } from "../agent-forms";
 import { createTaskAction, startRunAction, updateAgentAction, updateTaskStatusAction } from "../actions";
 import { MarketResearchPanel } from "./market-research-panel";
+import { GtmAgentPanel } from "./gtm-agent-panel";
+import { isGtmAgentKey } from "@/lib/gtm/agents";
 
 export const metadata = { title: "Agent" };
 
@@ -47,6 +49,7 @@ export default async function AgentPage({ params }: { params: Promise<{ id: stri
         <span className="text-xs text-ink-subtle">{agent.runCount} runs · {formatUsd(agent.costThisMonthUsd)} this month{agent.monthlyBudgetUsd != null ? ` of ${formatUsd(agent.monthlyBudgetUsd)} budget` : ""}</span>
       </div>
       {agent.key === "market_research" ? <div className="mb-5"><MarketResearchPanel ctx={ctx} /></div> : null}
+      {isGtmAgentKey(agent.key) ? <div className="mb-5"><GtmAgentPanel agentKey={agent.key} /></div> : null}
       <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5">
           <Card>

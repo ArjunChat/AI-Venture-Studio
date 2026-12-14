@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isGtmAgentKey } from "@/lib/gtm/agents";
 import { Bot } from "lucide-react";
 import { requireAuth } from "@/lib/auth/current";
 import { listAgents, liveExecutionBlockers } from "@/lib/services/agents";
@@ -30,7 +31,7 @@ export default async function AgentsPage() {
           {policy.emergencyStopReason ?? null} <Link href="/finance#ai-controls" className="underline">AI execution controls</Link>
         </Callout>
       ) : null}
-      <Callout tone="info" title="Phase 2: Market Research Agent runs in rule-based mode; all others are registry and dry runs only" className="mb-5">
+      <Callout tone="info" title="Market Research and the five GTM agents run in rule-based mode; all others are registry and dry runs only" className="mb-5">
         Rule-based runs and dry runs never call a model ($0) and are labelled as such. Live execution stays blocked until an agent is implemented,
         enabled, configured with server-side credentials, and within budget. Every live call must also pass the AI pre-flight check (paid budget is {formatUsd(policy.paidMonthlyBudgetUsd)}/month{policy.paidMonthlyBudgetUsd === 0 ? ", so no paid calls are authorized" : ""}).
       </Callout>
@@ -60,7 +61,7 @@ export default async function AgentsPage() {
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <ImplementationBadge value={a.implementationStatus} />
-                    {a.key === "market_research" ? <Badge tone="green">Rule-based mode</Badge> : null}
+                    {a.key === "market_research" || isGtmAgentKey(a.key) ? <Badge tone="green">Rule-based mode</Badge> : null}
                   </div>
                 </div>
                 {a.description ? <p className="mt-2 line-clamp-2 text-sm text-ink-muted">{a.description}</p> : null}

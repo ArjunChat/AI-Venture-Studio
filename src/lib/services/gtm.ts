@@ -371,7 +371,7 @@ export async function saveChannelAssessment(ctx: AuthContext, ventureId: string,
   });
 }
 
-const CHANNEL_TRANSITIONS: Record<string, string[]> = {
+export const CHANNEL_TRANSITIONS: Record<string, string[]> = {
   idea: ["assessing", "shortlisted", "rejected"],
   assessing: ["idea", "shortlisted", "rejected"],
   shortlisted: ["assessing", "approved", "rejected"],
@@ -417,7 +417,7 @@ export async function createPartner(ctx: AuthContext, ventureId: string, input: 
   });
 }
 
-const PARTNER_TRANSITIONS: Record<string, string[]> = {
+export const PARTNER_TRANSITIONS: Record<string, string[]> = {
   identified: ["researching", "proposal_drafted", "declined", "inactive"],
   researching: ["identified", "proposal_drafted", "declined", "inactive"],
   proposal_drafted: ["researching", "approved_to_contact", "declined", "inactive"],

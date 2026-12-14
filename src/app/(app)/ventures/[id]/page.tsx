@@ -13,18 +13,21 @@ import { formatDate, formatDateTime, formatNumber, formatUsd } from "@/lib/utils
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { KeyValue, PageHeader, TextBlock } from "@/components/ui/misc";
+import { KeyValue, PageHeader, TabNav, TextBlock } from "@/components/ui/misc";
 import { ApprovalStatusBadge, VentureStatusBadge } from "@/components/status";
 import { ActionForm } from "@/components/forms/action-form";
 import { DocumentForm } from "../venture-forms";
 import { addVentureDocumentAction, removeDocumentAction } from "../actions";
+import { GTM_SECTIONS, GtmTab, type GtmSection } from "./gtm-tab";
 
 export const metadata = { title: "Venture" };
 
 const money = (v: number | null) => (v == null ? <span className="text-ink-subtle">Not reported</span> : <span className="tabular">{formatUsd(v)}</span>);
 
-export default async function VenturePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function VenturePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; section?: string }> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const tab = sp.tab === "gtm" ? "gtm" : "overview";
+  const section: GtmSection = GTM_SECTIONS.some((s) => s.key === sp.section) ? (sp.section as GtmSection) : "overview";
   const ctx = await requireAuth();
   let data;
   try {
@@ -62,6 +65,14 @@ export default async function VenturePage({ params }: { params: Promise<{ id: st
         {v.website ? <a href={v.website} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-xs text-blue hover:underline">{v.website} <ExternalLink className="size-3" /></a> : null}
         {v.opportunityId ? <Link href={`/opportunities/${v.opportunityId}`} className="text-xs text-ink-muted hover:text-ink">From opportunity: {v.opportunityTitle}</Link> : null}
       </div>
+      <TabNav
+        active={tab}
+        tabs={[
+          { key: "overview", label: "Overview", href: `/ventures/${id}` },
+          { key: "gtm", label: "GTM & revenue", href: `/ventures/${id}?tab=gtm` },
+        ]}
+      />
+      {tab === "gtm" ? <GtmTab ctx={ctx} ventureId={id} section={section} /> : (
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <div className="space-y-5">
           <Card>
@@ -150,6 +161,7 @@ export default async function VenturePage({ params }: { params: Promise<{ id: st
           </Card>
         </div>
       </div>
+      )}
     </div>
   );
 }
