@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  Activity, Bot, ClipboardCheck, FileSearch, Gauge, History, LayoutDashboard, Library, Menu, Settings, Briefcase,
+  Activity, Bot, Radar, ClipboardCheck, FileSearch, Gauge, History, LayoutDashboard, Library, Menu, Settings, Briefcase,
   KanbanSquare, Wallet, X, type LucideIcon,
   Landmark, ServerCog,
 } from "lucide-react";
@@ -14,7 +14,7 @@ import { NAV_GROUPS, type NavIcon } from "./nav";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   overview: LayoutDashboard, pipeline: KanbanSquare, research: FileSearch, evidence: Library, scoring: Gauge,
-  portfolio: Briefcase, agents: Bot, runs: History, operations: ServerCog, approvals: ClipboardCheck, finance: Wallet, funding: Landmark, audit: Activity, settings: Settings,
+  portfolio: Briefcase, agents: Bot, runs: History, operations: ServerCog, approvals: ClipboardCheck, finance: Wallet, funding: Landmark, audit: Activity, settings: Settings, intelligence: Radar,
 };
 
 function NavList({ badges, onNavigate }: { badges: Record<string, number>; onNavigate?: () => void }) {
