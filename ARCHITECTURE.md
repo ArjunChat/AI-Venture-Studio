@@ -63,6 +63,9 @@ A service-role connection (`withService`) is used only for authentication (looki
 | `src/lib/execution` | **Phase 3.5, pure**: `sandbox-policy.ts` (limits, allow-listed command plan, env, output sanitizing, TAP parsing), `worker-policy.ts` (backoff, stale recovery, dead letter), `enforcement.ts`, `quality.ts` (8 dimensions), `observability.ts` (agent metrics), `model-providers.ts` (empty, inactive registry); `sandbox/workspace.ts` and `sandbox/providers.ts` (namespace, docker, simulated). |
 | `src/lib/worker` | `queue.ts` (registration, heartbeat, SKIP LOCKED claim, fenced finish, stale recovery), `handlers.ts` (pipeline step, sandbox build), `worker.ts` (loop, timeouts, heartbeats, cancellation, graceful shutdown). Run by `scripts/worker.ts` (`npm run worker`), never in a request. |
 | `src/lib/services/execution-infra.ts` · `execution-enforcement.ts` | Build runs, quality review, env var names, workspace status, execution overview, job detail; `decideExecution` (recorded decision + audit). |
+| `src/lib/research` | **Phase 4, provider-independent research stages**: `types.ts` (10 dimensions, interfaces for search, retrieval, extraction, analysis, validation), `fixtures.ts` (labelled simulated corpus on a `.invalid` host), `providers.ts` (simulated, internal evidence, listed-URL seed provider, robots-aware `HttpPageRetriever` with SSRF guards; external search listed as not configured), `analysis.ts` (HTML extractor, rule-based analyzer, validator), `synthesis.ts` (`runResearch`, dedupe, problems/competitors/candidates, hypothesis verdicts), `workflow.ts` (12-step discovery status). |
+| `src/lib/intelligence/decision.ts` · `portfolio-intel.ts` · `learning.ts` | **Phase 4, pure**: ordered recommendation rules with explanations; portfolio dimensions from scored criteria (nulls kept), risk adjustment, advisory allocation; lesson scoping. |
+| `src/lib/services/research.ts` · `market-intel.ts` · `decisions.ts` · `src/lib/worker/research-handlers.ts` | Research runs (queue, cancel, report, promote, candidates, dashboard, web-retrieval setting); competitor profiles/observations/links and customer problems; recommendations, approval gate, portfolio intelligence, lessons; the worker's collect → synthesize → assess steps. |
 | `src/lib/agents/providers.ts` | Provider-independent `ModelProvider` interface. Phase 1: configuration detection only; `complete()` throws. |
 | `src/lib/api/http.ts` | API authentication, CSRF origin check, rate limits, JSON parsing, error mapping. |
 | `src/components` | Hand-written shadcn-style UI kit, app shell, form kit. |
@@ -149,6 +152,18 @@ worker process ──claim (FOR UPDATE SKIP LOCKED, lease)──▶ decideExecut
       │ heartbeat renews lease; cancel/lease loss aborts      ▼
       └──▶ fenced finish ──▶ job_attempts, build_runs (exit codes, tests), quality_evaluations (pending_review)
 ```
+**Intelligence engine (Phase 4)**
+
+```
+person ──▶ research_runs (queued, idempotency key) + 3 agent_jobs (research_collect → _synthesize → _assess, dispatch=worker)
+worker ── decideExecution(research_step) ──▶ collect: search → retrieve (simulated | internal evidence | listed URLs: robots, limits)
+                                             → extract → analyze → validate ──▶ research_sources, research_findings (claim/assumption/hypothesis)
+        ──▶ synthesize (REAL findings only) ──▶ research_candidates (pending_review), customer_problems, competitor_profiles + observations
+        ──▶ assess ──▶ decision_recommendations (pending_review, explained) ──▶ person: accept/reject (consequential ⇒ approved approval)
+person ──▶ promote finding ⇒ opportunity_evidence (unverified_claim) · accept candidate ⇒ opportunity (first stage)
+```
+Simulated findings are stored and shown with a badge, but are never promoted, never produce candidates and never feed a recommendation.
+
 Each step is a rule-based `agent_runs` row ($0) and, when run as a pipeline, an `agent_jobs` row with dependencies, retries, optional approval and an append-only event history. Generating does not compile, run or deploy anything; the scaffold's tests run only in a worker's sandbox (above), and other external test results are recorded by people.
 
 ## Rendering
@@ -159,7 +174,7 @@ Every authenticated page is dynamic. `cacheComponents` is off. Pages read cookie
 
 | Layer | Tool | Scope |
 |---|---|---|
-| Unit | Vitest | GTM domain (segmentation, ICP drafts, strategy validation, channel scoring, commissions, revenue models, unit economics, missing inputs, scenarios, growth planning, approval requirements, portfolio), intelligence domain (evaluation, evidence, validation, discovery, research output validation), scoring engine, pre-flight rules, permissions, rate limiter, formatting, deployment config checks, migration scanner, TS ↔ SQL vocabulary sync |
-| Integration | Vitest + in-memory PGlite | GTM plans, channel/partner/growth approval guards (service and DB), rule-based GTM agents, portfolio, isolation; real migrations and RLS: tenancy isolation, role enforcement, approval gate, append-only logs, Data-API threat model (direct SQL as `authenticated`), AI controls, funding guards, export/import, evaluations and experiment approval guards |
-| E2E | Playwright | core workflow plus AI controls and funding, against a throwaway PGlite, or real Postgres via `E2E_DATABASE_URL` |
+| Unit | Vitest | research stages (robots, SSRF guards, local HTTP retriever, extraction, stances, validator, dedupe, synthesis, 12 steps), decision rules, portfolio nulls, lesson scoping, GTM domain (segmentation, ICP drafts, strategy validation, channel scoring, commissions, revenue models, unit economics, missing inputs, scenarios, growth planning, approval requirements, portfolio), intelligence domain (evaluation, evidence, validation, discovery, research output validation), scoring engine, pre-flight rules, permissions, rate limiter, formatting, deployment config checks, migration scanner, TS ↔ SQL vocabulary sync |
+| Integration | Vitest + in-memory PGlite | research runs on the worker (simulated, internal, listed URLs against a local server; retry, dead letter, cancel, idempotency), provenance and DB guards, competitors, problems, recommendation approval gate, lessons, portfolio; GTM plans, channel/partner/growth approval guards (service and DB), rule-based GTM agents, portfolio, isolation; real migrations and RLS: tenancy isolation, role enforcement, approval gate, append-only logs, Data-API threat model (direct SQL as `authenticated`), AI controls, funding guards, export/import, evaluations and experiment approval guards |
+| E2E | Playwright | core workflow, AI controls and funding, GTM, venture execution, intelligence engine, against a throwaway PGlite, or real Postgres via `E2E_DATABASE_URL` |
 | Python | pytest | agent-runtime scaffold, market research live path (offline, fake provider and sources) |

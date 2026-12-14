@@ -118,6 +118,20 @@ These are not security controls in the classic sense, but they are integrity req
   - Quality evaluations need a signed-in human reviewer; a model can never mark its own claims verified.
   - Worker registrations are invisible to end users (RLS with no policy).
 
+- **Intelligence engine (Phase 4, ADR-014):**
+  - Simulated research is labelled in the UI and the database: `simulated = true` only for the reserved `.invalid` host (CHECK). Simulated findings cannot be promoted, create candidates, or influence recommendations.
+  - Research never produces a verified fact: findings are claim, assumption or hypothesis, at low or medium confidence; a claim needs a source URL (CHECK). Promoting creates `unverified_claim` evidence. The validator drops findings whose source was not retrieved in the run.
+  - Web retrieval is off by default. When an admin enables it, only URLs a person listed are fetched. The retriever:
+    - honours robots.txt (a disallowed or unchecked robots.txt means the page is not fetched);
+    - waits at least 2 s between requests to the same host;
+    - applies a 10 s timeout, a 1 MB cap, HTML/plain-text only and at most 3 redirects;
+    - refuses private, loopback, link-local and reserved addresses after DNS resolution and on every redirect (SSRF);
+    - sends no cookies or credentials.
+  - No search API, model or paid service is called; they are listed as not configured.
+  - Research runs only on the worker, with an enforcement decision (`research_step`). Retries, cancellation and idempotency come from the job queue.
+  - Recommendations execute nothing. Only an admin, as themselves, accepts or rejects one. Advance, build MVP, pivot and abandon also need an approved approval for the same subject (service and DB trigger).
+  - Validation of problems and lessons is recorded as the signed-in user (trigger). A lesson can be general only once validated with at least 2 cases (CHECK).
+
 ## Secrets handling checklist
 
 - `.env*` is git-ignored except `.env.example`, which contains placeholders only.
@@ -147,6 +161,7 @@ These are not security controls in the classic sense, but they are integrity req
 - No MFA, password-reset email, or account lockout beyond rate limiting. Local mode cannot send email by design.
 - The CSP still allows inline scripts (`'unsafe-inline'`). A nonce-based policy needs per-request rendering of the nonce through `proxy.ts`; it is a follow-up.
 - The namespace sandbox is kernel-namespace isolation, not a VM. A kernel exploit could escape it. Run the worker on a dedicated host, or use gVisor/Firecracker for stronger isolation. The Docker provider is unverified.
+- Listed-URL retrieval fetches third-party pages from the worker host. A DNS answer could change between the address check and the connection (DNS rebinding); run the worker with egress rules that block private ranges as a second line.
 - Audit logs are append-only for application roles. A database superuser can still alter them, so ship them to external WORM storage for tamper evidence.
 
 ## Reporting

@@ -341,3 +341,37 @@ Execution infrastructure is committed and pushed to `claude/upbeat-heisenberg-4j
   - live model providers are not registered ($0).
 - **One more runner migration:** `20261217000100_execution_infrastructure` (after the 8 parts: `npm run db:migrate`, then `-- --yes` with your approval). The phone parts are byte-identical; nothing was applied to live Supabase.
 - No model was called and nothing was deployed, sent or bought. Generated code ran only inside the sandbox, in this test container.
+
+
+## Phase 4 stopping point (2026-12-14)
+The Intelligence engine is committed and pushed to `claude/upbeat-heisenberg-4jsrzq` (see ADR-014).
+
+- **Genuinely functional:**
+  - research runs on the background worker: collect → synthesize → assess, with retries, dead letters, cancellation, idempotency and an enforcement decision per step;
+  - internal-evidence research;
+  - listed-URL retrieval (robots.txt, rate, size and redirect limits, SSRF guards), tested against a local HTTP server;
+  - provenance and classification enforced by DB CHECKs and guards;
+  - competitor profiles with observed facts kept separate from analysis;
+  - the customer problem database;
+  - explained recommendations, where acceptance of consequential decisions needs an approved approval (service and DB);
+  - portfolio intelligence (nulls kept);
+  - scoped lessons;
+  - UI under `/intelligence` and REST under `/api/v1`.
+- **Simulated (labelled):** the `simulated` provider's fictional corpus. It is never evidence, never produces candidates and never feeds recommendations.
+- **Needs external providers or authorization:**
+  - a search API (none is called; discovery needs people to list URLs);
+  - model-based analysis (blocked by the $0 budget);
+  - a host for the worker;
+  - web retrieval stays off until an admin enables it.
+- **One more runner migration:** `20261218000100_venture_intelligence_engine`. After the 8 parts, run `npm run db:migrate`, then `-- --yes` with your approval.
+  - The phone parts are byte-identical.
+  - Nothing was applied to live Supabase.
+- **Verified:**
+  - tsc, lint and build are clean;
+  - vitest: 450 passed, 2 skipped;
+  - pytest: 20 passed;
+  - E2E: 8/8 on PGlite and 8/8 on PostgreSQL 16;
+  - migrations applied on PG16, both on a clean database and after the 8 phone parts;
+  - `worker-postgres` passed on both;
+  - the real worker process (`npm run worker`) completed a research run on PG16.
+- No model or paid API was called and no external page was fetched. Nothing was deployed, sent or bought.

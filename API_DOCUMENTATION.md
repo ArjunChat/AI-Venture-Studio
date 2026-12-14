@@ -117,6 +117,26 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `GET /ventures/{id}/evaluations` · `POST` | viewer · analyst | List / create a rule-based evaluation `{ subjectType: deliverable\|blueprint, subjectId }` (starts pending review) |
 | `POST /evaluations/{id}/review` | analyst | `{ decision: accepted\|needs_revision\|rejected, note? }` (note required unless accepted) |
 | `GET /portfolio/execution` | viewer | Portfolio execution dashboard (stage, blockers, approvals, budget requirements). Allocates nothing |
+| `GET /intelligence` | viewer | Intelligence dashboard: counts (real vs simulated findings), recent runs, candidates awaiting review, web-retrieval flag, external providers (`not_configured`) |
+| `GET /intelligence/settings` · `PUT` | viewer · admin | `{ webRetrieval: boolean }`. Off by default; enables fetching of person-listed URLs only |
+| `GET /research-runs` · `POST` | viewer · analyst | List / queue a run: `{ segment, mode?: simulated\|internal\|web, dimensions?: string[], hypotheses?: string[], seedUrls?: string[] (web only, ≤ 25 public URLs), knownCompetitors?, maxSources?, opportunityId?, ventureId?, idempotencyKey? }`. 202 when queued, 200 with the same `runId` for a repeated key. Web mode returns 422 unless an admin enabled it |
+| `GET /research-runs/{id}` | viewer | Report: run (limitations, synthesis), sources (status, robots, HTTP status, sha256), findings (statement, quote, source URL/title, collected at, dimension, classification, stance, confidence, simulated, limitations), findings by dimension, candidates, jobs, recommendation, 12-step status |
+| `POST /research-runs/{id}/cancel` | analyst | Cancel a queued or running run (cancels its jobs) |
+| `POST /research-findings/{id}/promote` | analyst | `{ opportunityId? }`. Records a real, sourced finding as `unverified_claim` evidence (201). Simulated, unsourced or already promoted findings: 422 |
+| `GET /research-candidates` · `POST /research-candidates/{id}/review` | viewer · admin | Query `status` (default `pending_review`, `all`). Review `{ decision: accepted\|rejected, note? }`; accepting creates an opportunity at the first stage |
+| `GET /competitor-profiles` · `POST` | viewer · analyst | List / create `{ name, website?, description?, products?, targetCustomers?, pricing?, positioning?, channels?, strengths?, weaknesses?, complaints?, differentiation? }` (analysis fields). Duplicate names: 422 |
+| `GET /competitor-profiles/{id}` · `PUT` | viewer · analyst | Profile with links and observations / replace the analysis |
+| `POST /competitor-profiles/{id}/observations` | analyst | `{ kind: observed\|analysis, aspect, statement, sourceUrl? }`; `observed` needs `sourceUrl` |
+| `POST /competitor-profiles/{id}/links` | analyst | `{ opportunityId \| ventureId, relationship?: direct\|indirect\|alternative\|status_quo }` |
+| `GET /customer-problems` · `POST` | viewer · analyst | Query `subjectId`. Create `{ segment, description, personas?, frequency?, severity?, severityEvidence?, workaround?, existingSpend?, wtpEvidence?, alternatives?, evidenceQuality?, validationStatus?, opportunityId?, ventureId? }`; frequency/severity default `unknown` |
+| `PUT /customer-problems/{id}` · `POST /customer-problems/{id}/links` | analyst | Replace a problem (validated/invalidated records the caller) / link `{ kind: opportunity\|venture\|experiment\|evidence\|finding, id }` |
+| `GET /recommendations` · `POST` | viewer · analyst | Query `status`, `subjectId`. Generate `{ type: opportunity\|venture, id }` → pending recommendation with `decision`, `confidence`, `requiresApproval`, `explanation { summary, supporting, contradicting, assumptions, missing, risks, nextAction, limitations, rulesFired }`, `basis` (201). Supersedes the subject's pending one |
+| `GET /recommendations/{id}` | viewer | One recommendation |
+| `POST /recommendations/{id}/approval` | analyst | Open the approval a consequential decision (advance, build MVP, pivot, abandon) needs |
+| `POST /recommendations/{id}/review` | admin | `{ decision: accepted\|rejected, note? }`. Consequential decisions need an approved approval first (422). Records a decision; executes nothing |
+| `GET /portfolio-intelligence` · `PUT` | viewer · admin | Rows (8 criteria-based dimensions, validation quality, strategic fit, weighted score, confidence, risk-adjusted score; `null` when unknown) and advisory suggestions / `{ type, id, strategicFit: 1–10\|null, rationale? }` |
+| `GET /insights` · `POST` | viewer · analyst | Lessons / record a draft `{ kind, title, body?, effect?: supports\|warns, tags?, opportunityId?, ventureId?, sourceUrl? }` |
+| `PATCH /insights/{id}` · `POST /insights/harvest` | admin · analyst | `{ status?, scope?, cases? }` (`general` needs validated and cases ≥ 2) / draft lessons from finished experiments |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |
 | `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |

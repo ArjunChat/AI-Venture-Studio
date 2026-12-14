@@ -6,6 +6,8 @@ Phase 2 added the Venture Intelligence Engine: evaluation, evidence quality, val
 
 Phase 2.1 added GTM & Revenue Intelligence: customer profiles per business model, GTM strategy and pricing, channel scoring and partner compensation drafts, deterministic revenue models and unit economics, growth experiments behind approvals, and a transparent portfolio growth view. Five GTM agents run rule-based ($0). Nothing is sent, published, bought or paid.
 
+Phase 4 added the Intelligence Engine: provider-independent research (simulated, internal evidence, admin-enabled listed URLs with robots.txt and rate limits), findings with full provenance, a 12-step discovery workflow on the background worker, competitor profiles with facts kept separate from analysis, a customer problem database, explained recommendations behind the approval gate, portfolio intelligence without false precision, and scoped institutional learning. No search API or model is called.
+
 Phase 1.5 added cost controls ($0 paid AI by default), Funding Intelligence for an unincorporated studio, and a tested Supabase/Vercel path. Nothing has been deployed or purchased.
 
 ## Next five tasks (highest value first)
@@ -68,12 +70,20 @@ Done: namespace sandbox (verified), allow-listed build runs, database-locked wor
 - Worker metrics export (Prometheus/OpenTelemetry) and alerting on dead letters.
 - Live model providers stay unregistered until the owner authorizes a provider and budget.
 
+## Phase 4 follow-ups (intelligence engine)
+Done: research stages behind interfaces; simulated / internal / listed-URL providers; worker-executed runs with retries, cancellation and idempotency; provenance and classification enforced in the database; competitor profiles and observations; customer problems; rule-based recommendations with the approval gate; portfolio intelligence; lessons with scope rules. Remaining:
+- **Search provider (owner authorization needed).** Implement a `SearchProvider` for a chosen search API once its terms, cost and key are approved; it plugs in without schema changes. Until then discovery needs people to list URLs.
+- **Model-based analysis (owner authorization and budget needed).** A `ResearchAnalyzer` backed by a model would replace the sentence-cue rules; outputs must stay claims/hypotheses and pass the same validator.
+- Scheduled re-research of competitors (pricing snapshots) through the worker queue.
+- Per-organization research limits in settings (today: 25 URLs and 25 sources per run, fixed retriever limits).
+- Better duplicate detection (embeddings once a model is authorized; today Jaccard over stemmed terms).
+
 ## Phase 3+: Venture building
 - Live (model-backed) GTM and execution agents once authorized.
 - Venture KPI ingestion from connected tools: read-only, with metrics marked by source and date.
 - Portfolio reporting and investment-committee packs.
 
-## Phase 4: Studio operations
+## Later: Studio operations
 - Multi-studio administration, SSO, granular permissions.
 - Finance integrations (read-only accounting sync).
 - External commitments (spending, contracts, funding applications) stay **human-executed**. VentureOS records the decision and evidence trail only, unless the owner explicitly authorizes otherwise in a future phase.

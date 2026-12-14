@@ -151,6 +151,25 @@ Migration `20261217000100_execution_infrastructure`. **Not in the phone bundle**
 | `quality_evaluations` | 8-dimension evaluations | `subject_type` (deliverable/blueprint/build_run), `evaluator` (rule_based/human/agent_live), `dimensions`, `overall`, `verdict`, `review_status` (starts `pending_review`), `reviewed_by` (= `auth.uid()`), `review_note`. Scores immutable |
 | `project_env_vars` | Env variable **names** | `name` (UPPER_SNAKE CHECK), `description`, `required`, `is_secret`. **No value column** |
 
+### Intelligence engine (Phase 4)
+Migration `20261218000100_venture_intelligence_engine`. **Not in the phone bundle**: apply with `npm run db:migrate`.
+
+| Table / change | Purpose | Key columns and guards |
+|---|---|---|
+| `research_runs` | One research request | `segment`, `hypotheses`, `dimensions`, `mode` (simulated/internal/web), `seed_urls` (web only, ≤ 25), `status` (queued/running/completed/partial/failed/cancelled), `limitations`, `stats`, `synthesis`, `pipeline_id`, unique `(organization_id, idempotency_key)`. End users insert only `queued` rows as themselves and may only cancel |
+| `research_sources` | Every source consulted | `url`, `final_url`, `provider`, `kind`, `simulated` (⇔ simulated host), `status`, `http_status`, `robots`, `bytes`, `sha256`, `error`. A retrieved web source needs `robots = 'allowed'`. Select-only for end users |
+| `research_findings` | Provenance per finding | `statement`, `quote`, `source_url`, `source_title`, `collected_at`, `dimension`, `classification` (claim/assumption/hypothesis), `stance`, `confidence` (low/medium only), `simulated`, `limitations`, `opportunity_id`, `promoted_evidence_id`. CHECKs: claim ⇒ source; simulated ⇔ simulated host; simulated ⇒ never promoted. Only the worker inserts; content immutable |
+| `research_candidates` | Opportunity candidates for review | `title`, `problem_statement`, `finding_ids`, `sources`, `duplicate_of`, `similarity`, `status` (pending_review/accepted/rejected), `opportunity_id`, `reviewed_by` |
+| `competitor_profiles` | One profile per competitor per org | unique `(organization_id, normalized_name)`; products, target customers, pricing, positioning, channels, strengths, weaknesses, complaints, differentiation (**analysis**), `last_researched_at`. Backfilled from `competitors`; trigger keeps them in sync |
+| `competitor_links` | Many-to-many with opportunities and ventures | exactly one of `opportunity_id` / `venture_id`; `relationship`; `legacy_competitor_id` |
+| `competitor_observations` | Facts vs analysis | `kind` (observed/analysis), `aspect`, `statement`, `source_url`, `finding_id`, `simulated`. observed ⇒ source URL and not simulated |
+| `customer_problems` | Customer problem database | `segment`, `description`, `personas`, `frequency`/`severity` (default `unknown`), `workaround`, `existing_spend`, `wtp_evidence`, `alternatives`, `evidence_quality`, `validation_status`, `validated_by` (= signed-in user), `source` (manual/research). Research rows cannot claim validated/strong without a validator |
+| `customer_problem_links` | Links to opportunities, ventures, experiments, evidence, findings | exactly one target per row; unique per problem/target |
+| `decision_recommendations` | Advisory decisions | `decision` (7), `confidence`, `requires_approval` (= consequential), `explanation` (required keys), `basis`, `status` (pending_review/accepted/rejected/superseded), `approval_id`, `reviewed_by`. One pending per subject. Content immutable; accept/reject only by an admin as themselves; accepting a consequential one needs an **approved** approval for the same subject |
+| `portfolio_inputs` | Person-entered strategic fit | `strategic_fit` (1–10 or NULL), `rationale` (admin) |
+| `knowledge_insights` | Institutional lessons | `kind` (8), `effect`, `scope` (this_venture_only/similar_context/general), `status` (draft/validated/retired), `cases`, `tags`, `experiment_id` (unique). general ⇒ validated and cases ≥ 2 |
+| `agent_jobs` (altered) | Research jobs on the worker | `venture_id` nullable; new `research_run_id`; exactly one set; research jobs have no approval. `agent_job_events`/`job_attempts.venture_id` nullable; `execution_decisions.action` adds `research_step` |
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|
@@ -189,6 +208,11 @@ Migration `20261217000100_execution_infrastructure`. **Not in the phone bundle**
 | `app.guard_launch_attestation` | trigger (Phase 3) | Attestations only in the caller's own name |
 | `app.guard_launch_assessment` | trigger (Phase 3) | `launch_ready = true` needs an **approved** `product_launch` approval for the same venture |
 | `app.guard_agent_job` | trigger (Phase 3) | Job definition fixed; a `live_model` job can never be `running`; leaving `awaiting_approval` for `ready` needs an approved linked approval |
+| `app.guard_research_run` | trigger (Phase 4) | End users insert only queued runs as themselves; their only update is cancelling |
+| `app.guard_research_finding` / `guard_research_candidate` | triggers (Phase 4) | Findings are worker-written and immutable; promotion and reviews only as the signed-in user |
+| `app.guard_decision_recommendation` | trigger (Phase 4) | Rows start pending; content immutable; accept/reject by an admin as themselves; consequential decisions need an approved approval for the same subject |
+| `app.guard_validator_columns` | trigger (Phase 4) | `validated_by` on problems and lessons must be the signed-in user |
+| `app.sync_competitor_profile` | trigger (Phase 4) | New `competitors` rows get a profile and link |
 | `app.guard_funding_assessment` | trigger (funding) | Verified eligibility needs verified source + verified applicant; submissions need an approved `funding_application` approval |
 
 ## RLS summary
@@ -203,6 +227,10 @@ Migration `20261217000100_execution_infrastructure`. **Not in the phone bundle**
 | `validation_experiments` | member | analyst+ | admin+ |
 | `funding_programs`, `funding_assessments` | member | analyst+ | admin+ |
 | `gtm_plans`, `channel_assessments`, `distribution_partners`, `revenue_models`, `growth_experiments` | member | analyst+ | admin+ |
+| `research_runs`, `competitor_profiles`, `competitor_links`, `competitor_observations`, `customer_problems`, `customer_problem_links`, `knowledge_insights` (insert) | member | analyst+ (guards above) | admin+ (profiles, problems, lessons) |
+| `research_sources`, `research_findings` | member | worker only (findings: analyst+ may promote) | never |
+| `decision_recommendations` | member | analyst+ (admin decides, via trigger) | never |
+| `research_candidates`, `portfolio_inputs`, `knowledge_insights` (update) | member | admin+ | admin+ |
 | `user_roles` | member | owner | owner |
 | `audit_logs`, `approval_history` | member | own actor only | never |
 

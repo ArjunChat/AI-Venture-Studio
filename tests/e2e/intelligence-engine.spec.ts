@@ -9,6 +9,9 @@ import { expect, test } from "@playwright/test";
  * institutional knowledge. No web fetch, no model call, nothing executed.
  */
 const stamp = Date.now();
+// The sign-up limiter allows 5 per client per hour; the other specs already sign up 5 times from "local".
+// Present as a separate client network instead of loosening the limit.
+test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.40" } });
 
 test("intelligence engine workflow", async ({ page }) => {
   const errors: string[] = [];
