@@ -39,9 +39,18 @@ export function NewMissionForm({ action, agents, subjects }: { action: Action; a
         </div>
         <p className="mt-2 text-xs text-ink-subtle">Delegated missions can only receive a subset of these. Tools that send, pay, deploy or advertise are never granted.</p>
       </fieldset>
-      <Field label="Tool-call budget" htmlFor="ms-budget" error={fe(state, "maxToolCalls")} hint="AI spending budget is $0: missions are rule-based and make no model call.">
-        <Input id="ms-budget" name="maxToolCalls" type="number" min={1} max={50} defaultValue={v(state, "maxToolCalls", String(agent?.maxToolCalls ?? 6))} key={`b-${agentKey}`} />
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Tool-call budget" htmlFor="ms-budget" error={fe(state, "maxToolCalls")}>
+          <Input id="ms-budget" name="maxToolCalls" type="number" min={1} max={50} defaultValue={v(state, "maxToolCalls", String(agent?.maxToolCalls ?? 6))} key={`b-${agentKey}`} />
+        </Field>
+        <Field label="Reasoning" htmlFor="ms-reasoning" error={fe(state, "reasoningMode")}
+          hint="Model reasoning goes through the AI gateway: every call passes the budget and permission checks ($0 by default) and falls back to rule-based when refused. Model results wait for human review.">
+          <Select id="ms-reasoning" name="reasoningMode" defaultValue={v(state, "reasoningMode", "deterministic")}>
+            <option value="deterministic">Rule-based (no model call)</option>
+            <option value="model">Model reasoning, if allowed</option>
+          </Select>
+        </Field>
+      </div>
       <div className="flex justify-end"><SubmitButton pendingLabel="Queuing…">Queue mission</SubmitButton></div>
     </form>
   );

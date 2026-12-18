@@ -17,10 +17,16 @@
  *  12 follow_ups   propose follow-up tasks
  *  13 escalate     hand decisions it may not make to a person
  *
- * The runtime is deterministic and provider-independent: the planners in the
- * capability registry are rule-based, so a mission makes NO model call and
- * costs $0. All I/O goes through RuntimeEnv, which the worker implements
- * against the database (and tests implement in memory).
+ * The runtime is provider-independent. By default (reasoning mode
+ * "deterministic") the planners and synthesizers in the capability registry
+ * are rule-based and a mission makes NO model call. In reasoning mode "model"
+ * the runtime asks env.reasoning to plan and to synthesize; a model plan is
+ * held to exactly the same permission checks (step 5) and budget, and a model
+ * synthesis is grounded and quality-checked before it is used. Whenever the
+ * model is unavailable or refused (no catalog entry, $0 budget, limits,
+ * emergency stop) the rule-based path runs and the result says so.
+ * All I/O goes through RuntimeEnv, which the worker implements against the
+ * database (and tests implement in memory).
  *
  * Safeguards: tools with external effects (sending, paying, deploying,
  * advertising) are never executed by an agent — a plan that needs one is
@@ -34,7 +40,7 @@ export const CONTRACT_STEPS = [
   "evaluate", "evidence", "records", "report", "follow_ups", "escalate",
 ] as const;
 export type ContractStep = (typeof CONTRACT_STEPS)[number];
-export type TraceStep = ContractStep | "tool_call" | "delegate";
+export type TraceStep = ContractStep | "tool_call" | "delegate" | "reasoning";
 export type StepStatus = "ok" | "skipped" | "refused" | "failed";
 
 export const RUNTIME_VERSION = 1;
@@ -87,8 +93,20 @@ export interface Synthesis {
   evidence: { basis: string[]; excluded: string[] };
 }
 
+/** What an agent is for and how its work is judged; given to the model and shown in the UI. */
+export interface AgentContract {
+  objective: string;
+  /** What it needs before it can work (subject, grants, records). */
+  inputContract: string[];
+  /** Fields of its result. */
+  outputSchema: string[];
+  escalation: string[];
+  quality: string[];
+}
+
 export interface AgentProfile {
   key: string;
+  contract: AgentContract;
   version: number;
   title: string;
   description: string;
@@ -116,6 +134,30 @@ export interface MissionView {
   /** Plan and tool outputs stored by the start phase (resume phase only). */
   plan: PlannedCall[];
   outputs: Record<string, Record<string, unknown>>;
+  /** Fixed when queued: rule-based only, or model reasoning (with rule-based fallback). */
+  reasoningMode?: "deterministic" | "model";
+}
+
+// ---------------------------------------------------------------------------
+// Model reasoning hooks (implemented by the worker through the AI gateway)
+// ---------------------------------------------------------------------------
+export type ModelPlanResult =
+  | { status: "model"; calls: ({ kind: "tool"; tool: string; purpose: string } | { kind: "delegate"; agent: string; objective: string; purpose: string })[]; rationale: string; invocationId: string; model: string }
+  | { status: "unavailable"; reason: string; invocationIds: string[] };
+
+export interface ModelSynthesisResult {
+  status: "model";
+  /** Grounded analysis (claims retyped by grounding, never by the model alone). */
+  analysis: Record<string, unknown> & { summary: string; confidence: number; escalate: { needed: boolean; reason: string | null }; nextActions: FollowUp[]; recommendation: { action: string; reasoning: string } };
+  quality: { verdict: "pass" | "warn" | "fail"; failed: string[]; warned: string[] };
+  invocationId: string;
+  evaluationId: string;
+  model: string;
+}
+
+export interface ReasoningEnv {
+  plan(m: MissionView, ctx: MissionContext, profile: AgentProfile): Promise<ModelPlanResult>;
+  synthesize(m: MissionView, ctx: MissionContext, profile: AgentProfile, outputs: Record<string, Record<string, unknown>>, children: ChildOutcome[], draft: Synthesis): Promise<ModelSynthesisResult | { status: "unavailable"; reason: string; invocationIds: string[] }>;
 }
 
 export interface DelegationRequest { agent: string; objective: string; tools: string[]; criteria: Criterion[]; maxToolCalls: number }
@@ -132,6 +174,8 @@ export interface RuntimeEnv {
   delegate(req: DelegationRequest): Promise<string>;
   children(): Promise<ChildOutcome[]>;
   step(step: TraceStep, status: StepStatus, summary: string, detail?: Record<string, unknown>, toolKey?: string): Promise<void>;
+  /** Present when the worker can reach the AI gateway; used only in reasoning mode "model". */
+  reasoning?: ReasoningEnv;
 }
 
 export interface MissionOutcome {
@@ -235,14 +279,34 @@ export async function runMission(m: MissionView, phase: "start" | "resume", env:
   await env.step("tools", "ok", available.length ? `May use ${available.join(", ")}` : "No tools granted", { available, granted: m.permissions, capabilities: profile.tools });
 
   // 6 (planned first so 5 can check it). In the resume phase the stored plan is reused.
-  const plan = phase === "start" ? profile.plan(m, ctx) : m.plan;
+  const useModel = m.reasoningMode === "model" && !!env.reasoning;
+  let plan = phase === "start" ? profile.plan(m, ctx) : m.plan;
+  let planSource = "rule-based";
+  if (phase === "start" && useModel) {
+    const mp = await env.reasoning!.plan(m, ctx, profile);
+    if (mp.status === "model") {
+      const proposed = fromModelPlan(mp.calls, m, profile, env);
+      const bad = proposed.map((c) => checkCall(c, m, profile, env)).filter((v) => !v.ok);
+      if (!proposed.length) {
+        await env.step("reasoning", "refused", "The model proposed an empty plan; the rule-based plan is used", { invocationId: mp.invocationId });
+      } else if (bad.length) {
+        await env.step("reasoning", "refused", `The model proposed calls this mission may not make (${bad.map((b) => b.reason).join("; ")}); the rule-based plan is used`.slice(0, 1000), { invocationId: mp.invocationId, rejected: bad.map((b) => b.reason) });
+      } else {
+        plan = withRequiredTools(proposed, m);
+        planSource = `model (${mp.model})`;
+        await env.step("reasoning", "ok", `Model planned: ${mp.rationale}`.slice(0, 1000), { invocationId: mp.invocationId, model: mp.model, rationale: mp.rationale });
+      }
+    } else {
+      await env.step("reasoning", "skipped", `Model planning unavailable: ${mp.reason}`.slice(0, 1000), { invocationIds: mp.invocationIds });
+    }
+  }
 
   // 5. permission
   const verdicts = plan.map((c) => checkCall(c, m, profile, env));
   const refused = verdicts.filter((v) => !v.ok);
   await env.step("permission", refused.length ? "refused" : "ok", refused.length ? refused.map((r) => r.reason).join("; ") : `${plan.length} planned call(s) permitted`,
     { verdicts: verdicts.map((v) => ({ call: v.call.kind === "tool" ? v.call.tool : `delegate:${v.call.agent}`, ok: v.ok, reason: v.reason })) });
-  if (phase === "start") await env.step("plan", "ok", plan.map((c) => (c.kind === "tool" ? c.tool : `delegate → ${c.agent}`)).join(" → ") || "Nothing to do", { plan });
+  if (phase === "start") await env.step("plan", "ok", `${plan.map((c) => (c.kind === "tool" ? c.tool : `delegate → ${c.agent}`)).join(" → ") || "Nothing to do"} [${planSource}]`, { plan, source: planSource });
   if (refused.length) return escalate(env, outcome({ status: "escalated", plan }), `Not permitted: ${refused.map((r) => r.reason).join("; ")}`);
 
   // 7. execute
@@ -264,7 +328,7 @@ export async function runMission(m: MissionView, phase: "start" | "resume", env:
       const id = await env.delegate({ agent: d.agent, objective: d.objective, tools: d.tools, criteria: d.criteria, maxToolCalls: d.maxToolCalls });
       await env.step("delegate", "ok", `Delegated to ${d.agent}: ${d.objective}`.slice(0, 1000), { childId: id, tools: d.tools, criteria: d.criteria, maxToolCalls: d.maxToolCalls });
     }
-    await env.step("execute", "ok", `${calls} tool call(s), ${delegations.length} delegation(s); no model call ($0)`, { toolCalls: calls, delegations: delegations.length });
+    await env.step("execute", "ok", `${calls} tool call(s), ${delegations.length} delegation(s)`, { toolCalls: calls, delegations: delegations.length });
     if (delegations.length) return outcome({ status: "awaiting_children", plan, outputs, toolCallsUsed: calls, report: `Waiting for ${delegations.length} delegated mission(s)` });
   } else {
     await env.step("execute", "ok", "Resumed after delegated missions finished");
@@ -272,7 +336,33 @@ export async function runMission(m: MissionView, phase: "start" | "resume", env:
   outputs = { ...outputs };
 
   const children = await env.children();
-  const s = profile.synthesize(m, outputs, children);
+  let s = profile.synthesize(m, outputs, children);
+  let executor: "rule_based" | "model_backed" = "rule_based";
+  let modelInfo: Record<string, unknown> = m.reasoningMode === "model" ? { requested: "model", used: "rule_based" } : {};
+  let modelEscalation: string | null = null;
+  if (useModel) {
+    const ms = await env.reasoning!.synthesize(m, ctx, profile, outputs, children, s);
+    if (ms.status === "model") {
+      executor = "model_backed";
+      const a = ms.analysis;
+      const seen = new Set(s.followUps.map((f) => f.title.toLowerCase()));
+      s = {
+        ...s,
+        result: { ...s.result, analysis: a, ruleBasedSummary: s.summary },
+        summary: `${a.summary}\n\nRecommendation: ${a.recommendation.action} — ${a.recommendation.reasoning}\n\nModel-backed (${ms.model}); quality ${ms.quality.verdict}; awaiting human review.`,
+        followUps: [...s.followUps, ...a.nextActions.filter((f) => !seen.has(f.title.toLowerCase()))].slice(0, 10),
+        evidence: { basis: [...s.evidence.basis, "model analysis of the records above (pending human review)"], excluded: s.evidence.excluded },
+      };
+      modelInfo = { requested: "model", used: "model", invocationId: ms.invocationId, evaluationId: ms.evaluationId, model: ms.model, quality: ms.quality, reviewStatus: "pending_review" };
+      if (ms.quality.verdict === "fail") modelEscalation = `The AI quality check failed (${ms.quality.failed.join(", ")}). A person must review the analysis.`;
+      else if (a.escalate.needed) modelEscalation = `The model found the evidence insufficient: ${a.escalate.reason ?? "no reason given"}`;
+      await env.step("reasoning", ms.quality.verdict === "fail" ? "failed" : "ok", `Model synthesis: ${a.recommendation.action}, confidence ${a.confidence}; quality ${ms.quality.verdict}${ms.quality.failed.length ? ` (failed: ${ms.quality.failed.join(", ")})` : ""}`.slice(0, 1000),
+        { invocationId: ms.invocationId, evaluationId: ms.evaluationId, model: ms.model, quality: ms.quality });
+    } else {
+      modelInfo = { requested: "model", used: "rule_based", reason: ms.reason, invocationIds: ms.invocationIds };
+      await env.step("reasoning", "skipped", `Model synthesis unavailable, rule-based result used: ${ms.reason}`.slice(0, 1000), { invocationIds: ms.invocationIds });
+    }
+  }
 
   // 8. evaluate
   const evaluation = evaluateCriteria(m.criteria, outputs, children, s.conflicts);
@@ -281,13 +371,40 @@ export async function runMission(m: MissionView, phase: "start" | "resume", env:
   // 9. evidence
   await env.step("evidence", "ok", `Based on: ${s.evidence.basis.join(", ") || "nothing recorded"}${s.evidence.excluded.length ? `; not evidence: ${s.evidence.excluded.join(", ")}` : ""}`.slice(0, 1000), s.evidence);
 
-  const result = { ...s.result, conflicts: s.conflicts, executor: "rule_based", modelCalls: 0, costUsd: 0 };
+  // Without a model request the mission provably made no model call ($0). With one, the worker
+  // fills modelCalls/costUsd from the invocation ledger (null = unknown, never assumed 0).
+  const result = useModel
+    ? { ...s.result, conflicts: s.conflicts, executor, reasoning: modelInfo, modelCalls: null, costUsd: null }
+    : { ...s.result, conflicts: s.conflicts, executor, modelCalls: 0, costUsd: 0 };
   const base = outcome({ status: "succeeded", plan, outputs, toolCallsUsed: calls, result, evaluation, report: s.summary, followUps: s.followUps });
 
   // 10–13 are recorded by finish(): records, report, follow_ups, escalate.
   if (s.conflicts.length) return escalate(env, base, `Delegated results conflict: ${s.conflicts.map((c) => `${c.topic} (${c.positions.map((p) => `${p.agent}: ${p.position}`).join(" vs ")})`).join("; ")}. A person must decide.`, true);
   if (!evaluation.met) return escalate(env, base, `Completion criteria not met: ${evaluation.criteria.filter((c) => !c.ok).map((c) => c.detail).join("; ")}`, true);
+  if (modelEscalation) return escalate(env, base, modelEscalation, true);
   return base;
+}
+
+/** Turns a model plan into planned calls with the runtime's own inputs, grants, criteria and budgets. */
+function fromModelPlan(calls: Extract<ModelPlanResult, { status: "model" }>["calls"], m: MissionView, profile: AgentProfile, env: Pick<RuntimeEnv, "profile">): PlannedCall[] {
+  return calls.map((c): PlannedCall => {
+    if (c.kind === "tool") return { kind: "tool", tool: c.tool, input: {}, purpose: c.purpose };
+    const child = env.profile(c.agent);
+    const tools = (child?.tools ?? []).filter((t) => m.permissions.includes(t));
+    return {
+      kind: "delegate", agent: c.agent, objective: c.objective, tools,
+      criteria: (child?.defaultCriteria ?? []).filter((k) => k.kind !== "tool_ok" || tools.includes(k.tool)),
+      maxToolCalls: Math.min(child?.defaultBudget.maxToolCalls ?? 1, m.maxToolCalls), purpose: c.purpose,
+    };
+  }).filter((c, i, all) => all.findIndex((x) => JSON.stringify(x.kind === "tool" ? x.tool : x.agent) === JSON.stringify(c.kind === "tool" ? c.tool : c.agent)) === i);
+}
+
+/** Tools named by tool_ok completion criteria are always run, whatever the model planned. */
+function withRequiredTools(plan: PlannedCall[], m: MissionView): PlannedCall[] {
+  const have = new Set(plan.filter((c) => c.kind === "tool").map((c) => (c as { tool: string }).tool));
+  const extra = m.criteria.filter((c): c is { kind: "tool_ok"; tool: string } => c.kind === "tool_ok" && !have.has(c.tool) && m.permissions.includes(c.tool))
+    .map((c): PlannedCall => ({ kind: "tool", tool: c.tool, input: {}, purpose: "Required by the completion criteria" }));
+  return [...extra, ...plan];
 }
 
 async function escalate(env: RuntimeEnv, o: MissionOutcome, reason: string, recorded = false): Promise<MissionOutcome> {

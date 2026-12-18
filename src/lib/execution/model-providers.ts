@@ -1,5 +1,10 @@
 /**
- * Model provider architecture (NOT ACTIVATED).
+ * Model provider architecture for legacy live-model agent_jobs (NOT ACTIVATED).
+ *
+ * Stage B note: model calls now go only through the AI gateway
+ * (src/lib/services/ai-gateway.ts) and its provider adapters (src/lib/ai).
+ * This empty registry deliberately stays empty so the older agent_jobs
+ * "live" path keeps refusing; it is not a second way to reach a model.
  *
  * Future paid model providers plug in here. In this phase the registry is
  * empty and cannot be populated at run time: every live-model job is refused

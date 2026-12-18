@@ -16,6 +16,8 @@ export const TOOLS: readonly ToolSpec[] = Object.freeze([
   { key: "evidence.summary", label: "Summarize evidence", description: "Counts the subject's evidence by epistemic status and how much of it is sourced.", effect: "read", requires: ["workspace.read"], subjects: SUBJECTS },
   { key: "research.findings", label: "Summarize research findings", description: "Counts research findings by stance and classification; simulated findings are counted separately and never treated as evidence.", effect: "read", requires: ["workspace.read"], subjects: SUBJECTS },
   { key: "competitors.list", label: "List competitors", description: "Lists competitor profiles linked to the subject with their observation counts.", effect: "read", requires: ["workspace.read"], subjects: SUBJECTS },
+  { key: "venture.product", label: "Read product progress", description: "Reads a venture's build projects, task status, blocked work and latest launch-readiness assessment.", effect: "read", requires: ["workspace.read"], subjects: ["venture"] },
+  { key: "venture.gtm", label: "Read GTM and revenue", description: "Reads a venture's GTM plan, channel assessments, revenue models and growth experiments with recorded results.", effect: "read", requires: ["workspace.read"], subjects: ["venture"] },
   { key: "decision.recommend", label: "Draft a decision", description: "Runs the rule-based decision engine and returns a draft recommendation. Nothing is stored or decided.", effect: "draft", requires: ["research.write"], subjects: SUBJECTS },
   // External actions are registered so plans that need them are recognised — and escalated. Agents never run them.
   { key: "email.send", label: "Send email", description: "Contact a person outside VentureOS.", effect: "external", requires: ["approval.decide"], subjects: SUBJECTS },
@@ -33,9 +35,18 @@ const title = (ctx: MissionContext) => ctx.subject?.title ?? "the subject";
 const fu = (t: string, d: string, priority: FollowUp["priority"] = "normal"): FollowUp => ({ title: t.slice(0, 200), description: d.slice(0, 2000), priority });
 const tool = (t: string, purpose: string, input: Record<string, unknown> = {}): PlannedCall => ({ kind: "tool", tool: t, input, purpose });
 
+const QUALITY_BASE = ["every factual claim cites a provided record or is typed assumption/hypothesis/unverified", "simulated findings are never evidence", "gaps and contradictions are named"];
+
 const evidenceAuditor: AgentProfile = {
   key: "market_research",
-  version: 1,
+  version: 2,
+  contract: {
+    objective: "Audit the evidence and research behind a subject, research the market questions it raises, and name the gaps before anyone decides.",
+    inputContract: ["an opportunity or venture", "grants: evidence.summary, research.findings"],
+    outputSchema: ["verdict sufficient|insufficient", "sourced, verified, total", "realFindings, simulatedFindings, contradicting", "model mode: claims, hypotheses, researchQuestions, gaps"],
+    escalation: ["fewer than 3 sourced items or no verified fact when a decision is pending", "all findings are simulated", "findings contradict each other"],
+    quality: [...QUALITY_BASE, "market sizes are never stated without a cited record"],
+  },
   title: "Evidence auditor",
   description: "Audits the evidence and research behind a subject and names the gaps. Never counts simulated findings as evidence.",
   tools: ["subject.read", "evidence.summary", "research.findings"],
@@ -65,7 +76,14 @@ const evidenceAuditor: AgentProfile = {
 
 const competitorMapper: AgentProfile = {
   key: "competitor_intelligence",
-  version: 1,
+  version: 2,
+  contract: {
+    objective: "Map the competitors and alternatives linked to a subject and what has actually been observed about them.",
+    inputContract: ["an opportunity or venture", "grant: competitors.list"],
+    outputSchema: ["competitors, names, withoutObservations", "model mode: positioning hypotheses and observation gaps"],
+    escalation: ["no competitor is linked for a subject heading to a build decision", "every competitor lacks a sourced observation"],
+    quality: [...QUALITY_BASE, "competitor weaknesses are hypotheses unless an observation is cited"],
+  },
   title: "Competitor mapper",
   description: "Lists the competitors linked to a subject and what has been observed about them.",
   tools: ["subject.read", "competitors.list"],
@@ -92,7 +110,14 @@ const competitorMapper: AgentProfile = {
 
 const decisionAnalyst: AgentProfile = {
   key: "opportunity_scoring",
-  version: 1,
+  version: 2,
+  contract: {
+    objective: "Evaluate the opportunity and draft a decision recommendation with its reasoning. The draft binds nobody; a person decides.",
+    inputContract: ["an opportunity or venture", "grant: decision.recommend (needs research.write)"],
+    outputSchema: ["decision, confidence, requiresApproval, nextAction, missing", "model mode: recommendation with reasoning and cited evidence"],
+    escalation: ["the decision is consequential (advance, build, pivot, abandon)", "evidence is missing for a dimension the decision rests on"],
+    quality: [...QUALITY_BASE, "confidence matches the share of evidence-backed claims"],
+  },
   title: "Decision analyst",
   description: "Drafts a decision recommendation with the rule-based engine. The draft binds nobody; a person decides.",
   tools: ["subject.read", "decision.recommend"],
@@ -133,7 +158,14 @@ export function detectConflicts(children: ChildOutcome[]): Conflict[] {
 
 const validationLead: AgentProfile = {
   key: "opportunity_validation",
-  version: 1,
+  version: 2,
+  contract: {
+    objective: "Coordinate validation of an opportunity: delegate the evidence audit, competitor map and decision draft, review the delegated results, reconcile them and escalate conflicts.",
+    inputContract: ["an opportunity or venture", "grants for the tools of the agents it delegates to"],
+    outputSchema: ["subject, evidence, competitors, decision, children", "model mode: hypotheses with tests, contradictions, recommendation"],
+    escalation: ["delegated results conflict", "a delegated mission failed or escalated", "evidence is insufficient for the recommended action"],
+    quality: [...QUALITY_BASE, "each delegated result is reviewed, not just repeated"],
+  },
   title: "Validation lead",
   description: "Coordinates an assessment: delegates the evidence audit, competitor map and decision draft, then reconciles them. Conflicts go to a person.",
   tools: ["subject.read", "evidence.summary", "research.findings", "competitors.list", "decision.recommend"],
@@ -178,7 +210,75 @@ const validationLead: AgentProfile = {
   },
 };
 
-export const PROFILES: readonly AgentProfile[] = Object.freeze([validationLead, evidenceAuditor, competitorMapper, decisionAnalyst]);
+const productLead: AgentProfile = {
+  key: "product_development",
+  version: 1,
+  contract: {
+    objective: "Review a venture's product build: progress, blocked work and launch readiness, and recommend what to unblock next.",
+    inputContract: ["a venture", "grant: venture.product"],
+    outputSchema: ["projects, tasks by status, blocked, launchReady, launchScore"],
+    escalation: ["blocked tasks with no owner", "launch is proposed while the latest assessment is not launch-ready"],
+    quality: [...QUALITY_BASE, "progress is reported from task records, not estimated"],
+  },
+  title: "Product development lead",
+  description: "Reads build projects, tasks and the latest launch-readiness assessment of a venture and names what blocks it.",
+  tools: ["subject.read", "venture.product"],
+  delegatesTo: [],
+  subjects: ["venture"],
+  defaultCriteria: [{ kind: "tool_ok", tool: "venture.product" }],
+  defaultBudget: { maxToolCalls: 3, maxChildren: 0 },
+  plan: () => [tool("venture.product", "Read build projects, tasks and launch readiness")],
+  synthesize(_m, o) {
+    const p = o["venture.product"] ?? {};
+    const blocked = num(p.blocked), done = num(p.tasksDone), total = num(p.tasksTotal), projects = num(p.projects);
+    const followUps: FollowUp[] = [];
+    if (!projects) followUps.push(fu("Plan the build", "No build project exists for this venture. Create a project from its blueprint."));
+    if (blocked) followUps.push(fu("Unblock tasks", `${blocked} task(s) are blocked. Resolve the blockers before adding work.`, "high"));
+    if (p.launchReady === false) followUps.push(fu("Close launch-readiness gaps", "The latest launch assessment is not launch-ready.", "high"));
+    return {
+      result: { projects, tasksTotal: total, tasksDone: done, blocked, launchReady: p.launchReady ?? null, launchScore: p.launchScore ?? null },
+      summary: projects ? `${projects} project(s); ${done}/${total} task(s) done, ${blocked} blocked; launch ready: ${p.launchReady == null ? "not assessed" : p.launchReady ? "yes" : "no"}.` : "No build project yet.",
+      followUps, conflicts: [],
+      evidence: { basis: [`${total} task record(s)`, p.launchReady == null ? "no launch assessment" : "latest launch assessment"], excluded: [] },
+    };
+  },
+};
+
+const gtmStrategist: AgentProfile = {
+  key: "gtm_strategy",
+  version: 1,
+  contract: {
+    objective: "Review a venture's go-to-market and revenue plan against recorded experiment results and recommend the next experiment.",
+    inputContract: ["a venture", "grant: venture.gtm"],
+    outputSchema: ["hasPlan, channels, revenueModels, experiments by status, withResults"],
+    escalation: ["an experiment needs spending or external execution", "revenue assumptions have no recorded result behind them"],
+    quality: [...QUALITY_BASE, "revenue figures are assumptions unless a recorded result is cited", "never proposes contacting customers or spending: those need a person's approval"],
+  },
+  title: "GTM and revenue strategist",
+  description: "Reads the GTM plan, channels, revenue models and growth experiments of a venture and names what is unvalidated.",
+  tools: ["subject.read", "venture.gtm"],
+  delegatesTo: [],
+  subjects: ["venture"],
+  defaultCriteria: [{ kind: "tool_ok", tool: "venture.gtm" }],
+  defaultBudget: { maxToolCalls: 3, maxChildren: 0 },
+  plan: () => [tool("venture.gtm", "Read GTM plan, channels, revenue models and experiments")],
+  synthesize(_m, o) {
+    const g = o["venture.gtm"] ?? {};
+    const withResults = num(g.experimentsWithResults), experiments = num(g.experiments);
+    const followUps: FollowUp[] = [];
+    if (!g.hasPlan) followUps.push(fu("Draft a GTM plan", "No GTM plan is recorded for this venture."));
+    if (!num(g.revenueModels)) followUps.push(fu("Model revenue", "No revenue model is recorded. Add one with explicit assumptions."));
+    if (experiments && !withResults) followUps.push(fu("Record experiment results", `${experiments} growth experiment(s) have no recorded results; revenue assumptions remain unvalidated.`, "high"));
+    return {
+      result: { hasPlan: !!g.hasPlan, channels: num(g.channels), revenueModels: num(g.revenueModels), experiments, experimentsWithResults: withResults, byStatus: g.experimentsByStatus ?? {} },
+      summary: `GTM plan: ${g.hasPlan ? "recorded" : "missing"}; ${num(g.channels)} channel assessment(s); ${num(g.revenueModels)} revenue model(s); ${experiments} experiment(s), ${withResults} with results.`,
+      followUps, conflicts: [],
+      evidence: { basis: [`${withResults} experiment result(s)`], excluded: ["revenue model inputs (assumptions, not evidence)"] },
+    };
+  },
+};
+
+export const PROFILES: readonly AgentProfile[] = Object.freeze([validationLead, evidenceAuditor, competitorMapper, decisionAnalyst, productLead, gtmStrategist]);
 export const agentProfile = (key: string) => PROFILES.find((p) => p.key === key);
 /** Profiles a person may start a mission with (the others are reached by delegation too). */
 export const STARTABLE_PROFILES = PROFILES.map((p) => p.key);

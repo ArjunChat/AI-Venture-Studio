@@ -136,9 +136,18 @@ These are not security controls in the classic sense, but they are integrity req
   - Agents never act outside VentureOS. Sending email, paying, deploying and advertising are registered as `external` tools with no implementation: the service refuses to grant them (422) and the runtime escalates any plan that needs one.
   - Every tool call is checked against the mission's grants, the agent's capabilities and the **current** role of the person who queued it; every job attempt first gets an enforcement decision (`agent_mission`, needs `agent.run`).
   - Delegation only narrows (DB trigger): subset of the parent's tools, no larger budget, one level deeper (≤ 3), same subject, no agent re-receiving the same objective in its chain; children count against a CHECKed child budget.
-  - The AI budget of every mission is CHECKed to $0; missions make no model call.
+  - The AI budget of every mission is CHECKed to $0; rule-based missions make no model call (model reasoning: see Stage B).
   - People queue root missions and may cancel them; plans, results, steps, children and follow-ups are written only by the worker. The step trace and agent configuration versions are append-only.
   - Conflicting delegated results, unmet completion criteria, refused permissions and budget overruns are escalated to a person, never resolved silently. Follow-ups become pending `agent_tasks` for people.
+
+- **AI intelligence (Stage B, ADR-016):**
+  - The AI gateway is the only path to a model; it runs only on the worker. Every attempt — retries and fallbacks included — locks the organization, passes the existing pre-flight (emergency stop, agent enabled and not approval-gated, caps, known price, paid budget, hard limits), the usage limits and the mission budget, counting in-flight reservations at worst case, before the provider is called.
+  - The paid budget stays $0 by default and the mission budget is CHECKed to $0: only a $0-priced model can run. Unpriced models are refused; a call whose usage is not reported is recorded as `unknown` cost, never $0.
+  - Adapters never retry on their own (SDK retries off); timeouts abort the request.
+  - Provider keys are read from the server environment only. No API, page or log returns them (the overview shows configured yes/no and the endpoint host); no browser bundle references them. Prompts are not stored, only a hash.
+  - Records sent to a model are fenced as data and the system prompt forbids following instructions inside them. Model tool calls are validated against the tools offered; plans are checked by the same permission checks as rule-based plans, and refused plans fall back to rule-based ones.
+  - Model claims are grounded: unsupported "evidence-backed" claims are downgraded, simulated data never counts as a citation, market sizes, interviews and validation results without evidence are flagged.
+  - AI never certifies its own work: evaluations start `pending_review` (DB trigger) and only an admin, as themselves, accepts or rejects them, once, with audit. The invocation ledger is server-written and immutable.
 
 ## Secrets handling checklist
 

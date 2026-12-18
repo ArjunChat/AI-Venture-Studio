@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAuth } from "@/lib/auth/current";
 import { can } from "@/lib/auth/permissions";
 import { getMission } from "@/lib/services/agent-missions";
+import { listInvocations } from "@/lib/services/ai-intelligence";
+import { EXECUTION_LABELS, missionExecutionType } from "@/lib/ai/labels";
 import { formatDateTime } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -16,6 +18,12 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const ctx = await requireAuth();
   const { mission: m, steps, children, jobs } = await getMission(ctx, id);
+  const invocations = m.reasoningMode === "model" ? await listInvocations(ctx, { missionId: m.id, limit: 50 }) : [];
+  const review = invocations.find((i) => i.evaluationId);
+  const label = EXECUTION_LABELS[missionExecutionType(m.result, review?.verificationStatus)];
+  const r = m.result as { modelCalls?: number | null; costUsd?: number | null; costStatus?: string; executor?: string };
+  const aiCost = m.reasoningMode !== "model" ? "$0 (no model call)"
+    : r.costStatus === "unknown" ? `unknown (${r.modelCalls ?? 0} call(s))` : r.modelCalls != null ? `$${(r.costUsd ?? 0).toFixed(4)} (${r.modelCalls} call(s))` : "—";
   const canCancel = can(ctx.role, "agent.run") && !m.parentId && ["queued", "running", "awaiting_children"].includes(m.status);
   const conflicts = (Array.isArray(m.result.conflicts) ? m.result.conflicts : []) as { topic: string; positions: { agent: string; position: string }[] }[];
   const subject = m.opportunityId ? <Link href={`/opportunities/${m.opportunityId}`} className="underline">{m.opportunityTitle}</Link>
@@ -24,11 +32,16 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
   return (
     <div>
       <PageHeader eyebrow={m.parentId ? "Delegated mission" : "Agent mission"} title={m.objective}
-        description={<span className="inline-flex flex-wrap items-center gap-2"><MissionStatus status={m.status} /> {m.agentKey.replace(/_/g, " ")} · runtime v{m.runtimeVersion} · config v{m.configVersion} · depth {m.depth}</span>}
+        description={<span className="inline-flex flex-wrap items-center gap-2"><MissionStatus status={m.status} /> <span data-testid="execution-label"><Badge tone={label.tone}>{label.label}</Badge></span> {m.agentKey.replace(/_/g, " ")} · {m.reasoningMode === "model" ? "model reasoning" : "rule-based"} · runtime v{m.runtimeVersion} · config v{m.configVersion} · depth {m.depth}</span>}
         actions={canCancel ? <MessageActionButton action={cancelMissionAction.bind(null, m.id)} label="Cancel mission" pendingLabel="Cancelling…" /> : null} />
       {m.parentId ? <p className="mb-4 text-sm"><Link href={`/agents/missions/${m.parentId}`} className="underline">← Delegating mission</Link></p> : null}
       {m.status === "escalated" ? (
         <div data-testid="escalation"><Callout tone="warning" title="Escalated: a person must decide" className="mb-5">{m.escalationReason}</Callout></div>
+      ) : null}
+      {review && review.verificationStatus === "pending_review" ? (
+        <Callout tone="info" title="Model-backed result awaiting human review" className="mb-5">
+          A language model drafted this analysis. It is not verified until a person accepts it. <Link href={`/ai/invocations/${review.id}`} className="underline">Review the result and its quality checks</Link>.
+        </Callout>
       ) : null}
       {m.status === "failed" && m.error ? <Callout tone="danger" title="Failed" className="mb-5">{m.error}</Callout> : null}
       {["queued", "awaiting_children"].includes(m.status) ? (
@@ -92,7 +105,8 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
                 <KeyValue label="Tools granted">{m.permissions.join(", ") || "none"}</KeyValue>
                 <KeyValue label="Tool calls">{m.toolCallsUsed} / {m.maxToolCalls}</KeyValue>
                 <KeyValue label="Delegations">{m.childrenSpawned} / {m.maxChildren}</KeyValue>
-                <KeyValue label="AI cost">$0 (no model call)</KeyValue>
+                <KeyValue label="AI cost">{aiCost}</KeyValue>
+                <KeyValue label="Execution">{label.label}</KeyValue>
                 <KeyValue label="Queued">{formatDateTime(m.createdAt)}</KeyValue>
                 <KeyValue label="Finished">{m.finishedAt ? formatDateTime(m.finishedAt) : "—"}</KeyValue>
               </dl>

@@ -180,6 +180,18 @@ Migration `20261219000100_agent_operating_system`. **Not in the phone bundle**: 
 | `agent_config_versions` | Immutable agent configuration history | `agent_id`, `version` (unique per agent), `config`, `change_summary`, `created_by`. Written on every configuration change (admin) |
 | `agent_jobs` (altered) | Mission jobs on the worker | new `agent_mission_id`; exactly one of `venture_id` / `research_run_id` / `agent_mission_id`; mission jobs have no approval. `execution_decisions.action` adds `agent_mission` |
 
+### AI intelligence (Stage B)
+Migration `20261220000100_ai_intelligence`. **Not in the phone bundle**: apply with `npm run db:migrate`.
+
+| Table / change | Purpose | Key columns and guards |
+|---|---|---|
+| `ai_models` | Model catalog (model names are data) | `provider` (openai/anthropic/openai_compatible), `model_name` (no whitespace), `label`, `tier` (small/standard/large), `capabilities` ⊆ {json_output, tools, streaming, long_context, reasoning}, `context_window`, `max_output_tokens`, `latency`, `is_local`, `enabled` (default **false**); unique per org+provider+model. Price comes from `model_pricing` (latest `effective_from`); no price = refused. Admin write |
+| `ai_routing_rules` | Per-task routing | `task_type` (classification/extraction/planning/synthesis/strategy/quality_review, unique per org), `preferred_model_id`, `fallback_model_ids` (≤ 5), `max_attempts` 1–4, `timeout_ms` 1 000–300 000, `max_output_tokens`. Admin write |
+| `ai_usage_limits` | Calls / tokens / USD caps | `scope` (organization/venture/agent/mission; `scope_id` null only for organization), `period` (daily/monthly/total), at least one of `max_calls`, `max_tokens`, `max_cost_usd`. Admin write |
+| `ai_invocations` | Ledger of every model call attempt | `status` (reserved/succeeded/failed/refused/invalid_output; reserved ⇔ unfinished), `task_type`, `purpose`, provider/model, `served_model`, `attempt`, `chain_id`, mission/agent/venture/opportunity, token estimate and actuals, `estimated_cost_usd`, `computed_cost_usd`, `actual_cost_usd`, `cost_status` (none/estimated/computed/actual/unknown; refused ⇒ none; unknown ⇒ both costs NULL), `latency_ms`, `error_kind`, `preflight`, `routing`, validated `output` (≤ 200 kB), `request_hash` (no prompt stored). Guard: end users cannot write; finished rows are immutable; identity and estimate fixed at reservation. Select-only for members |
+| `ai_evaluations` | Quality result per model synthesis | `verdict` (pass/warn/fail), `dimensions` (nine), `grounding`, `verification_status` (pending_review/accepted/rejected), `reviewed_by`/`reviewed_at`, `review_note` (≥ 3 chars to reject). Guard: the server inserts only `pending_review`; only a person (admin, RLS) records accept/reject, as themselves (`auth.uid()`), once |
+| `agent_missions` (altered) | Reasoning mode | `reasoning_mode` (deterministic default / model), fixed once queued (trigger). `agent_mission_steps.step` adds `reasoning` |
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|

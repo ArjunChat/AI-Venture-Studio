@@ -57,6 +57,8 @@ test("agent missions", async ({ page }) => {
   // (The button and its message unmount once the page refreshes with the new state.)
   await page.click("button:has-text('Cancel mission')");
   await expect(page.getByRole("button", { name: "Cancel mission" })).toHaveCount(0);
+  // The button relabels to "Cancelling…" while pending: wait for the action to land before reloading.
+  await expect(page.getByRole("button", { name: /Cancel(ling)?/ })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("cancelled").first()).toBeVisible();
   expect((await (await page.request.get(`/api/v1/agent-missions/${missionId}`)).json()).data.mission.status).toBe("cancelled");

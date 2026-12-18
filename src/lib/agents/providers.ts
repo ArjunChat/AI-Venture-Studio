@@ -1,15 +1,16 @@
 import "server-only";
-import { getEnv } from "@/lib/config/env";
+import { providerAdapters } from "@/lib/ai/providers";
 import type { ModelProviderId } from "@/lib/domain/constants";
 
 /**
  * Provider-independent model interface. Agents depend on this, never on a
  * vendor SDK directly, so models can be swapped per agent.
  *
- * PHASE 1 STATUS: configuration detection only. No agent is implemented yet,
- * so `complete` is intentionally not wired to any network call — VentureOS
- * never consumes paid API credits in Phase 1. The orchestration runtime
- * (LangGraph, Python) will implement real calls; see services/agent-runtime.
+ * Legacy surface kept for the agent pages and pre-flight. Model calls go
+ * through the AI gateway (src/lib/services/ai-gateway), which runs the
+ * pre-flight, reserves budget and records every invocation; `complete` here
+ * stays unwired so nothing can bypass it. Configuration status comes from the
+ * provider registry (src/lib/ai/providers).
  */
 export interface CompletionRequest {
   model: string;
@@ -45,16 +46,16 @@ class UnwiredProvider implements ModelProvider {
     return this.configured();
   }
   async complete(): Promise<CompletionResult> {
-    throw new Error(`${this.label} completions are not wired in Phase 1. Implement in the agent runtime (see ROADMAP.md).`);
+    throw new Error(`${this.label} completions are not wired here: use the AI gateway, which enforces pre-flight and budgets.`);
   }
 }
 
 export function getProviders(): Record<ModelProviderId, ModelProvider> {
-  const env = getEnv();
+  const a = providerAdapters();
   return {
-    openai: new UnwiredProvider("openai", "OpenAI", () => !!env.OPENAI_API_KEY),
-    anthropic: new UnwiredProvider("anthropic", "Anthropic", () => !!env.ANTHROPIC_API_KEY),
-    openai_compatible: new UnwiredProvider("openai_compatible", "OpenAI-compatible", () => !!(env.OPENAI_COMPATIBLE_BASE_URL && env.OPENAI_COMPATIBLE_API_KEY)),
+    openai: new UnwiredProvider("openai", "OpenAI", () => a.openai.isConfigured()),
+    anthropic: new UnwiredProvider("anthropic", "Anthropic", () => a.anthropic.isConfigured()),
+    openai_compatible: new UnwiredProvider("openai_compatible", "OpenAI-compatible", () => a.openai_compatible.isConfigured()),
   };
 }
 

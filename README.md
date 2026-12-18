@@ -2,6 +2,8 @@
 
 An operating system for an AI-native venture studio. VentureOS takes a business opportunity from first capture, through research, evidence, scoring and a **human approval gate**, into a venture portfolio. It also keeps a registry of AI agents, their execution history, costs against a budget, and an append-only audit trail.
 
+> **Stage B (AI intelligence):** one AI gateway is the only path to a model, with OpenAI-compatible and Anthropic adapters, routing by task and capability with fallbacks, schema-validated output, timeouts, retries that each pass the budget pre-flight again, usage limits, and an invocation ledger that keeps unknown costs unknown. Missions can opt into model reasoning: model claims are grounded against evidence, scored on nine quality dimensions and wait for **human review**. The paid AI budget stays **$0**, so only a $0-priced local model can run; no paid API was called. Web discovery connectors are prepared but not implemented. See [ADR-016](docs/decisions/016-ai-gateway-and-model-reasoning.md) and `/ai` in the app.
+>
 > **Phase 3 (venture execution):** an approved venture gets a 16-section blueprint (missing sections stay missing), 11 product deliverables, a structured implementation package with static checks and tasks (no code is compiled or deployed), 7 operating documents, a launch readiness checklist that documents alone cannot complete, an agent job pipeline with retries and approval gates, and a portfolio execution dashboard that allocates nothing. All rule-based at $0. See [ADR-012](docs/decisions/012-venture-execution-rule-based-and-gated.md).
 >
 > **Phase 1.5 (cloud & capital efficiency):** AI spending controls with a **$0 paid-AI default**, a pre-flight check and emergency stop; a Funding Intelligence module that is honest about eligibility for an **unincorporated** studio; Supabase hardening, a safe PGlite→Postgres migration path and Vercel readiness. Nothing is deployed and nothing is purchased. See [DEPLOYMENT.md](DEPLOYMENT.md), [COST_STRATEGY.md](COST_STRATEGY.md) and [FUNDING_INTELLIGENCE_PLAN.md](FUNDING_INTELLIGENCE_PLAN.md).
@@ -64,6 +66,12 @@ npm start
 npm run typecheck; npm run lint; npm test
 npx playwright install chromium; npm run test:e2e
 py -m pytest -q services/agent-runtime        # instead of npm run test:python (which calls python3)
+
+# Optional, free: a local OpenAI-compatible model server for model reasoning.
+# Then add the model in the app (AI Intelligence), price it at $0 in Finance,
+# enable it, and enable the agent with per-run approval off.
+# $env:OPENAI_COMPATIBLE_BASE_URL = "http://localhost:11434/v1"
+# Remove-Item Env:OPENAI_COMPATIBLE_BASE_URL   # turn it off again
 
 # Remote Postgres / Supabase migrations: preview first, apply only with your approval
 $env:DATABASE_URL = "<your connection string>"

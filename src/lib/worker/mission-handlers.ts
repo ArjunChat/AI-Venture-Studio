@@ -21,6 +21,7 @@ import { agentProfile, toolSpec } from "@/lib/agents/registry";
 import { recordClosingSteps, runMission, RUNTIME_VERSION, type ChildOutcome, type Criterion, type FollowUp, type MissionOutcome, type MissionView, type PlannedCall, type RuntimeEnv } from "@/lib/agents/runtime";
 import { runTool } from "@/lib/agents/tools";
 import { enqueueMissionJob } from "@/lib/agents/queue";
+import { makeReasoningEnv } from "@/lib/agents/model-reasoning";
 import { HandlerFailure, type HandlerResult } from "./handlers";
 import type { ClaimedJob } from "./queue";
 
@@ -33,11 +34,12 @@ interface MissionRow {
   id: string; organizationId: string; parentId: string | null; rootId: string | null; depth: number; agentKey: string; objective: string;
   opportunityId: string | null; ventureId: string | null; status: string; permissions: string[]; criteria: Criterion[];
   maxToolCalls: number; maxChildren: number; childrenSpawned: number; plan: PlannedCall[]; result: Record<string, unknown>; createdBy: string | null; configVersion: number;
+  reasoningMode: "deterministic" | "model";
 }
 
 const MISSION_COLUMNS = `id, organization_id as "organizationId", parent_id as "parentId", root_id as "rootId", depth, agent_key as "agentKey", objective,
   opportunity_id as "opportunityId", venture_id as "ventureId", status, permissions, completion_criteria as criteria, max_tool_calls as "maxToolCalls",
-  max_children as "maxChildren", children_spawned as "childrenSpawned", plan, result, created_by as "createdBy", config_version as "configVersion"`;
+  max_children as "maxChildren", children_spawned as "childrenSpawned", plan, result, created_by as "createdBy", config_version as "configVersion", reasoning_mode as "reasoningMode"`;
 
 async function loadMission(tx: Queryable, id: string, orgId: string): Promise<MissionRow | undefined> {
   return (await tx.query<MissionRow>(`select ${MISSION_COLUMNS} from public.agent_missions where id = $1 and organization_id = $2`, [id, orgId]))[0];
@@ -116,10 +118,10 @@ export async function runMissionStep(ctx: AuthContext, job: ClaimedJob, signal: 
         const child = agentProfile(req.agent)!;
         const row = (await tx.query<{ id: string }>(
           `insert into public.agent_missions (organization_id, parent_id, root_id, depth, agent_key, runtime_version, config_version, objective, opportunity_id, venture_id,
-                                              permissions, completion_criteria, max_tool_calls, max_children, created_by)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,0,$14) returning id`,
+                                              permissions, completion_criteria, max_tool_calls, max_children, created_by, reasoning_mode)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,0,$14,$15) returning id`,
           [m.organizationId, m.id, m.rootId ?? m.id, m.depth + 1, req.agent, child.version, m.configVersion, req.objective.slice(0, 2000), m.opportunityId, m.ventureId,
-            req.tools, JSON.stringify(req.criteria), req.maxToolCalls, m.createdBy]))[0];
+            req.tools, JSON.stringify(req.criteria), req.maxToolCalls, m.createdBy, m.reasoningMode]))[0];
         await enqueueMissionJob(tx, { id: row.id, organizationId: m.organizationId, agentKey: req.agent, createdBy: m.createdBy }, "agent_mission");
         return row.id;
       });
@@ -133,12 +135,17 @@ export async function runMissionStep(ctx: AuthContext, job: ClaimedJob, signal: 
         `insert into public.agent_mission_steps (organization_id, mission_id, attempt, seq, step, status, tool_key, summary, detail) values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
         [m.organizationId, m.id, attempt, n, step, status, toolKey ?? null, (summary || "—").slice(0, 1000), JSON.stringify(detail)]));
     },
+    // Model reasoning only when the mission was queued for it; every call goes through the AI gateway.
+    reasoning: m.reasoningMode === "model"
+      ? makeReasoningEnv({ orgId: m.organizationId, actorId: m.createdBy, missionId: m.id, agentKey: m.agentKey, scope, run: svc, signal })
+      : undefined,
   };
 
   const view: MissionView = {
     id: m.id, agentKey: m.agentKey, objective: m.objective, depth: m.depth, permissions: m.permissions, criteria: m.criteria,
     maxToolCalls: m.maxToolCalls, maxChildren: m.maxChildren, childrenSpawned: m.childrenSpawned, plan: m.plan,
     outputs: (m.result.outputs ?? {}) as Record<string, Record<string, unknown>>,
+    reasoningMode: m.reasoningMode,
   };
 
   const lastAttempt = job.attempts >= job.maxAttempts;
@@ -165,7 +172,17 @@ export async function runMissionStep(ctx: AuthContext, job: ClaimedJob, signal: 
 /** Persists the outcome; returns the number of follow-up tasks created. */
 async function finish(m: MissionRow, o: MissionOutcome, ctx: AuthContext): Promise<number> {
   return svc(async (tx) => {
-    const result = { ...o.result, outputs: o.outputs };
+    const result: Record<string, unknown> = { ...o.result, outputs: o.outputs };
+    if (m.reasoningMode === "model" && o.status !== "awaiting_children") {
+      // Model usage from the ledger. Unknown cost stays unknown (null), never 0.
+      const u = (await tx.query<{ calls: number; unknown: number; cost: number }>(
+        `select count(*) filter (where status <> 'refused')::int as calls, count(*) filter (where cost_status = 'unknown')::int as unknown,
+                coalesce(sum(coalesce(actual_cost_usd, computed_cost_usd)), 0)::float8 as cost
+           from public.ai_invocations where agent_mission_id = $1`, [m.id]))[0];
+      result.modelCalls = u.calls;
+      result.costUsd = u.unknown ? null : u.cost;
+      result.costStatus = u.unknown ? "unknown" : u.calls ? "computed" : "none";
+    }
     if (o.status === "awaiting_children") {
       const r = await tx.query(
         `update public.agent_missions set status = 'awaiting_children', plan = $2::jsonb, result = $3::jsonb, tool_calls_used = greatest(tool_calls_used, $4)

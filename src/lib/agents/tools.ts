@@ -21,6 +21,34 @@ async function opportunityOf(tx: Queryable, s: ToolScope): Promise<string | null
   return r[0]?.id ?? null;
 }
 
+async function ventureOf(tx: Queryable, s: ToolScope): Promise<string | null> {
+  if (s.ventureId) return s.ventureId;
+  if (!s.opportunityId) return null;
+  const r = await tx.query<{ id: string }>(`select id from public.ventures where opportunity_id = $1 and organization_id = $2 order by created_at limit 1`, [s.opportunityId, s.orgId]);
+  return r[0]?.id ?? null;
+}
+
+/**
+ * Evidence index for grounding model reasoning: the records a model may cite,
+ * each with a stable reference. Simulated findings are listed (so a citation
+ * of one can be caught) but flagged.
+ */
+export async function evidenceIndex(tx: Queryable, s: ToolScope) {
+  const opp = await opportunityOf(tx, s);
+  const ev = opp ? await tx.query<{ id: string; title: string; status: string; sourced: boolean }>(
+    `select id, title, evidence_status as status, source_url is not null as sourced from public.opportunity_evidence
+      where organization_id = $1 and opportunity_id = $2 order by collected_at desc, id limit 40`, [s.orgId, opp]) : [];
+  const fi = await tx.query<{ id: string; title: string; status: string; sourced: boolean; simulated: boolean }>(
+    `select f.id, left(f.statement, 200) as title, f.classification as status, f.source_url is not null as sourced, f.simulated
+       from public.research_findings f join public.research_runs r on r.id = f.run_id
+      where f.organization_id = $1 and (($2::uuid is not null and (f.opportunity_id = $2 or r.opportunity_id = $2)) or ($3::uuid is not null and r.venture_id = $3))
+      order by f.collected_at desc, f.id limit 40`, [s.orgId, opp, s.ventureId]);
+  return [
+    ...ev.map((e) => ({ ref: `evidence:${e.id}`, kind: "evidence" as const, title: e.title, status: e.status, sourced: e.sourced, simulated: false })),
+    ...fi.map((f) => ({ ref: `finding:${f.id}`, kind: "finding" as const, title: f.title, status: f.status, sourced: f.sourced, simulated: f.simulated })),
+  ];
+}
+
 const IMPLS: Record<string, ToolImpl> = {
   async "subject.read"(tx, s) {
     if (s.opportunityId) {
@@ -63,6 +91,30 @@ const IMPLS: Record<string, ToolImpl> = {
         order by p.name limit 50`, [s.orgId, s.opportunityId, s.ventureId]);
     const seen = new Set<string>();
     return { competitors: rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))) };
+  },
+
+  async "venture.product"(tx, s) {
+    const v = await ventureOf(tx, s);
+    if (!v) return { projects: 0, tasksTotal: 0, tasksDone: 0, blocked: 0, launchReady: null, launchScore: null, note: "No venture linked" };
+    const t = (await tx.query<{ projects: number; total: number; done: number; blocked: number }>(
+      `select (select count(*)::int from public.venture_projects where organization_id = $1 and venture_id = $2) as projects,
+              count(*)::int as total, count(*) filter (where status = 'done')::int as done, count(*) filter (where status = 'blocked')::int as blocked
+         from public.project_tasks where organization_id = $1 and venture_id = $2 and status <> 'cancelled'`, [s.orgId, v]))[0];
+    const l = (await tx.query<{ launchReady: boolean; score: number }>(
+      `select launch_ready as "launchReady", score::float8 as score from public.launch_assessments where organization_id = $1 and venture_id = $2 order by version desc limit 1`, [s.orgId, v]))[0];
+    return { projects: t.projects, tasksTotal: t.total, tasksDone: t.done, blocked: t.blocked, launchReady: l?.launchReady ?? null, launchScore: l?.score ?? null };
+  },
+
+  async "venture.gtm"(tx, s) {
+    const v = await ventureOf(tx, s);
+    if (!v) return { hasPlan: false, channels: 0, revenueModels: 0, experiments: 0, experimentsWithResults: 0, experimentsByStatus: {}, note: "No venture linked" };
+    const r = (await tx.query<{ hasPlan: boolean; channels: number; revenueModels: number }>(
+      `select exists (select 1 from public.gtm_plans where organization_id = $1 and venture_id = $2) as "hasPlan",
+              (select count(*)::int from public.channel_assessments where organization_id = $1 and venture_id = $2) as channels,
+              (select count(*)::int from public.revenue_models where organization_id = $1 and venture_id = $2) as "revenueModels"`, [s.orgId, v]))[0];
+    const e = await tx.query<{ status: string; n: number; results: number }>(
+      `select status, count(*)::int as n, count(results)::int as results from public.growth_experiments where organization_id = $1 and venture_id = $2 group by status`, [s.orgId, v]);
+    return { ...r, experiments: e.reduce((a, x) => a + x.n, 0), experimentsWithResults: e.reduce((a, x) => a + x.results, 0), experimentsByStatus: Object.fromEntries(e.map((x) => [x.status, x.n])) };
   },
 
   async "decision.recommend"(tx, s) {

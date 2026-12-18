@@ -39,7 +39,8 @@ test("core venture workflow", async ({ page }) => {
   await page.click("text=Verified fact");
   await page.fill("input[name=title]", "Forum thread describing reconciliation pain");
   await page.click("button:has-text('Save evidence')");
-  await expect(page.getByText("A verified fact must cite a source URL")).toBeVisible();
+  // The validation error (role=alert), not the explanatory callout that shares its wording.
+  await expect(page.getByRole("alert").filter({ hasText: "A verified fact must cite a source URL" })).toBeVisible();
   // The form re-renders once the failed action settles; fill after that.
   await page.waitForLoadState("networkidle");
   const url = page.locator("input[name=sourceUrl]");

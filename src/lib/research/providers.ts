@@ -127,7 +127,7 @@ export class SeedUrlProvider implements SearchProvider {
 /** Search APIs a future phase could use. Listed so the UI is honest about what is NOT active. */
 export const EXTERNAL_SEARCH_PROVIDERS = [
   { id: "web_search_api", label: "Web search API", paid: true, status: "not_configured" as const, reason: "Not implemented or activated: needs explicit authorization, an API key and the provider's terms; may be paid." },
-  { id: "live_model_analysis", label: "Model-based research analysis", paid: true, status: "not_configured" as const, reason: "Blocked by the $0 AI spending limit; the rule-based analyzer is used instead." },
+  { id: "live_model_analysis", label: "Model-based research analysis", paid: true, status: "not_configured" as const, reason: "Research runs use the rule-based analyzer. Model analysis exists only for agent missions, through the AI gateway, and is refused unless a model is configured and within the AI budget ($0 by default)." },
 ];
 
 export function isPublicHttpUrlSyntax(u: string): boolean {

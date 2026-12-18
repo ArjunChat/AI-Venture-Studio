@@ -25,6 +25,8 @@ const startSchema = z.object({
   tools: z.unknown().optional().transform((v) => (Array.isArray(v) ? v : v ? [v] : []).map(String)),
   maxToolCalls: z.coerce.number().int().min(1).max(50).optional(),
   idempotencyKey: z.string().trim().regex(/^[A-Za-z0-9._:-]{8,120}$/).optional().or(z.literal("")).transform((v) => v || null),
+  /** "model" asks for model reasoning through the AI gateway; it falls back to rule-based when refused. */
+  reasoningMode: z.enum(["deterministic", "model"]).optional().or(z.literal("")).transform((v) => v || "deterministic"),
 });
 
 export interface MissionRow {
@@ -33,14 +35,14 @@ export interface MissionRow {
   permissions: string[]; maxToolCalls: number; maxChildren: number; toolCallsUsed: number; childrenSpawned: number;
   report: string | null; escalationReason: string | null; error: string | null; followUps: FollowUp[];
   result: Record<string, unknown>; evaluation: { met?: boolean; criteria?: { ok: boolean; detail: string }[] }; plan: PlannedCall[];
-  runtimeVersion: number; configVersion: number; createdByName: string | null; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
+  runtimeVersion: number; configVersion: number; reasoningMode: "deterministic" | "model"; createdByName: string | null; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
 }
 
 const COLUMNS = `m.id, m.parent_id as "parentId", m.root_id as "rootId", m.depth, m.agent_key as "agentKey", m.objective, m.status,
   m.opportunity_id as "opportunityId", o.title as "opportunityTitle", m.venture_id as "ventureId", v.name as "ventureName",
   m.permissions, m.max_tool_calls as "maxToolCalls", m.max_children as "maxChildren", m.tool_calls_used as "toolCallsUsed", m.children_spawned as "childrenSpawned",
   m.report, m.escalation_reason as "escalationReason", m.error, m.follow_ups as "followUps", m.result, m.evaluation, m.plan,
-  m.runtime_version as "runtimeVersion", m.config_version as "configVersion", coalesce(u.full_name, u.email) as "createdByName",
+  m.runtime_version as "runtimeVersion", m.config_version as "configVersion", m.reasoning_mode as "reasoningMode", coalesce(u.full_name, u.email) as "createdByName",
   m.created_at as "createdAt", m.started_at as "startedAt", m.finished_at as "finishedAt"`;
 const FROM = `from public.agent_missions m left join public.opportunities o on o.id = m.opportunity_id
   left join public.ventures v on v.id = m.venture_id left join public.users u on u.id = m.created_by`;
@@ -73,7 +75,7 @@ export async function startMission(ctx: AuthContext, input: unknown): Promise<{ 
   // A coordinator's delegates need every tool they use: grant the union the plan may delegate.
   const permissions = requested;
   const maxToolCalls = Math.min(d.maxToolCalls ?? profile.defaultBudget.maxToolCalls, 50);
-  const key = d.idempotencyKey ?? `auto:${createHash("sha256").update(JSON.stringify([ctx.userId, d.agentKey, d.objective.toLowerCase(), d.subject, permissions, Math.floor(Date.now() / 60_000)])).digest("hex").slice(0, 40)}`;
+  const key = d.idempotencyKey ?? `auto:${createHash("sha256").update(JSON.stringify([ctx.userId, d.agentKey, d.objective.toLowerCase(), d.subject, permissions, d.reasoningMode, Math.floor(Date.now() / 60_000)])).digest("hex").slice(0, 40)}`;
 
   return asUser(ctx, async (tx) => {
     const existing = await one<{ id: string }>(tx, `select id from public.agent_missions where organization_id = $1 and idempotency_key = $2`, [ctx.orgId, key]);
@@ -83,14 +85,14 @@ export async function startMission(ctx: AuthContext, input: unknown): Promise<{ 
     const configVersion = await latestConfigVersion(tx, ctx.orgId, d.agentKey);
     const m = await one<{ id: string }>(tx,
       `insert into public.agent_missions (organization_id, agent_key, runtime_version, config_version, objective, opportunity_id, venture_id, permissions, completion_criteria,
-                                          max_tool_calls, max_children, idempotency_key, created_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13) returning id`,
+                                          max_tool_calls, max_children, idempotency_key, created_by, reasoning_mode)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14) returning id`,
       [ctx.orgId, d.agentKey, profile.version, configVersion, d.objective, type === "opportunity" ? subjectId : null, type === "venture" ? subjectId : null,
-        permissions, JSON.stringify(profile.defaultCriteria), maxToolCalls, profile.defaultBudget.maxChildren, key, ctx.userId]);
+        permissions, JSON.stringify(profile.defaultCriteria), maxToolCalls, profile.defaultBudget.maxChildren, key, ctx.userId, d.reasoningMode]);
     // Jobs are written by the queue's trusted path; RLS allows analysts to insert jobs in their organization.
     await enqueueMissionJob(tx, { id: m!.id, organizationId: ctx.orgId, agentKey: d.agentKey, createdBy: ctx.userId }, "agent_mission");
     await audit(tx, ctx, { action: "agent.mission_queued", entityType: "agent_mission", entityId: m!.id,
-      summary: `Queued ${profile.title} mission: ${d.objective.slice(0, 200)}`, metadata: { agentKey: d.agentKey, tools: permissions, maxToolCalls } });
+      summary: `Queued ${profile.title} mission: ${d.objective.slice(0, 200)}`, metadata: { agentKey: d.agentKey, tools: permissions, maxToolCalls, reasoningMode: d.reasoningMode } });
     return { missionId: m!.id, created: true };
   });
 }
@@ -151,18 +153,25 @@ export async function agentOsOverview(ctx: AuthContext) {
             max(created_at) as "lastAt"
        from public.agent_missions where organization_id = $1 and created_at >= now() - interval '30 days' group by agent_key`, [ctx.orgId]));
   const byKey = new Map(health.map((h) => [h.agentKey, h]));
+  // Model cost of missions in the last 30 days from the invocation ledger; null when any cost is unknown.
+  const ai = (await asUser(ctx, (tx) => tx.query<{ calls: number; unknown: number; cost: number }>(
+    `select count(*) filter (where status <> 'refused')::int as calls, count(*) filter (where cost_status = 'unknown')::int as unknown,
+            coalesce(sum(coalesce(actual_cost_usd, computed_cost_usd)), 0)::float8 as cost
+       from public.ai_invocations where organization_id = $1 and agent_mission_id is not null and created_at >= now() - interval '30 days'`, [ctx.orgId])))[0];
   return {
     runtimeVersion: RUNTIME_VERSION,
     maxDepth: MAX_DEPTH,
     contract: CONTRACT_STEPS,
-    executor: "rule_based" as const,
-    aiCostUsd: 0,
+    /** Rule-based by default; missions queued with reasoning "model" go through the AI gateway (refused unless a model is configured and within budget). */
+    executor: "rule_based_default" as const,
+    modelCalls: ai.calls,
+    aiCostUsd: ai.unknown ? null : ai.cost,
     tools: TOOLS.map((t) => ({ key: t.key, label: t.label, description: t.description, effect: t.effect, requires: t.requires, grantable: t.effect !== "external" })),
     agents: PROFILES.map((p) => {
       const h = byKey.get(p.key);
       const finished = h ? h.succeeded + h.escalated + h.failed : 0;
       return {
-        key: p.key, title: p.title, version: p.version, description: p.description, tools: p.tools, delegatesTo: p.delegatesTo, subjects: p.subjects,
+        key: p.key, title: p.title, version: p.version, description: p.description, contract: p.contract, tools: p.tools, delegatesTo: p.delegatesTo, subjects: p.subjects,
         budget: p.defaultBudget, criteria: p.defaultCriteria, grantable: grantableTools(ctx.role, p.key),
         health: { total: h?.total ?? 0, active: h?.active ?? 0, succeeded: h?.succeeded ?? 0, escalated: h?.escalated ?? 0, failed: h?.failed ?? 0,
           failureRate: finished ? (h!.failed / finished) : null, avgSeconds: h?.avgSeconds ?? null, lastAt: h?.lastAt ?? null,

@@ -1,6 +1,6 @@
 export type NavIcon =
   | "overview" | "pipeline" | "research" | "evidence" | "scoring" | "portfolio" | "agents" | "runs" | "operations"
-  | "approvals" | "finance" | "funding" | "audit" | "settings" | "intelligence";
+  | "approvals" | "finance" | "funding" | "audit" | "settings" | "intelligence" | "ai";
 
 export interface NavItem {
   href: string;
@@ -33,6 +33,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Agent Operations",
     items: [
       { href: "/agents", label: "Agent Command Center", icon: "agents", match: ["/agents"] },
+      { href: "/ai", label: "AI Intelligence", icon: "ai", match: ["/ai"] },
       { href: "/runs", label: "Execution History", icon: "runs" },
       { href: "/operations", label: "Execution Operations", icon: "operations", match: ["/operations"] },
     ],

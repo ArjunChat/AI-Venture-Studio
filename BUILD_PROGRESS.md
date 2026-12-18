@@ -1,6 +1,6 @@
 # VentureOS — Build Progress
 
-_Last updated: 2026-12-18 (Stage A: agent operating system) · branch `claude/upbeat-heisenberg-4jsrzq`_
+_Last updated: 2026-12-18 (Stage B: AI intelligence and model orchestration) · branch `claude/upbeat-heisenberg-4jsrzq`_
 
 ## Summary
 
@@ -400,3 +400,35 @@ The first stage of the master transformation spec (Part 2) is committed and push
 - Windows (PowerShell) commands are in README.md.
 - No model or paid API was called and no external page was fetched. Nothing was deployed, sent or bought.
 
+
+
+## Stage B stopping point — AI intelligence and model orchestration (2026-12-18)
+Committed and pushed to `claude/upbeat-heisenberg-4jsrzq` (see ADR-016).
+
+- **Model-ready (built and tested with mocked providers; no real model was called):**
+  - the AI gateway, the only path to a model;
+  - OpenAI-compatible and Anthropic adapters;
+  - the task router with fallbacks and circuit breaker;
+  - structured-output and tool-call validation;
+  - timeouts, and retries as new budget-checked invocations;
+  - usage limits and the invocation ledger;
+  - model planning and synthesis for missions, with grounding, nine-dimension quality and human review;
+  - the AI Intelligence UI (`/ai`) and REST (`/api/v1/ai/*`).
+- **Genuinely model-backed today:** nothing by default. The paid budget is $0 and the mission budget is CHECKed to $0, so a model runs only if an admin adds a model priced at $0 (for example a local OpenAI-compatible server) and enables the agent with per-run approval off.
+- **Still deterministic:** every agent's default path; all Phase 2–4 analyses; research runs; the decision engine. Model mode falls back to these when refused.
+- **Agents with contracts (6):**
+  - validation lead;
+  - evidence auditor (Market Research);
+  - competitor mapper;
+  - decision analyst (Opportunity Evaluation);
+  - product development lead (new);
+  - GTM and revenue strategist (new).
+- **Stage C prepared, not operational:** the connector registry (web, news, forum and registry connectors are `not_implemented`), discovery job readiness, and dedupe, entity resolution, reliability, clustering and refresh primitives.
+- **One more runner migration:** `20261220000100_ai_intelligence`. Apply it after the 8 parts with `npm run db:migrate`, then `-- --yes` with your approval. The phone parts are byte-identical, and nothing was applied to live Supabase.
+- **Verified:**
+  - tsc, lint and build are clean;
+  - vitest: 533 passed, 3 skipped (Postgres-only suites, run separately on PG16) (new: 20 AI-layer unit tests, 12 discovery/contract/runtime unit tests, 27 gateway/mission integration tests, 1 real-Postgres concurrency test);
+  - E2E: 10/10 on PGlite and on PostgreSQL 16. Two existing specs had timing races that showed up on PG16 (reloading before the cancel action landed; a locator that also matched the explanatory callout). Their waits and locators are now more precise; no assertion was removed;
+  - the migration applies on PG16 both clean and after the 8 phone parts;
+  - `worker-postgres` and `ai-gateway-postgres` pass on PG16: 12 parallel calls under a $0.35 budget allow exactly 3.
+- No model, paid API or external service was called. Nothing was deployed, purchased or sent.

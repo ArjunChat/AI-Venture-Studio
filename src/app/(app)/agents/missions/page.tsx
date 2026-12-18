@@ -94,6 +94,15 @@ export default async function MissionsPage() {
                     <Badge tone={a.health.status === "healthy" ? "green" : a.health.status === "degraded" ? "red" : "neutral"} dot>{a.health.status}</Badge>
                   </div>
                   <p className="mt-1 text-xs text-ink-subtle">Tools: {a.tools.join(", ")}{a.delegatesTo.length ? ` · delegates to ${a.delegatesTo.join(", ")}` : ""}</p>
+                  <details className="mt-1 text-xs text-ink-muted" data-testid={`contract-${a.key}`}>
+                    <summary className="cursor-pointer text-ink-subtle">Contract: {a.contract.objective}</summary>
+                    <dl className="mt-2 space-y-1">
+                      <div><dt className="inline font-medium text-ink">Input: </dt><dd className="inline">{a.contract.inputContract.join("; ")}</dd></div>
+                      <div><dt className="inline font-medium text-ink">Output: </dt><dd className="inline">{a.contract.outputSchema.join("; ")}</dd></div>
+                      <div><dt className="inline font-medium text-ink">Escalates when: </dt><dd className="inline">{a.contract.escalation.join("; ")}</dd></div>
+                      <div><dt className="inline font-medium text-ink">Quality: </dt><dd className="inline">{a.contract.quality.join("; ")}</dd></div>
+                    </dl>
+                  </details>
                   <p className="mt-1 text-xs text-ink-subtle">{a.health.total} mission(s): {a.health.succeeded} succeeded, {a.health.escalated} escalated, {a.health.failed} failed{a.health.avgSeconds != null ? ` · avg ${a.health.avgSeconds.toFixed(1)}s` : ""}</p>
                 </div>
               ))}
