@@ -16,7 +16,7 @@ import { canTransition, onJobFailure, DEFAULT_RETRY, resolveJobs, type JobState,
 import { recoverStale, type WorkerStatus } from "@/lib/execution/worker-policy";
 
 export interface ClaimedJob {
-  id: string; organizationId: string; ventureId: string | null; researchRunId: string | null; pipelineId: string; stepKey: string; agentKey: string; label: string;
+  id: string; organizationId: string; ventureId: string | null; researchRunId: string | null; agentMissionId: string | null; pipelineId: string; stepKey: string; agentKey: string; label: string;
   executor: "rule_based" | "live_model"; requiresApproval: boolean; approvalId: string | null; attempts: number; maxAttempts: number;
   timeoutSeconds: number; createdBy: string | null; startedAt: Date;
 }
@@ -152,7 +152,7 @@ export async function resolveWorkerPipelines(now = new Date()): Promise<number> 
 // ---------------------------------------------------------------------------
 // Claiming
 // ---------------------------------------------------------------------------
-const CLAIMED_COLUMNS = `id, organization_id as "organizationId", venture_id as "ventureId", research_run_id as "researchRunId", pipeline_id as "pipelineId", step_key as "stepKey", agent_key as "agentKey",
+const CLAIMED_COLUMNS = `id, organization_id as "organizationId", venture_id as "ventureId", research_run_id as "researchRunId", agent_mission_id as "agentMissionId", pipeline_id as "pipelineId", step_key as "stepKey", agent_key as "agentKey",
   label, executor, requires_approval as "requiresApproval", approval_id as "approvalId", attempts, max_attempts as "maxAttempts",
   timeout_seconds as "timeoutSeconds", created_by as "createdBy", started_at as "startedAt"`;
 

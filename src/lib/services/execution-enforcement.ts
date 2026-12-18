@@ -17,9 +17,10 @@ import { one, type Queryable } from "./base";
 
 export interface DecisionRequest {
   orgId: string;
-  /** Exactly one of ventureId / researchRunId: the boundary the job belongs to. */
+  /** Exactly one of ventureId / researchRunId / agentMissionId: the boundary the job belongs to. */
   ventureId: string | null;
   researchRunId?: string | null;
+  agentMissionId?: string | null;
   jobId: string;
   action: ExecutionAction;
   executor: ExecutorKind;
@@ -43,7 +44,9 @@ export async function decideExecution(tx: Queryable, req: DecisionRequest): Prom
     ? await one<{ organizationId: string }>(tx, `select organization_id as "organizationId" from public.ventures where id = $1`, [req.ventureId])
     : req.researchRunId
       ? await one<{ organizationId: string }>(tx, `select organization_id as "organizationId" from public.research_runs where id = $1`, [req.researchRunId])
-      : null;
+      : req.agentMissionId
+        ? await one<{ organizationId: string }>(tx, `select organization_id as "organizationId" from public.agent_missions where id = $1`, [req.agentMissionId])
+        : null;
   const policy = await one<{ emergencyStop: boolean; paid: string }>(tx,
     `select emergency_stop as "emergencyStop", paid_monthly_budget_usd::text as paid from public.ai_execution_policies where organization_id = $1`, [req.orgId]);
   const counts = await one<{ running: number; sandboxToday: number }>(tx,

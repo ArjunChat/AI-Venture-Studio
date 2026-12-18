@@ -44,6 +44,36 @@ npm run test:python      # agent-runtime scaffold (pytest)
 
 For `test:e2e`, Playwright's Chromium must be installed (`npx playwright install chromium`), or set `PW_CHROMIUM_PATH` to an existing Chromium binary.
 
+### Windows (PowerShell)
+
+The same npm scripts work in PowerShell. Only the environment-variable syntax differs. These steps were written for Windows but not run on it here (this repository is tested on Linux).
+
+```powershell
+npm install
+npm run dev                                   # http://localhost:3000
+
+# Background worker (research runs, agent missions), in a second terminal:
+npm run worker
+
+# Production build with a fresh session secret:
+npm run build
+$env:SESSION_SECRET = -join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })
+npm start
+
+# Tests
+npm run typecheck; npm run lint; npm test
+npx playwright install chromium; npm run test:e2e
+py -m pytest -q services/agent-runtime        # instead of npm run test:python (which calls python3)
+
+# Remote Postgres / Supabase migrations: preview first, apply only with your approval
+$env:DATABASE_URL = "<your connection string>"
+npm run db:status
+npm run db:migrate                            # dry run: lists what would be applied
+# npm run db:migrate -- --yes                 # applies (only after you approve)
+```
+
+The code sandbox needs Linux namespaces. On Windows (and macOS) sandbox builds are refused with a recorded reason, while research runs and agent missions still run on the worker. Run the worker under WSL 2 or on a Linux host to get sandboxed builds.
+
 ## Configuration
 
 Everything is optional; see [.env.example](.env.example) (placeholders only). Copy it to `.env.local`.

@@ -23,9 +23,10 @@ import {
   releaseJob, resolveWorkerPipelines, stopWorker, type ClaimedJob, type Finish,
 } from "./queue";
 import { actorContext, HandlerFailure, runPipelineStep, runSandboxBuild, type HandlerResult } from "./handlers";
+import { runMissionStep } from "./mission-handlers";
 import { runResearchStep } from "./research-handlers";
 
-export const WORKER_VERSION = "4.0.0";
+export const WORKER_VERSION = "5.0.0";
 
 interface InFlight { job: ClaimedJob; controller: AbortController; promise: Promise<void>; startedAt: number }
 
@@ -103,7 +104,7 @@ export class Worker {
   private async refuseLive() {
     for (const job of await readyLiveJobs()) {
       await (await getDb()).withService(async (tx) => {
-        const d = await decideExecution(tx, { orgId: job.organizationId, ventureId: job.ventureId, researchRunId: job.researchRunId, jobId: job.id, action: job.researchRunId ? "research_step" : "pipeline_step", executor: job.executor, actorUserId: job.createdBy, requiresApproval: job.requiresApproval, approvalId: job.approvalId, decidedBy: `worker:${this.id}` });
+        const d = await decideExecution(tx, { orgId: job.organizationId, ventureId: job.ventureId, researchRunId: job.researchRunId, agentMissionId: job.agentMissionId, jobId: job.id, action: job.agentMissionId ? "agent_mission" : job.researchRunId ? "research_step" : "pipeline_step", executor: job.executor, actorUserId: job.createdBy, requiresApproval: job.requiresApproval, approvalId: job.approvalId, decidedBy: `worker:${this.id}` });
         const r = await tx.query(`update public.agent_jobs set state = 'failed', last_error = $2, finished_at = now() where id = $1 and state = 'ready' returning id`, [job.id, d.reason.slice(0, 4000)]);
         if (r.length) {
           await tx.query(`insert into public.agent_job_events (organization_id, job_id, venture_id, from_state, to_state, message, data, actor_id) values ($1,$2,$3,'ready','failed',$4,$5::jsonb,null)`,
@@ -129,11 +130,13 @@ export class Worker {
     const db = await getDb();
     const isBuild = job.stepKey === "sandbox_build";
     const isResearch = job.researchRunId != null;
+    const isMission = job.agentMissionId != null;
     const sandbox = isBuild ? (this.sandbox ?? (this.sandbox = await selectSandboxProvider())) : undefined;
 
     // 1. Enforcement, before any work. Recorded in execution_decisions + audit_logs.
     const decision = await db.withService((tx) => decideExecution(tx, {
-      orgId: job.organizationId, ventureId: job.ventureId, researchRunId: job.researchRunId, jobId: job.id, action: isBuild ? "sandbox_build" : isResearch ? "research_step" : "pipeline_step", executor: job.executor,
+      orgId: job.organizationId, ventureId: job.ventureId, researchRunId: job.researchRunId, agentMissionId: job.agentMissionId, jobId: job.id,
+      action: isBuild ? "sandbox_build" : isResearch ? "research_step" : isMission ? "agent_mission" : "pipeline_step", executor: job.executor,
       actorUserId: job.createdBy, requiresApproval: job.requiresApproval, approvalId: job.approvalId, decidedBy: `worker:${this.id}`, sandbox: sandbox?.availability,
     }));
     if (!decision.allowed) {
@@ -164,6 +167,7 @@ export class Worker {
         const ctx = await actorContext(job);
         if (!ctx) throw new HandlerFailure("The person who queued this job is no longer a member", false);
         if (isResearch) return runResearchStep(ctx, job, controller.signal);
+        if (isMission) return runMissionStep(ctx, job, controller.signal);
         return runPipelineStep(ctx, job);
       })();
       const r = await Promise.race([work, timeout]);

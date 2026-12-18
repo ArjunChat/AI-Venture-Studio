@@ -170,6 +170,16 @@ Migration `20261218000100_venture_intelligence_engine`. **Not in the phone bundl
 | `knowledge_insights` | Institutional lessons | `kind` (8), `effect`, `scope` (this_venture_only/similar_context/general), `status` (draft/validated/retired), `cases`, `tags`, `experiment_id` (unique). general ⇒ validated and cases ≥ 2 |
 | `agent_jobs` (altered) | Research jobs on the worker | `venture_id` nullable; new `research_run_id`; exactly one set; research jobs have no approval. `agent_job_events`/`job_attempts.venture_id` nullable; `execution_decisions.action` adds `research_step` |
 
+### Agent operating system (Stage A)
+Migration `20261219000100_agent_operating_system`. **Not in the phone bundle**: apply with `npm run db:migrate`.
+
+| Table / change | Purpose | Key columns and guards |
+|---|---|---|
+| `agent_missions` | One unit of agent work under the 13-step contract | `agent_key`, `objective`, `opportunity_id`/`venture_id`, `status` (queued/running/awaiting_children/succeeded/failed/escalated/cancelled), `permissions` (granted tool keys), `completion_criteria`, `max_tool_calls` (1–50), `max_children` (0–5), `max_cost_usd`/`cost_usd` (**CHECK = 0**), `tool_calls_used ≤ max_tool_calls`, `children_spawned ≤ max_children`, `plan`, `result`, `evaluation`, `follow_ups`, `report`, `escalation_reason` (required when escalated), `runtime_version`, `config_version`, `parent_id`/`root_id`/`depth` (0–3). Guard: people insert only queued root missions as themselves and may only cancel; a child must sit one level below its parent under the same root, hold a **subset** of its grants, have no larger budget, work on the same subject, and not repeat an agent+objective already in its chain (loop guard); the child insert increments the parent's `children_spawned`. Terms are fixed once queued; finished missions cannot be reopened |
+| `agent_mission_steps` | Append-only trace | `attempt`, `seq`, `step` (13 contract steps + `tool_call`, `delegate`), `status` (ok/skipped/refused/failed), `tool_key`, `summary`, `detail`. Select-only for end users |
+| `agent_config_versions` | Immutable agent configuration history | `agent_id`, `version` (unique per agent), `config`, `change_summary`, `created_by`. Written on every configuration change (admin) |
+| `agent_jobs` (altered) | Mission jobs on the worker | new `agent_mission_id`; exactly one of `venture_id` / `research_run_id` / `agent_mission_id`; mission jobs have no approval. `execution_decisions.action` adds `agent_mission` |
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|

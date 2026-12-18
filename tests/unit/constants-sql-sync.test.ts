@@ -101,7 +101,7 @@ const cases: [string, string, readonly { value: string }[]][] = [
   ["quality_evaluations", "subject_type", asOpts(QUALITY_SUBJECTS)],
   ["quality_evaluations", "review_status", asOpts(REVIEW_STATUSES)],
   ["quality_evaluations", "evaluator", asOpts([...QUALITY_EVALUATORS])],
-  ["execution_decisions", "action", asOpts(["pipeline_step", "research_step", "sandbox_build"])],
+  ["execution_decisions", "action", asOpts(["agent_mission", "pipeline_step", "research_step", "sandbox_build"])],
 ];
 
 describe("constants ↔ SQL CHECK constraints", () => {

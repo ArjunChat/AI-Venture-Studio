@@ -85,6 +85,14 @@ export async function updateAgentConfig(ctx: AuthContext, id: string, input: unk
       "systemPrompt", "monthlyBudgetUsd", "requiresApproval", "maxRunsPerDay", "maxTokensPerRun",
     ]);
     if (Object.keys(changes).length) {
+      // Versioned configuration: an immutable snapshot per change; missions record the version they ran under.
+      const a = after as unknown as Record<string, unknown>;
+      const config = Object.fromEntries(["name", "description", "category", "responsibilities", "enabled", "provider", "model", "temperature", "maxOutputTokens",
+        "systemPrompt", "monthlyBudgetUsd", "requiresApproval", "maxRunsPerDay", "maxTokensPerRun"].map((k) => [k, a[k] ?? null]));
+      await tx.query(
+        `insert into public.agent_config_versions (organization_id, agent_id, version, config, change_summary, created_by)
+         select $1, $2, coalesce(max(version), 0) + 1, $3::jsonb, $4, $5 from public.agent_config_versions where agent_id = $2`,
+        [ctx.orgId, id, JSON.stringify(config), `Changed ${Object.keys(changes).join(", ")}`.slice(0, 1000), ctx.userId]);
       await audit(tx, ctx, { action: "agent.configured", entityType: "agent", entityId: id, summary: `Updated configuration of ${d.name} (${Object.keys(changes).join(", ")})`, changes });
     }
   });

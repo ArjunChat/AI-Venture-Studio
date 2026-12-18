@@ -78,6 +78,15 @@ Done: research stages behind interfaces; simulated / internal / listed-URL provi
 - Per-organization research limits in settings (today: 25 URLs and 25 sources per run, fixed retriever limits).
 - Better duplicate detection (embeddings once a model is authorized; today Jaccard over stemmed terms).
 
+## Master transformation — audit and stages (2026-12-18)
+Capability classification (spec Part 1): **fully functional** — opportunity, evidence, scoring, approvals, audit, finance controls, GTM planning, venture execution records, sandboxed builds (allow-listed checks), worker queue, research on internal evidence and listed URLs, decision recommendations, agent missions (Stage A); **rule-based** — every agent, analysis and recommendation; **simulated (labelled)** — the simulated research corpus; **external-dependent** — search APIs, model providers, scheduled public-source connectors (Reddit, app stores, jobs, tenders, news…), email/outreach, payments, deployment, live Supabase; **not implemented** — provider-independent model layer with routing/fallback (Part 13), continuous discovery connectors and schedules (Part 3), per-business-model decision weights (Part 5), experiment execution (Part 6, needs authorization), code generation with dependency installs (Part 8, needs an install-capable sandbox), revenue connectors (Part 9).
+
+Stages:
+- **A. Agent operating system — done** (ADR-015): one runtime, 13-step contract, tool and capability registries, permissions, budgets, narrowing delegation with loop guard, conflict escalation, follow-up tasks, versioned configs, health.
+- **B. Provider-independent model layer (next):** unify `src/lib/agents/providers.ts` and `src/lib/execution/model-providers.ts`; routing, structured-output validation, token and cost accounting (unknown stays unknown), retry/fallback, health checks; optional local OpenAI-compatible endpoint, off by default; everything behind the existing pre-flight and the $0 budget. A model-backed planner then plugs into agent profiles.
+- **C. Continuous discovery:** connector registry and worker schedules, starting with public RSS/Atom feeds through the robots-aware retriever (admin-enabled); feeds research runs and dedupe.
+- **D. Decision weights per business model and a research quality score** (credibility, recency, corroboration, relevance, completeness).
+
 ## Phase 3+: Venture building
 - Live (model-backed) GTM and execution agents once authorized.
 - Venture KPI ingestion from connected tools: read-only, with metrics marked by source and date.

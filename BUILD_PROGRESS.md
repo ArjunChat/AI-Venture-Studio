@@ -1,6 +1,6 @@
 # VentureOS — Build Progress
 
-_Last updated: 2026-12-14 (Phase 3) · branch `claude/upbeat-heisenberg-4jsrzq`_
+_Last updated: 2026-12-18 (Stage A: agent operating system) · branch `claude/upbeat-heisenberg-4jsrzq`_
 
 ## Summary
 
@@ -375,3 +375,28 @@ The Intelligence engine is committed and pushed to `claude/upbeat-heisenberg-4js
   - `worker-postgres` passed on both;
   - the real worker process (`npm run worker`) completed a research run on PG16.
 - No model or paid API was called and no external page was fetched. Nothing was deployed, sent or bought.
+
+## Stage A stopping point — agent operating system (2026-12-18)
+The first stage of the master transformation spec (Part 2) is committed and pushed to `claude/upbeat-heisenberg-4jsrzq` (see ADR-015; audit and stage plan in ROADMAP.md).
+
+- **Genuinely functional:**
+  - one pure runtime executing a 13-step contract for every agent;
+  - tool and capability registries; four agent profiles (validation lead → evidence auditor, competitor mapper, decision analyst);
+  - missions on the background worker with enforcement decisions, retries, timeouts and cancellation;
+  - delegation to child missions with DB-enforced narrowing (grants, budget, depth ≤ 3, loop guard), resume when the last child finishes;
+  - conflict detection and escalation to people; follow-ups as pending agent tasks;
+  - append-only step trace; versioned agent configurations; per-agent health;
+  - UI at `/agents/missions`, REST at `/api/v1/agent-missions` and `/api/v1/agent-os`.
+- **Rule-based:** planners and synthesizers count, compare and draft from records. No model is called; the AI budget of every mission is CHECKed to $0.
+- **Never done by agents:** sending, paying, deploying, advertising (registered as external tools without implementation; plans needing them escalate).
+- **Next stages (not started):** B provider-independent model layer; C continuous discovery connectors; D per-business-model decision weights and research quality score.
+- **One more runner migration:** `20261219000100_agent_operating_system` (after the 8 parts: `npm run db:migrate`, then `-- --yes` with your approval). The phone parts are byte-identical; nothing was applied to live Supabase.
+- **Verified:**
+  - tsc, lint and build are clean;
+  - vitest: 474 passed, 2 skipped (new: 11 runtime unit tests, 13 integration tests);
+  - E2E: 9/9 on PGlite and 9/9 on PostgreSQL 16;
+  - migrations applied on PG16, both on a clean database and after the 8 phone parts; `worker-postgres` passed on both;
+  - the real worker process (`npm run worker`) ran a delegated mission on PG16: 4 missions succeeded, 23 trace steps, 7 follow-up tasks.
+- Windows (PowerShell) commands are in README.md.
+- No model or paid API was called and no external page was fetched. Nothing was deployed, sent or bought.
+

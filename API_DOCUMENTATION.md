@@ -137,6 +137,10 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `GET /portfolio-intelligence` · `PUT` | viewer · admin | Rows (8 criteria-based dimensions, validation quality, strategic fit, weighted score, confidence, risk-adjusted score; `null` when unknown) and advisory suggestions / `{ type, id, strategicFit: 1–10\|null, rationale? }` |
 | `GET /insights` · `POST` | viewer · analyst | Lessons / record a draft `{ kind, title, body?, effect?: supports\|warns, tags?, opportunityId?, ventureId?, sourceUrl? }` |
 | `PATCH /insights/{id}` · `POST /insights/harvest` | admin · analyst | `{ status?, scope?, cases? }` (`general` needs validated and cases ≥ 2) / draft lessons from finished experiments |
+| `GET /agent-os` | viewer | Agent operating system: the 13 contract steps, tool registry (effect, required permissions, grantable), capability registry (tools, delegates, budget, criteria, tools *you* may grant) and per-agent health over 30 days. `aiCostUsd` is 0 |
+| `GET /agent-missions` · `POST` | viewer · analyst | List root missions (query `status`, `all=1` for delegated too) / queue `{ agentKey, objective, subject: "opportunity:<id>"\|"venture:<id>", tools?: string[], maxToolCalls?, idempotencyKey? }`. 202 when queued, 200 for a repeated key. External tools or tools outside the agent's capabilities or your role: 422 |
+| `GET /agent-missions/{id}` | viewer | `{ mission, steps, children, jobs }`: contract terms, report, evaluation, follow-ups, escalation, the step trace and delegated missions |
+| `POST /agent-missions/{id}/cancel` | analyst | Cancel a root mission, every mission it delegated and their queued jobs |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |
 | `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |

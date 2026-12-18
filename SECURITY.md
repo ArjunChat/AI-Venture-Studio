@@ -132,6 +132,14 @@ These are not security controls in the classic sense, but they are integrity req
   - Recommendations execute nothing. Only an admin, as themselves, accepts or rejects one. Advance, build MVP, pivot and abandon also need an approved approval for the same subject (service and DB trigger).
   - Validation of problems and lessons is recorded as the signed-in user (trigger). A lesson can be general only once validated with at least 2 cases (CHECK).
 
+- **Agent operating system (Stage A, ADR-015):**
+  - Agents never act outside VentureOS. Sending email, paying, deploying and advertising are registered as `external` tools with no implementation: the service refuses to grant them (422) and the runtime escalates any plan that needs one.
+  - Every tool call is checked against the mission's grants, the agent's capabilities and the **current** role of the person who queued it; every job attempt first gets an enforcement decision (`agent_mission`, needs `agent.run`).
+  - Delegation only narrows (DB trigger): subset of the parent's tools, no larger budget, one level deeper (≤ 3), same subject, no agent re-receiving the same objective in its chain; children count against a CHECKed child budget.
+  - The AI budget of every mission is CHECKed to $0; missions make no model call.
+  - People queue root missions and may cancel them; plans, results, steps, children and follow-ups are written only by the worker. The step trace and agent configuration versions are append-only.
+  - Conflicting delegated results, unmet completion criteria, refused permissions and budget overruns are escalated to a person, never resolved silently. Follow-ups become pending `agent_tasks` for people.
+
 ## Secrets handling checklist
 
 - `.env*` is git-ignored except `.env.example`, which contains placeholders only.

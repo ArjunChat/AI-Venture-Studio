@@ -66,6 +66,8 @@ A service-role connection (`withService`) is used only for authentication (looki
 | `src/lib/research` | **Phase 4, provider-independent research stages**: `types.ts` (10 dimensions, interfaces for search, retrieval, extraction, analysis, validation), `fixtures.ts` (labelled simulated corpus on a `.invalid` host), `providers.ts` (simulated, internal evidence, listed-URL seed provider, robots-aware `HttpPageRetriever` with SSRF guards; external search listed as not configured), `analysis.ts` (HTML extractor, rule-based analyzer, validator), `synthesis.ts` (`runResearch`, dedupe, problems/competitors/candidates, hypothesis verdicts), `workflow.ts` (12-step discovery status). |
 | `src/lib/intelligence/decision.ts` · `portfolio-intel.ts` · `learning.ts` | **Phase 4, pure**: ordered recommendation rules with explanations; portfolio dimensions from scored criteria (nulls kept), risk adjustment, advisory allocation; lesson scoping. |
 | `src/lib/services/research.ts` · `market-intel.ts` · `decisions.ts` · `src/lib/worker/research-handlers.ts` | Research runs (queue, cancel, report, promote, candidates, dashboard, web-retrieval setting); competitor profiles/observations/links and customer problems; recommendations, approval gate, portfolio intelligence, lessons; the worker's collect → synthesize → assess steps. |
+| `src/lib/agents/runtime.ts` · `registry.ts` · `tools.ts` · `queue.ts` | **Agent operating system (Stage A, ADR-015)**: the pure 13-step execution contract (`runMission`, permission checks, criteria evaluation, escalation); the tool registry (read / draft / external — external never implemented) and capability registry (four agent profiles: validation lead, evidence auditor, competitor mapper, decision analyst; rule-based planners and synthesizers, conflict detection); scoped tool implementations; mission job queueing. |
+| `src/lib/services/agent-missions.ts` · `src/lib/worker/mission-handlers.ts` | Queue, list, inspect and cancel missions; registry + health overview. The worker implements the runtime's environment against the database: context, history, tool calls, delegation to child missions, resume when the last child finishes, follow-up `agent_tasks`, audit. |
 | `src/lib/agents/providers.ts` | Provider-independent `ModelProvider` interface. Phase 1: configuration detection only; `complete()` throws. |
 | `src/lib/api/http.ts` | API authentication, CSRF origin check, rate limits, JSON parsing, error mapping. |
 | `src/components` | Hand-written shadcn-style UI kit, app shell, form kit. |
@@ -165,6 +167,13 @@ person ──▶ promote finding ⇒ opportunity_evidence (unverified_claim) · 
 Simulated findings are stored and shown with a badge, but are never promoted, never produce candidates and never feed a recommendation.
 
 Each step is a rule-based `agent_runs` row ($0) and, when run as a pipeline, an `agent_jobs` row with dependencies, retries, optional approval and an append-only event history. Generating does not compile, run or deploy anything; the scaffold's tests run only in a worker's sandbox (above), and other external test results are recorded by people.
+
+**Agent mission (Stage A)**
+1. A person queues a root mission at `/agents/missions` (agent, objective, subject, granted tools, tool-call budget) → `agent_missions` row + `agent_mission` job.
+2. The worker claims the job; `decideExecution` records an `agent_mission` decision (actor still a member with `agent.run`).
+3. `runMission` (start): objective → context → history → tools → permission → plan → execute. Tool calls are scoped reads/drafts; delegations create child missions (narrower grants, DB-guarded) with their own jobs, and the parent waits (`awaiting_children`).
+4. Each child runs the same contract. The last one to finish queues `agent_resume` for the parent.
+5. Resume: evaluate criteria → evidence → records (result, follow-up `agent_tasks`) → report → follow-ups → escalate (conflicts, unmet criteria, refusals go to a person). Every step is in `agent_mission_steps`.
 
 ## Rendering
 

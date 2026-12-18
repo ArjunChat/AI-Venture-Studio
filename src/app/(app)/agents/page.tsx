@@ -26,7 +26,8 @@ export default async function AgentsPage() {
   return (
     <div>
       <PageHeader eyebrow="Agent Operations" title="Agent Command Center"
-        description="The registry of studio agents, their capabilities, configuration and readiness. No agent performs autonomous or model-based research yet." />
+        description="The registry of studio agents, their capabilities, configuration and readiness. Agents run rule-based missions on the background worker; none calls a model."
+        actions={<Link href="/agents/missions" className="inline-flex items-center rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:border-line-strong">Agent missions</Link>} />
       {policy.emergencyStop ? (
         <Callout tone="danger" title="AI emergency stop is engaged — all live execution is blocked." className="mb-3">
           {policy.emergencyStopReason ?? null} <Link href="/finance#ai-controls" className="underline">AI execution controls</Link>
