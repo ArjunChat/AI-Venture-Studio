@@ -16,12 +16,15 @@ const item = (id: string, title: string, text: string, o: Partial<DiscoveredItem
 });
 
 describe("connectors (Stage C readiness)", () => {
-  it("does not claim public internet discovery is operational", () => {
-    for (const id of ["web_search", "news_feeds", "community_forums", "public_registries"]) expect(CONNECTORS.find((c) => c.id === id)?.status).toBe("not_implemented");
+  it("does not claim open-web search is operational; only implemented public connectors can run", () => {
+    // Stage C implemented specific public-API connectors; open-web search remains unimplemented (paid / needs an account).
+    expect(CONNECTORS.find((c) => c.id === "web_search")?.status).toBe("not_implemented");
+    for (const id of ["reddit", "product_reviews", "job_postings", "bls_timeseries"]) expect(CONNECTORS.find((c) => c.id === id)?.status).toBe("blocked");
     expect(DISCOVERY_CAPABLE).not.toContain("web_search");
     expect(DISCOVERY_CAPABLE).not.toContain("simulated");
     const scan = DISCOVERY_JOBS.find((j) => j.key === "scan_web")!;
-    expect(jobReadiness(scan)).toEqual({ runnable: false, blockedBy: ["web_search", "news_feeds", "community_forums"] });
+    expect(jobReadiness(scan)).toEqual({ runnable: false, blockedBy: ["web_search"] });
+    expect(jobReadiness(DISCOVERY_JOBS.find((j) => j.key === "scan_public_sources")!).runnable).toBe(true);
     expect(jobReadiness(DISCOVERY_JOBS.find((j) => j.key === "refresh_internal")!).runnable).toBe(true);
   });
 });

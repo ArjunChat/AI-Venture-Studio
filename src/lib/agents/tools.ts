@@ -9,8 +9,9 @@
 import type { Queryable } from "@/lib/db/types";
 import { recommendDecision } from "@/lib/intelligence/decision";
 import { decisionInput } from "@/lib/services/decisions";
+import { draftCandidateDecision, type CandidateIntelligence } from "@/lib/discovery/candidates";
 
-export interface ToolScope { orgId: string; opportunityId: string | null; ventureId: string | null }
+export interface ToolScope { orgId: string; opportunityId: string | null; ventureId: string | null; candidateId?: string | null }
 type ToolImpl = (tx: Queryable, s: ToolScope, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
 
 /** A venture's facts about evidence and research live on the opportunity it came from. */
@@ -49,7 +50,73 @@ export async function evidenceIndex(tx: Queryable, s: ToolScope) {
   ];
 }
 
+interface CandidateRow { id: string; title: string; status: string; industry: string | null; intelligence: CandidateIntelligence | null; findingIds: string[]; signalStatus: string | null; preliminary: Record<string, unknown> | null }
+async function candidateOf(tx: Queryable, s: ToolScope): Promise<CandidateRow | null> {
+  if (!s.candidateId) return null;
+  return (await tx.query<CandidateRow>(
+    `select c.id, c.title, c.status, c.industry, c.intelligence, c.finding_ids as "findingIds", g.status as "signalStatus", c.preliminary_score as preliminary
+       from public.research_candidates c left join public.discovery_signals g on g.id = c.discovery_signal_id
+      where c.id = $1 and c.organization_id = $2`, [s.candidateId, s.orgId]))[0] ?? null;
+}
+const noCandidate = { missing: true, note: "No discovery candidate linked" };
+
 const IMPLS: Record<string, ToolImpl> = {
+  async "candidate.read"(tx, s) {
+    const c = await candidateOf(tx, s);
+    if (!c?.intelligence) return noCandidate;
+    const i = c.intelligence;
+    return { title: c.title, status: c.status, industry: i.industryLabel, problemStatement: i.problemStatement, targetCustomer: i.targetCustomer, independentSources: i.independentSources,
+      signalTypes: i.signalTypes, missingInformation: i.missingInformation, keyAssumptions: i.keyAssumptions, majorRisks: i.majorRisks, preliminaryScore: c.preliminary, labels: i.labels };
+  },
+
+  async "candidate.evidence"(tx, s) {
+    const c = await candidateOf(tx, s);
+    if (!c) return noCandidate;
+    const rows = await tx.query<{ id: string; provider: string; classification: string; sourceUrl: string | null; simulated: boolean; origin: string | null; verified: boolean; quarantined: boolean }>(
+      `select f.id, f.provider, f.classification, f.source_url as "sourceUrl", f.simulated, i.origin, f.promoted_evidence_id is not null as verified,
+              coalesce('possible_prompt_injection' = any(i.flags), false) as quarantined
+         from public.research_findings f left join public.discovery_items i on i.id = f.discovery_item_id
+        where f.organization_id = $1 and f.id = any($2::uuid[])`, [s.orgId, c.findingIds]);
+    const real = rows.filter((r) => !r.simulated && !r.quarantined);
+    const byConnector: Record<string, number> = {};
+    for (const r of real) byConnector[r.provider] = (byConnector[r.provider] ?? 0) + 1;
+    return { findings: real.length, sourced: real.filter((r) => r.sourceUrl).length, independentOrigins: new Set(real.map((r) => r.origin ?? r.sourceUrl)).size,
+      promotedByPeople: real.filter((r) => r.verified).length, simulatedExcluded: rows.filter((r) => r.simulated).length, quarantinedExcluded: rows.filter((r) => r.quarantined).length, byConnector,
+      quotes: (c.intelligence?.supportingEvidence ?? []).slice(0, 5).map((e) => ({ quote: e.quote, url: e.url, source: e.connectorId })) };
+  },
+
+  async "candidate.market"(tx, s) {
+    const c = await candidateOf(tx, s);
+    if (!c?.intelligence) return noCandidate;
+    const m = c.intelligence.marketAttractiveness;
+    return { frequency: m.frequency, independentSources: m.independentSources, severity: m.severity, existingSpending: m.existingSpending, willingnessToPay: m.willingnessToPay,
+      marketSize: m.marketSize, competitiveIntensity: m.competitiveIntensity, validation: m.validation, segment: c.intelligence.targetCustomer, alternatives: c.intelligence.alternatives };
+  },
+
+  async "candidate.competitors"(tx, s) {
+    const c = await candidateOf(tx, s);
+    if (!c?.intelligence) return noCandidate;
+    const names = c.intelligence.competitors;
+    const profiles = names.length ? await tx.query<{ name: string; observations: number }>(
+      `select p.name, (select count(*)::int from public.competitor_observations o where o.competitor_id = p.id and o.kind = 'observed') as observations
+         from public.competitor_profiles p where p.organization_id = $1 and p.normalized_name = any($2::text[]) order by p.name`, [s.orgId, names.map((n) => n.toLowerCase())]) : [];
+    return { competitors: names.map((n) => ({ name: n, observations: profiles.find((p) => p.name.toLowerCase() === n.toLowerCase())?.observations ?? 0 })), alternatives: c.intelligence.alternatives };
+  },
+
+  async "candidate.assess"(tx, s) {
+    const c = await candidateOf(tx, s);
+    if (!c?.intelligence) return noCandidate;
+    const i = c.intelligence;
+    const verified = (await tx.query<{ n: number }>(`select count(*)::int as n from public.research_findings where organization_id = $1 and id = any($2::uuid[]) and promoted_evidence_id is not null`, [s.orgId, c.findingIds]))[0].n;
+    const newest = i.supportingEvidence.map((e) => e.publishedAt).filter((d): d is string => !!d).sort().pop() ?? null;
+    const d = draftCandidateDecision({
+      independentSources: i.independentSources, evidenceGrade: i.evidenceQuality.grade, severity: i.marketAttractiveness.severity.level,
+      spendingOrWtpKnown: i.marketAttractiveness.existingSpending.value != null || i.marketAttractiveness.willingnessToPay.value != null,
+      segmentKnown: !!i.targetCustomer, verifiedEvidence: verified, validationResults: 0, newestEvidenceAt: newest, stillQualifies: c.signalStatus !== "emerging",
+    });
+    return { ...d, draftOnly: true, verifiedEvidence: verified };
+  },
+
   async "subject.read"(tx, s) {
     if (s.opportunityId) {
       const r = (await tx.query<{ title: string; stage: string; problemStatement: string | null; targetCustomer: string | null }>(

@@ -66,7 +66,8 @@ export async function aiOverview(ctx: AuthContext) {
       usage: { ...usage, costUsd: usage.unknownCost ? null : usage.actualUsd + usage.computedUsd },
       byModel,
       pendingReviews: pending,
-      connectors: CONNECTORS,
+      // Environment variable names stay in .env.example; the API says only what each is for and whether it is set.
+      connectors: CONNECTORS.map(({ env, ...c }) => ({ ...c, env: env.map((e) => ({ purpose: e.purpose, required: e.required, configured: Boolean(process.env[e.name]?.trim()) })) })),
       discoveryJobs: DISCOVERY_JOBS.map((j) => ({ ...j, ...jobReadiness(j) })),
       labels: EXECUTION_LABELS,
     };

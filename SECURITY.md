@@ -95,6 +95,18 @@ These are not security controls in the classic sense, but they are integrity req
   - Programs are "verified" only against an official https source by a named person; unverified programs are shown as leads, never as available funding.
   - Eligibility uses four honest states and is assessed against the actual applicant entity, never a future structure.
   - No applications are submitted, signed or represented by the system. No tax IDs or bank details are stored.
+- **Public-source discovery (Stage C):**
+  - Requests go out only from the background worker, never inside a web request, and only through `PublicSourceFetcher`. Every request is logged as a `research_sources` row (URL, status, robots result, SHA-256 of the body).
+  - The fetcher allows HTTPS only, to an allowlisted host per connector. It resolves DNS and refuses private, loopback and link-local addresses, which prevents SSRF. It re-checks every redirect, honours robots.txt, applies per-host rate limits and size and time caps, and sends no cookies and no credentials.
+  - Its User-Agent is generic and carries no personal data.
+  - Connectors whose terms forbid automated access (Reddit, review sites, job boards) are `blocked` and cannot be scheduled, by the service and by a database check.
+  - Retrieved text is untrusted data:
+    - Markup, emails, phone numbers and named contacts are stripped.
+    - Text that reads as instructions is quarantined: kept for audit, never quoted, never passed to an agent as an instruction.
+    - Simulated content is refused by a check constraint.
+  - Items, signals and source health are worker-owned. End users cannot write them (RLS plus guard triggers).
+  - Promoting a candidate needs an approved approval request, checked by the database guard as well as the service.
+
 - **Venture execution (Phase 3):**
   - Execution needs an approved opportunity/venture-creation approval; launch-ready needs an approved `product_launch` approval (DB trigger).
   - Generated artifacts are stored only if their path is safe (relative, no `..`, text extensions, DB CHECK) and the secret scanner finds nothing (`scan_status = 'clean'` only). `.env.example` contains variable names only. Downloads are `text/plain` attachments with `nosniff`.

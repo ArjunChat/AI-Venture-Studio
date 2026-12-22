@@ -1,6 +1,6 @@
 # VentureOS — Build Progress
 
-_Last updated: 2026-12-18 (Stage B: AI intelligence and model orchestration) · branch `claude/upbeat-heisenberg-4jsrzq`_
+_Last updated: 2026-12-22 (Stage C: autonomous opportunity discovery engine) · branch `claude/upbeat-heisenberg-4jsrzq`_
 
 ## Summary
 
@@ -423,7 +423,7 @@ Committed and pushed to `claude/upbeat-heisenberg-4jsrzq` (see ADR-016).
   - decision analyst (Opportunity Evaluation);
   - product development lead (new);
   - GTM and revenue strategist (new).
-- **Stage C prepared, not operational:** the connector registry (web, news, forum and registry connectors are `not_implemented`), discovery job readiness, and dedupe, entity resolution, reliability, clustering and refresh primitives.
+- **Stage C prepared, not operational (at Stage B; superseded below):** the connector registry (web, news, forum and registry connectors are `not_implemented`), discovery job readiness, and dedupe, entity resolution, reliability, clustering and refresh primitives.
 - **One more runner migration:** `20261220000100_ai_intelligence`. Apply it after the 8 parts with `npm run db:migrate`, then `-- --yes` with your approval. The phone parts are byte-identical, and nothing was applied to live Supabase.
 - **Verified:**
   - tsc, lint and build are clean;
@@ -432,3 +432,37 @@ Committed and pushed to `claude/upbeat-heisenberg-4jsrzq` (see ADR-016).
   - the migration applies on PG16 both clean and after the 8 phone parts;
   - `worker-postgres` and `ai-gateway-postgres` pass on PG16: 12 parallel calls under a $0.35 budget allow exactly 3.
 - No model, paid API or external service was called. Nothing was deployed, purchased or sent.
+
+## Stage C stopping point — autonomous opportunity discovery engine (2026-12-22)
+See ADR-017. Discovery runs only on the background worker (`npm run worker`), never inside a web request.
+
+- **Pipeline:** each source cycle is a `research_runs` row (mode `discovery`) with three chained worker jobs:
+  - **retrieve:** robots.txt, rate limit, SSRF guard, content hash, dedupe, incremental cursor;
+  - **analyze:** quarantine prompt-injection text, extract signals, record evidence;
+  - **synthesize:** cluster, create or refresh candidates, queue an Opportunity Analyst mission.
+  Every stage writes its stats; failures back off and pause the source; stuck runs are reconciled.
+- **Connectors live-verified on 2026-12-22 from this container:** Hacker News (Algolia), GitHub public issues, Federal Register.
+  - Stack Exchange is blocked by this container's egress policy (HTTP 403 from the proxy, not the publisher). The worker recorded the failure.
+  - SEC EDGAR FTS, USAspending and CFPB were probed live earlier in the stage. They are covered by fixtures.
+  - RSS, listed pages and seed URLs are `limited` (only URLs a person lists).
+  - Census, Regulations.gov and SAM.gov need a free key and an account: `needs_configuration`.
+  - BLS (robots.txt Disallow /), Reddit, review sites and job boards are `blocked`. Web search is `not_implemented`.
+- **Signals kept separate:** frequency, independent origins, severity, spending, willingness to pay, market size, competition and validation. A mention count is never treated as demand.
+- **Candidates:**
+  - the problem, customer, evidence with provenance, independent sources, competitors, hypotheses, assumptions, risks, missing information, experiments and next action;
+  - values with no evidence stay empty;
+  - promotion needs an approved request.
+- **Agents:** Discovery Lead, Customer Problem, Market Analysis and Opportunity Analyst profiles are new, and candidates are now mission subjects.
+- **UI and API:** the Discovery Command Center (`/discovery`, candidate detail) shows the real worker, source and run state. `/api/v1/discovery/*` covers sources, runs, cancellation, candidates, research, promotion, merge and reject.
+- **Migration:** `20261221000100_discovery_engine` applies on PG16 both clean and after the 8 parts. It was **not applied to live Supabase**, and the 8-part bundle is unchanged.
+- **Demo:** `npm run discovery:demo` ran a real cycle on in-memory PGlite:
+  - 8 logged requests and 89 items;
+  - the signals "prior authorization" (23 items, 8 origins) and "invoice reconciliation" (3 items, 3 origins);
+  - 2 candidates and 2 completed analyst missions;
+  - 0 model calls, $0.
+- **Verified:**
+  - tsc, lint and build are clean. The build warning about whole-project tracing was removed by moving cycle creation out of the worker module;
+  - vitest: 571 passed, 3 skipped. That includes 13 discovery integration tests (permissions, an end-to-end mocked cycle, incremental updates, robots, retries, cancellation, emergency stop, approval gating, merge, org isolation, simulated refusal and audit);
+  - E2E: 11/11 on PGlite and 11/11 on PostgreSQL 16;
+  - `worker-postgres` and `ai-gateway-postgres` pass on PG16.
+- No paid API, key, account, deployment or outreach was used. External traffic went only to the free public endpoints above, with a declared User-Agent and no personal data.

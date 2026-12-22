@@ -10,6 +10,7 @@
 import type { AgentProfile, ChildOutcome, Conflict, Criterion, FollowUp, MissionContext, MissionView, PlannedCall, ToolSpec } from "./runtime";
 
 const SUBJECTS: ToolSpec["subjects"] = ["opportunity", "venture"];
+const CANDIDATE: ToolSpec["subjects"] = ["candidate"];
 
 export const TOOLS: readonly ToolSpec[] = Object.freeze([
   { key: "subject.read", label: "Read subject", description: "Reads the opportunity or venture: title, stage, problem statement, latest score.", effect: "read", requires: ["workspace.read"], subjects: SUBJECTS },
@@ -19,11 +20,17 @@ export const TOOLS: readonly ToolSpec[] = Object.freeze([
   { key: "venture.product", label: "Read product progress", description: "Reads a venture's build projects, task status, blocked work and latest launch-readiness assessment.", effect: "read", requires: ["workspace.read"], subjects: ["venture"] },
   { key: "venture.gtm", label: "Read GTM and revenue", description: "Reads a venture's GTM plan, channel assessments, revenue models and growth experiments with recorded results.", effect: "read", requires: ["workspace.read"], subjects: ["venture"] },
   { key: "decision.recommend", label: "Draft a decision", description: "Runs the rule-based decision engine and returns a draft recommendation. Nothing is stored or decided.", effect: "draft", requires: ["research.write"], subjects: SUBJECTS },
+  // Discovery candidates (Stage C): read the candidate's sourced intelligence; draft a decision.
+  { key: "candidate.read", label: "Read candidate", description: "Reads a discovery candidate: problem statement, target customer, signal types, assumptions, risks, missing information, preliminary score.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "candidate.evidence", label: "Audit candidate evidence", description: "Counts the candidate's evidence records by source and origin; simulated and quarantined (instruction-like) items are excluded.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "candidate.market", label: "Read market signals", description: "Reads the separate market metrics: frequency, independent sources, severity, spending, willingness to pay, market size, competition, validation. Unknown stays unknown.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "candidate.competitors", label: "List candidate competitors", description: "Lists organizations the sources name in the candidate's space and their sourced observations.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "candidate.assess", label: "Draft a candidate decision", description: "Rule-based draft: investigate, validate, build, pause or abandon. Nothing is stored or decided.", effect: "draft", requires: ["research.write"], subjects: CANDIDATE },
   // External actions are registered so plans that need them are recognised — and escalated. Agents never run them.
-  { key: "email.send", label: "Send email", description: "Contact a person outside VentureOS.", effect: "external", requires: ["approval.decide"], subjects: SUBJECTS },
-  { key: "payment.create", label: "Make a payment", description: "Commit money.", effect: "external", requires: ["approval.decide"], subjects: SUBJECTS },
-  { key: "deploy.production", label: "Deploy to production", description: "Publish software.", effect: "external", requires: ["approval.decide"], subjects: SUBJECTS },
-  { key: "ads.launch", label: "Launch advertising", description: "Spend on advertising.", effect: "external", requires: ["approval.decide"], subjects: SUBJECTS },
+  { key: "email.send", label: "Send email", description: "Contact a person outside VentureOS.", effect: "external", requires: ["approval.decide"], subjects: [...SUBJECTS, ...CANDIDATE] },
+  { key: "payment.create", label: "Make a payment", description: "Commit money.", effect: "external", requires: ["approval.decide"], subjects: [...SUBJECTS, ...CANDIDATE] },
+  { key: "deploy.production", label: "Deploy to production", description: "Publish software.", effect: "external", requires: ["approval.decide"], subjects: [...SUBJECTS, ...CANDIDATE] },
+  { key: "ads.launch", label: "Launch advertising", description: "Spend on advertising.", effect: "external", requires: ["approval.decide"], subjects: [...SUBJECTS, ...CANDIDATE] },
 ] satisfies ToolSpec[]);
 
 export const toolSpec = (key: string) => TOOLS.find((t) => t.key === key);
@@ -49,13 +56,29 @@ const evidenceAuditor: AgentProfile = {
   },
   title: "Evidence auditor",
   description: "Audits the evidence and research behind a subject and names the gaps. Never counts simulated findings as evidence.",
-  tools: ["subject.read", "evidence.summary", "research.findings"],
+  tools: ["subject.read", "evidence.summary", "research.findings", "candidate.evidence"],
   delegatesTo: [],
-  subjects: ["opportunity", "venture"],
+  subjects: ["opportunity", "venture", "candidate"],
   defaultCriteria: [{ kind: "tool_ok", tool: "evidence.summary" }, { kind: "tool_ok", tool: "research.findings" }],
   defaultBudget: { maxToolCalls: 4, maxChildren: 0 },
-  plan: () => [tool("evidence.summary", "Count evidence by status and sourcing"), tool("research.findings", "Count real and simulated research findings")],
+  plan: (_m, ctx) => ctx.subject?.type === "candidate"
+    ? [tool("candidate.evidence", "Count the candidate's evidence by source and independent origin")]
+    : [tool("evidence.summary", "Count evidence by status and sourcing"), tool("research.findings", "Count real and simulated research findings")],
   synthesize(_m, o) {
+    if (o["candidate.evidence"]) {
+      const c = o["candidate.evidence"];
+      const findings = num(c.findings), origins = num(c.independentOrigins), promoted = num(c.promotedByPeople);
+      const sufficient = origins >= 3 && promoted >= 1;
+      const followUps: FollowUp[] = [];
+      if (origins < 3) followUps.push(fu("Find more independent sources", `Only ${origins} independent origin(s) support this candidate. Repeated mentions from one origin are not independent.`, "high"));
+      if (promoted < 1) followUps.push(fu("Verify a key claim", "No evidence record has been reviewed and promoted by a person. Verify the strongest quote against its source.", "high"));
+      return {
+        result: { verdict: sufficient ? "sufficient" : "insufficient", findings, independentOrigins: origins, promotedByPeople: promoted, simulatedExcluded: num(c.simulatedExcluded), quarantinedExcluded: num(c.quarantinedExcluded), byConnector: c.byConnector ?? {} },
+        summary: `Evidence is ${sufficient ? "sufficient" : "insufficient"} for a decision: ${findings} unverified public claim(s) from ${origins} independent origin(s); ${promoted} reviewed by a person${num(c.quarantinedExcluded) ? `; ${num(c.quarantinedExcluded)} instruction-like item(s) excluded` : ""}.`,
+        followUps, conflicts: [],
+        evidence: { basis: [`${findings} evidence record(s)`], excluded: [num(c.simulatedExcluded) ? `${num(c.simulatedExcluded)} simulated` : "", num(c.quarantinedExcluded) ? `${num(c.quarantinedExcluded)} quarantined` : ""].filter(Boolean) },
+      };
+    }
     const e = o["evidence.summary"] ?? {};
     const f = o["research.findings"] ?? {};
     const sourced = num(e.sourced), verified = num(e.verified), real = num(f.real), simulated = num(f.simulated), contradicting = num(f.contradicting);
@@ -86,14 +109,14 @@ const competitorMapper: AgentProfile = {
   },
   title: "Competitor mapper",
   description: "Lists the competitors linked to a subject and what has been observed about them.",
-  tools: ["subject.read", "competitors.list"],
+  tools: ["subject.read", "competitors.list", "candidate.competitors"],
   delegatesTo: [],
-  subjects: ["opportunity", "venture"],
+  subjects: ["opportunity", "venture", "candidate"],
   defaultCriteria: [{ kind: "tool_ok", tool: "competitors.list" }],
   defaultBudget: { maxToolCalls: 3, maxChildren: 0 },
-  plan: () => [tool("competitors.list", "List linked competitors and observations")],
+  plan: (_m, ctx) => [ctx.subject?.type === "candidate" ? tool("candidate.competitors", "List organizations the sources name in this space") : tool("competitors.list", "List linked competitors and observations")],
   synthesize(_m, o) {
-    const c = o["competitors.list"] ?? {};
+    const c = o["competitors.list"] ?? o["candidate.competitors"] ?? {};
     const items = (Array.isArray(c.competitors) ? c.competitors : []) as { name: string; observations: number }[];
     const thin = items.filter((x) => num(x.observations) === 0);
     const followUps: FollowUp[] = [];
@@ -120,13 +143,24 @@ const decisionAnalyst: AgentProfile = {
   },
   title: "Decision analyst",
   description: "Drafts a decision recommendation with the rule-based engine. The draft binds nobody; a person decides.",
-  tools: ["subject.read", "decision.recommend"],
+  tools: ["subject.read", "decision.recommend", "candidate.assess"],
   delegatesTo: [],
-  subjects: ["opportunity", "venture"],
+  subjects: ["opportunity", "venture", "candidate"],
   defaultCriteria: [{ kind: "tool_ok", tool: "decision.recommend" }],
   defaultBudget: { maxToolCalls: 3, maxChildren: 0 },
-  plan: () => [tool("decision.recommend", "Draft a recommendation from recorded evidence")],
+  plan: (_m, ctx) => [ctx.subject?.type === "candidate" ? tool("candidate.assess", "Draft investigate / validate / build / pause / abandon") : tool("decision.recommend", "Draft a recommendation from recorded evidence")],
   synthesize(_m, o) {
+    if (o["candidate.assess"]) {
+      const d = o["candidate.assess"];
+      const reasons = (Array.isArray(d.reasons) ? d.reasons : []) as string[];
+      return {
+        result: { decision: d.decision ?? null, requiresApproval: d.requiresApproval ?? true, nextAction: d.nextAction ?? null, reasons: reasons.slice(0, 8), draftOnly: true },
+        summary: d.decision ? `Draft decision: ${String(d.decision)}. ${d.nextAction ?? ""}`.trim() : "No decision could be drafted.",
+        followUps: d.decision && d.decision !== "pause" ? [fu(`Review draft: ${String(d.decision)}`, `${reasons.join(" ")} ${d.nextAction ?? ""}`.trim(), d.requiresApproval ? "high" : "normal")] : [],
+        conflicts: [],
+        evidence: { basis: [`${num(d.verifiedEvidence)} person-reviewed evidence record(s)`], excluded: [] },
+      };
+    }
     const d = o["decision.recommend"] ?? {};
     const missing = (Array.isArray(d.missing) ? d.missing : []) as string[];
     return {
@@ -278,7 +312,145 @@ const gtmStrategist: AgentProfile = {
   },
 };
 
-export const PROFILES: readonly AgentProfile[] = Object.freeze([validationLead, evidenceAuditor, competitorMapper, decisionAnalyst, productLead, gtmStrategist]);
+
+// ---------------------------------------------------------------------------
+// Discovery agents (Stage C) — candidates from continuous discovery
+// ---------------------------------------------------------------------------
+const customerProblem: AgentProfile = {
+  key: "customer_problem",
+  version: 1,
+  contract: {
+    objective: "Describe the customer problem behind a discovery candidate from its sourced quotes: who has it, how it shows up, and what is still unknown.",
+    inputContract: ["a discovery candidate", "grants: candidate.read, candidate.evidence"],
+    outputSchema: ["segment, signalTypes, quotes (with links), independentOrigins, unknowns"],
+    escalation: ["no consistent segment", "fewer than two independent origins"],
+    quality: [...QUALITY_BASE, "never invents interviews, quotes or customers; quotes are verbatim with links"],
+  },
+  title: "Customer problem agent",
+  description: "Describes the problem behind a discovery candidate from verbatim, linked quotes and names what is unknown about the customer.",
+  tools: ["candidate.read", "candidate.evidence"],
+  delegatesTo: [],
+  subjects: ["candidate"],
+  defaultCriteria: [{ kind: "tool_ok", tool: "candidate.read" }, { kind: "tool_ok", tool: "candidate.evidence" }],
+  defaultBudget: { maxToolCalls: 3, maxChildren: 0 },
+  plan: () => [tool("candidate.read", "Read the candidate"), tool("candidate.evidence", "Read the sourced quotes")],
+  synthesize(_m, o) {
+    const c = o["candidate.read"] ?? {}, e = o["candidate.evidence"] ?? {};
+    const segment = (c.targetCustomer as string | null) ?? null;
+    const origins = num(e.independentOrigins);
+    const followUps: FollowUp[] = [];
+    if (!segment) followUps.push(fu("Identify the customer", "The sources do not name one segment consistently. Research which customers experience this most.", "high"));
+    if (origins < 2) followUps.push(fu("Find independent sources", "Fewer than two independent origins describe this problem."));
+    followUps.push(fu("Plan problem interviews", `Interview 5–10 ${segment ?? "affected people"} to test whether the problem is real and costly. Needs your approval; no one has been contacted.`, "normal"));
+    return {
+      result: { segment, signalTypes: c.signalTypes ?? [], quotes: e.quotes ?? [], independentOrigins: origins, unknowns: c.missingInformation ?? [] },
+      summary: `${segment ? `Segment: ${segment}.` : "Segment unknown."} ${origins} independent origin(s) describe ${Array.isArray(c.signalTypes) && c.signalTypes.length ? (c.signalTypes as { label: string }[]).slice(0, 2).map((x) => x.label.toLowerCase()).join(" and ") : "the problem"}. No customer has been interviewed.`,
+      followUps, conflicts: [],
+      evidence: { basis: [`${num(e.findings)} sourced quote(s)`], excluded: ["simulated and instruction-like items"] },
+    };
+  },
+};
+
+const marketAnalysis: AgentProfile = {
+  key: "market_analysis",
+  version: 1,
+  contract: {
+    objective: "Report the market signals behind a discovery candidate as separate measurements, and say which are unknown.",
+    inputContract: ["a discovery candidate", "grant: candidate.market"],
+    outputSchema: ["frequency, independentSources, severity, existingSpending, willingnessToPay, marketSize, competitiveIntensity, validation — each with its basis"],
+    escalation: ["market size or willingness to pay is asserted without a source"],
+    quality: [...QUALITY_BASE, "mention counts are never presented as demand", "market sizes are never estimated without a cited statistical source"],
+  },
+  title: "Market research agent",
+  description: "Reports frequency, independent sources, severity, spending, willingness to pay, market size, competition and validation separately. Unknown stays unknown.",
+  tools: ["candidate.market"],
+  delegatesTo: [],
+  subjects: ["candidate"],
+  defaultCriteria: [{ kind: "tool_ok", tool: "candidate.market" }],
+  defaultBudget: { maxToolCalls: 2, maxChildren: 0 },
+  plan: () => [tool("candidate.market", "Read the separate market measurements")],
+  synthesize(_m, o) {
+    const m = o["candidate.market"] ?? {};
+    const val = (k: string) => (m[k] as { value?: unknown } | undefined)?.value ?? null;
+    const unknown = ["existingSpending", "willingnessToPay", "marketSize", "competitiveIntensity"].filter((k) => val(k) == null);
+    return {
+      result: { measurements: m, unknown },
+      summary: `Frequency ${val("frequency") ?? "?"} (mentions, not demand); ${val("independentSources") ?? "?"} independent source(s); spending ${val("existingSpending") ?? "unknown"}; willingness to pay ${val("willingnessToPay") ?? "unknown"}; market size unknown; validation none.`,
+      followUps: unknown.includes("marketSize") ? [fu("Size the market", "Market size is unknown. Use a public statistical source (e.g. Census County Business Patterns, once a key is approved) — never an estimate without a source.", "normal")] : [],
+      conflicts: [],
+      evidence: { basis: ["discovery signal metrics with their stated basis"], excluded: ["mention counts as demand"] },
+    };
+  },
+};
+
+const opportunityAnalyst: AgentProfile = {
+  key: "opportunity_analyst",
+  version: 1,
+  contract: {
+    objective: "Analyse a discovery candidate end to end: delegate the customer problem, market signals, competitor map, evidence audit and decision draft, reconcile them, and say what to research next.",
+    inputContract: ["a discovery candidate", "grants for the delegated agents' candidate tools"],
+    outputSchema: ["problem, market, competitors, evidence, decision, nextResearch, children"],
+    escalation: ["delegated results conflict", "a consequential decision (build, abandon) is drafted", "evidence is insufficient"],
+    quality: [...QUALITY_BASE, "no customer interviews, sales, demand, market size or validation results are invented"],
+  },
+  title: "Opportunity analyst",
+  description: "Coordinates the analysis of a discovery candidate and reconciles the specialists. A person decides; promotion needs an approval.",
+  tools: ["candidate.read", "candidate.evidence", "candidate.market", "candidate.competitors", "candidate.assess"],
+  delegatesTo: ["customer_problem", "market_analysis", "competitor_intelligence", "market_research", "opportunity_scoring"],
+  subjects: ["candidate"],
+  defaultCriteria: [{ kind: "tool_ok", tool: "candidate.read" }, { kind: "children_succeeded" }, { kind: "children_agree" }],
+  defaultBudget: { maxToolCalls: 6, maxChildren: 5 },
+  plan(m: MissionView, ctx: MissionContext) {
+    const t = title(ctx);
+    const calls: PlannedCall[] = [tool("candidate.read", "Read the candidate")];
+    const sub = (agent: string, objective: string, tools: string[], criteria: Criterion[]) => {
+      if (tools.every((x) => m.permissions.includes(x))) calls.push({ kind: "delegate", agent, objective, tools, criteria, maxToolCalls: Math.min(3, m.maxToolCalls), purpose: objective });
+    };
+    sub("customer_problem", `Describe the customer problem behind "${t}"`, ["candidate.read", "candidate.evidence"], customerProblem.defaultCriteria);
+    sub("market_analysis", `Report the market signals for "${t}"`, ["candidate.market"], marketAnalysis.defaultCriteria);
+    sub("competitor_intelligence", `Map the organizations already in the space of "${t}"`, ["candidate.competitors"], [{ kind: "tool_ok", tool: "candidate.competitors" }]);
+    sub("market_research", `Audit the evidence behind "${t}"`, ["candidate.evidence"], [{ kind: "tool_ok", tool: "candidate.evidence" }]);
+    sub("opportunity_scoring", `Draft a decision for "${t}"`, ["candidate.assess"], [{ kind: "tool_ok", tool: "candidate.assess" }]);
+    return calls;
+  },
+  synthesize(_m, o, children) {
+    const by = (k: string) => children.find((c) => c.agentKey === k);
+    const audit = by("market_research"), dec = by("opportunity_scoring");
+    const conflicts: Conflict[] = [];
+    const decision = String(dec?.result.decision ?? "");
+    if (audit?.status === "succeeded" && dec?.status === "succeeded" && String(audit.result.verdict) === "insufficient" && (decision === "build" || decision === "validate")) {
+      conflicts.push({ topic: "Is the evidence strong enough to act?", positions: [{ agent: "market_research", position: "evidence insufficient" }, { agent: "opportunity_scoring", position: `drafts ${decision}` }] });
+    }
+    const seen = new Set<string>();
+    const followUps = children.flatMap((c) => c.followUps).filter((f) => (seen.has(f.title) ? false : (seen.add(f.title), true))).slice(0, 10);
+    const c = o["candidate.read"] ?? {};
+    return {
+      result: {
+        candidate: { title: c.title ?? null, status: c.status ?? null, industry: c.industry ?? null },
+        problem: by("customer_problem")?.result ?? null, market: by("market_analysis")?.result ?? null, competitors: by("competitor_intelligence")?.result ?? null,
+        evidence: audit?.result ?? null, decision: dec?.result ?? null, nextResearch: followUps.slice(0, 3).map((f) => f.title),
+        children: children.map((x) => ({ id: x.id, agent: x.agentKey, status: x.status })),
+      },
+      summary: [
+        audit ? `Evidence: ${audit.status === "succeeded" ? String(audit.result.verdict) : audit.status}` : null,
+        dec ? `Draft: ${dec.status === "succeeded" ? decision || "none" : dec.status}` : null,
+        conflicts.length ? `${conflicts.length} conflict(s) for a person` : null,
+      ].filter(Boolean).join(" · ") + ". Nothing is decided until a person reviews it.",
+      followUps, conflicts,
+      evidence: { basis: children.map((x) => `${x.agentKey} (${x.status})`), excluded: ["simulated and instruction-like items"] },
+    };
+  },
+};
+
+/** The Discovery Lead runs discovery cycles (as the agent of their background jobs); it is not started as a mission. */
+export const DISCOVERY_LEAD = {
+  key: "discovery_lead",
+  title: "Discovery lead",
+  description: "Runs each discovery cycle on the background worker: selects due sources, retrieves, normalizes, deduplicates, extracts signals, creates evidence records and candidates, and queues an Opportunity analyst mission for each new candidate.",
+  runsAs: "discovery cycle jobs (discovery_retrieve → discovery_analyze → discovery_synthesize)",
+} as const;
+
+export const PROFILES: readonly AgentProfile[] = Object.freeze([validationLead, evidenceAuditor, competitorMapper, decisionAnalyst, productLead, gtmStrategist, opportunityAnalyst, customerProblem, marketAnalysis]);
 export const agentProfile = (key: string) => PROFILES.find((p) => p.key === key);
 /** Profiles a person may start a mission with (the others are reached by delegation too). */
 export const STARTABLE_PROFILES = PROFILES.map((p) => p.key);

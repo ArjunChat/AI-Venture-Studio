@@ -183,7 +183,7 @@ export default async function AiPage() {
                 </li>
               ))}
             </ul>
-            <CardBody><p className="text-xs text-ink-subtle">Public internet discovery is not operational: web search, news, forum and registry connectors are not implemented. Scheduled discovery jobs that need them cannot run.</p></CardBody>
+            <CardBody><p className="text-xs text-ink-subtle">Operational connectors run on a schedule in the background worker; configure them in the <Link href="/discovery" className="text-blue">Discovery Command Center</Link>. Web search (paid) is not implemented; keyed and terms-restricted sources are not scheduled.</p></CardBody>
           </Card>
 
           <Card>

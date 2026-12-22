@@ -51,6 +51,9 @@ export const MAX_DEPTH = 3;
 // ---------------------------------------------------------------------------
 export type ToolEffect = "read" | "draft" | "external";
 
+/** What a mission works on. "candidate" is a discovery opportunity candidate (Stage C). */
+export type SubjectType = "opportunity" | "venture" | "candidate";
+
 export interface ToolSpec {
   key: string;
   label: string;
@@ -59,7 +62,7 @@ export interface ToolSpec {
   effect: ToolEffect;
   /** Role permissions the person who queued the mission must hold. */
   requires: Permission[];
-  subjects: ("opportunity" | "venture")[];
+  subjects: SubjectType[];
 }
 
 export type Criterion =
@@ -75,7 +78,7 @@ export type PlannedCall =
   | { kind: "delegate"; agent: string; objective: string; tools: string[]; criteria: Criterion[]; maxToolCalls: number; purpose: string };
 
 export interface MissionContext {
-  subject: { type: "opportunity" | "venture"; id: string; title: string; status: string | null } | null;
+  subject: { type: SubjectType; id: string; title: string; status: string | null } | null;
 }
 
 export interface HistoryItem { id: string; agentKey: string; status: string; finishedAt: Date | null; summary: string | null }
@@ -114,7 +117,7 @@ export interface AgentProfile {
   tools: string[];
   /** Agents it may delegate to. */
   delegatesTo: string[];
-  subjects: ("opportunity" | "venture")[];
+  subjects: SubjectType[];
   defaultCriteria: Criterion[];
   defaultBudget: { maxToolCalls: number; maxChildren: number };
   plan(m: MissionView, ctx: MissionContext): PlannedCall[];

@@ -192,6 +192,19 @@ Migration `20261220000100_ai_intelligence`. **Not in the phone bundle**: apply w
 | `ai_evaluations` | Quality result per model synthesis | `verdict` (pass/warn/fail), `dimensions` (nine), `grounding`, `verification_status` (pending_review/accepted/rejected), `reviewed_by`/`reviewed_at`, `review_note` (≥ 3 chars to reject). Guard: the server inserts only `pending_review`; only a person (admin, RLS) records accept/reject, as themselves (`auth.uid()`), once |
 | `agent_missions` (altered) | Reasoning mode | `reasoning_mode` (deterministic default / model), fixed once queued (trigger). `agent_mission_steps.step` adds `reasoning` |
 
+### Continuous discovery (Stage C)
+Migration `20261221000100_discovery_engine`. Applied to local PGlite and PG16 test databases only. **Not in the phone bundle** and not applied to Supabase.
+
+| Table / change | Purpose | Key columns and guards |
+|---|---|---|
+| `discovery_sources` | Scheduled connector configuration | `connector_id` (schedulable connectors only), `label`, `config` (terms / urls / forms), `cadence_minutes`, `enabled`, `next_run_at`, `health` (unknown/healthy/degraded/failing/paused), `consecutive_failures`, `last_error`, `cursor`, `items_seen`, `created_by`. Admin write. Health, cursor and run fields are worker-owned (guard) |
+| `discovery_items` | Normalized retrieved items | Unique (org, connector, `external_id`). `url` https, `content_hash` (16 hex), `version`, `first_seen_at`/`last_seen_at`, `published_at`, `source_type`, `license`, `extraction_method`, `origin` (hashed author or repo, never a name), `flags` (e.g. `possible_prompt_injection`), `duplicate_of`, `extraction`. Simulated content refused (check). Worker-only writes (`forbid_end_user_writes`) |
+| `discovery_signals` | Problem clusters | Unique (org, `key`). `item_ids`, `origins`, `connectors`, `status` (emerging/candidate), `status_reason`, `metrics` (frequency, independent sources, severity, spending, willingness to pay, market size, competition, validation; each with its basis). Worker-only writes |
+| `research_runs` (altered) | Cycles | `mode` adds `discovery`; `discovery_source_id`, `trigger` (schedule/manual), `stages`; at most one active cycle per source (unique partial index) |
+| `research_findings` (altered) | Provenance | `discovery_item_id` |
+| `research_candidates` (altered) | Discovery candidates | `discovery_signal_id`, `intelligence`, `industry`, `preliminary_score`, `agent_review`, `approval_id`, `research_requested_by/at`; status adds `research_requested`, `merged`. Guard: content fixed; decisions are admin-only; accepting a discovery candidate needs an **approved** approval; decided candidates cannot be reopened |
+| `agent_missions` (altered) | Missions on candidates | `candidate_id`; delegated missions inherit it (trigger) |
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|

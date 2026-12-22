@@ -32,13 +32,13 @@ export const isMissionStep = (k: string) => (MISSION_STEPS as readonly string[])
 
 interface MissionRow {
   id: string; organizationId: string; parentId: string | null; rootId: string | null; depth: number; agentKey: string; objective: string;
-  opportunityId: string | null; ventureId: string | null; status: string; permissions: string[]; criteria: Criterion[];
+  opportunityId: string | null; ventureId: string | null; candidateId: string | null; status: string; permissions: string[]; criteria: Criterion[];
   maxToolCalls: number; maxChildren: number; childrenSpawned: number; plan: PlannedCall[]; result: Record<string, unknown>; createdBy: string | null; configVersion: number;
   reasoningMode: "deterministic" | "model";
 }
 
 const MISSION_COLUMNS = `id, organization_id as "organizationId", parent_id as "parentId", root_id as "rootId", depth, agent_key as "agentKey", objective,
-  opportunity_id as "opportunityId", venture_id as "ventureId", status, permissions, completion_criteria as criteria, max_tool_calls as "maxToolCalls",
+  opportunity_id as "opportunityId", venture_id as "ventureId", candidate_id as "candidateId", status, permissions, completion_criteria as criteria, max_tool_calls as "maxToolCalls",
   max_children as "maxChildren", children_spawned as "childrenSpawned", plan, result, created_by as "createdBy", config_version as "configVersion", reasoning_mode as "reasoningMode"`;
 
 async function loadMission(tx: Queryable, id: string, orgId: string): Promise<MissionRow | undefined> {
@@ -84,7 +84,7 @@ export async function runMissionStep(ctx: AuthContext, job: ClaimedJob, signal: 
     return ((await tx.query<{ n: number }>(`select coalesce(max(attempt), 0)::int + 1 as n from public.agent_mission_steps where mission_id = $1`, [m.id]))[0]).n;
   });
   let seq = 0;
-  const scope = { orgId: m.organizationId, opportunityId: m.opportunityId, ventureId: m.ventureId };
+  const scope = { orgId: m.organizationId, opportunityId: m.opportunityId, ventureId: m.ventureId, candidateId: m.candidateId };
   const env: RuntimeEnv = {
     profile: agentProfile,
     tool: toolSpec,
@@ -99,14 +99,18 @@ export async function runMissionStep(ctx: AuthContext, job: ClaimedJob, signal: 
           const v = (await tx.query<{ name: string; status: string }>(`select name, status from public.ventures where id = $1 and organization_id = $2`, [m.ventureId, m.organizationId]))[0];
           return { subject: v ? { type: "venture" as const, id: m.ventureId, title: v.name, status: v.status } : null };
         }
+        if (m.candidateId) {
+          const c = (await tx.query<{ title: string; status: string }>(`select title, status from public.research_candidates where id = $1 and organization_id = $2`, [m.candidateId, m.organizationId]))[0];
+          return { subject: c ? { type: "candidate" as const, id: m.candidateId, title: c.title, status: c.status } : null };
+        }
         return { subject: null };
       });
     },
     history: () => svc((tx) => tx.query<{ id: string; agentKey: string; status: string; finishedAt: Date | null; summary: string | null }>(
       `select id, agent_key as "agentKey", status, finished_at as "finishedAt", left(report, 300) as summary from public.agent_missions
         where organization_id = $1 and id <> $2 and status in ('succeeded', 'failed', 'escalated')
-          and (($3::uuid is not null and opportunity_id = $3) or ($4::uuid is not null and venture_id = $4))
-        order by finished_at desc nulls last limit 10`, [m.organizationId, m.id, m.opportunityId, m.ventureId])),
+          and (($3::uuid is not null and opportunity_id = $3) or ($4::uuid is not null and venture_id = $4) or ($5::uuid is not null and candidate_id = $5))
+        order by finished_at desc nulls last limit 10`, [m.organizationId, m.id, m.opportunityId, m.ventureId, m.candidateId])),
     async callTool(key, input) {
       if (signal.aborted) throw new HandlerFailure("Cancelled", false);
       return svc((tx) => runTool(tx, key, scope, input));
@@ -117,10 +121,10 @@ export async function runMissionStep(ctx: AuthContext, job: ClaimedJob, signal: 
         if (existing) return existing.id;
         const child = agentProfile(req.agent)!;
         const row = (await tx.query<{ id: string }>(
-          `insert into public.agent_missions (organization_id, parent_id, root_id, depth, agent_key, runtime_version, config_version, objective, opportunity_id, venture_id,
+          `insert into public.agent_missions (organization_id, parent_id, root_id, depth, agent_key, runtime_version, config_version, objective, opportunity_id, venture_id, candidate_id,
                                               permissions, completion_criteria, max_tool_calls, max_children, created_by, reasoning_mode)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,0,$14,$15) returning id`,
-          [m.organizationId, m.id, m.rootId ?? m.id, m.depth + 1, req.agent, child.version, m.configVersion, req.objective.slice(0, 2000), m.opportunityId, m.ventureId,
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,0,$15,$16) returning id`,
+          [m.organizationId, m.id, m.rootId ?? m.id, m.depth + 1, req.agent, child.version, m.configVersion, req.objective.slice(0, 2000), m.opportunityId, m.ventureId, m.candidateId,
             req.tools, JSON.stringify(req.criteria), req.maxToolCalls, m.createdBy, m.reasoningMode]))[0];
         await enqueueMissionJob(tx, { id: row.id, organizationId: m.organizationId, agentKey: req.agent, createdBy: m.createdBy }, "agent_mission");
         return row.id;
@@ -217,6 +221,14 @@ async function finish(m: MissionRow, o: MissionOutcome, ctx: AuthContext): Promi
           tasks++;
         }
       }
+    }
+    // A root mission on a discovery candidate records its review on the candidate (a draft for people; it decides nothing).
+    if (m.depth === 0 && m.candidateId) {
+      const review = { missionId: m.id, agentKey: m.agentKey, status: o.status, summary: o.report.slice(0, 2000), result: o.result, escalationReason: o.escalationReason,
+        followUps: o.followUps.slice(0, 10), label: m.reasoningMode === "model" ? "model_generated_analysis" : "deterministic_extraction", at: new Date().toISOString() };
+      await tx.query(`update public.research_candidates set agent_review = $3::jsonb,
+                             status = case when status = 'research_requested' then 'pending_review' else status end
+                       where id = $1 and organization_id = $2`, [m.candidateId, m.organizationId, JSON.stringify(review)]);
     }
     const action = o.status === "escalated" ? "agent.mission_escalated" : o.status === "succeeded" ? "agent.mission_succeeded" : "agent.mission_failed";
     await tx.query(`insert into public.audit_logs (organization_id, actor_id, actor_type, action, entity_type, entity_id, summary, metadata) values ($1,null,'system',$2,'agent_mission',$3,$4,$5::jsonb)`,

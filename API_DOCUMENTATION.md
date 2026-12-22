@@ -149,6 +149,16 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `GET /ai/routing?task=` · `PUT /ai/routing` | viewer · admin | What the router would pick now for a task (no call made) / save a rule `{ taskType, preferredModelId?, fallbackModelIds?, maxAttempts 1–4, timeoutMs, maxOutputTokens }` |
 | `POST /ai/models` · `PUT`/`DELETE /ai/models/{id}` | admin | Catalog model `{ provider: openai\|anthropic\|openai_compatible, modelName, label, tier: small\|standard\|large, capabilities[], contextWindow, maxOutputTokens, latency, isLocal, enabled }`. Adding one spends nothing; it is refused until priced (Finance → model pricing) |
 | `POST /ai/limits` · `DELETE /ai/limits/{id}` | admin | Usage limit `{ scope: organization\|venture\|agent\|mission, scopeId (not for organization), period: daily\|monthly\|total, maxCalls?, maxTokens?, maxCostUsd? }` (at least one) |
+| `GET /discovery/overview` | viewer | Command-center state: `state` (monitoring / worker_stopped / no_sources / web_retrieval_off / stopped_emergency) and `stateText`; `worker.active` = live workers (heartbeat ≤ 90 s); sources with health; cycles with stage stats and job states; signals with separate metrics; recent items; candidates; competitor names; counts; connector registry (status, licence, terms, rate limits) |
+| `GET /discovery/sources` · `POST` | viewer · admin | List / add `{ connectorId, label, terms?: string[], urls?: string[], forms?: string[], cadenceMinutes?, enabled? }`. Blocked, keyed, paid and unimplemented connectors: 422. Cadence is clamped to the connector's bounds |
+| `PATCH`/`DELETE /discovery/sources/{id}` | admin | Update `{ label?, terms?, urls?, cadenceMinutes?, enabled?, resetHealth? }` / remove (refused while a cycle runs; items and evidence are kept) |
+| `POST /discovery/sources/{id}/run` | analyst | Queue a cycle for the worker (202). Refused under emergency stop or with web retrieval off. Nothing is fetched in the request |
+| `POST /discovery/cycles/{id}/cancel` | analyst | Cancel a queued or running cycle and its jobs |
+| `GET /discovery/candidates` · `GET /discovery/candidates/{id}` | viewer | List (query `status`, `all`) / detail with evidence provenance (quote, URL, licence, published, retrieved, content hash) |
+| `POST /discovery/candidates/{id}/research` | analyst | `{ note? }` queues a deterministic Opportunity Analyst mission ($0) on `candidate:<id>` (202) |
+| `POST /discovery/candidates/{id}/request-promotion` | analyst | Opens an approval request (201). Nothing is promoted |
+| `POST /discovery/candidates/{id}/promote` | admin | Creates an opportunity and links the evidence. Only after the promotion request was approved; the database enforces this too |
+| `POST /discovery/candidates/{id}/merge` · `/reject` | admin | `{ opportunityId }` attaches the evidence to an existing opportunity / `{ note? }` rejects. Decided candidates cannot be reopened |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |
 | `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |

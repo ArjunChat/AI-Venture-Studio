@@ -80,6 +80,25 @@ npm run db:migrate                            # dry run: lists what would be app
 # npm run db:migrate -- --yes                 # applies (only after you approve)
 ```
 
+#### Continuous discovery (Stage C)
+
+Discovery cycles run only in the background worker, which needs a shared Postgres. On Windows, install PostgreSQL (free) and create a database first; nothing here uses Supabase.
+
+```powershell
+# One real cycle against free public APIs, in memory (no database needed, $0):
+npm run discovery:demo
+npm run discovery:demo -- "prior authorization" "invoice reconciliation"
+
+# Continuous operation with a local Postgres (two terminals):
+$env:DATABASE_URL = "postgres://postgres:<password>@localhost:5432/ventureos"
+npm run db:migrate -- --yes                   # local database only
+npm run dev                                   # terminal 1: open /discovery, enable retrieval, add sources
+$env:DATABASE_URL = "postgres://postgres:<password>@localhost:5432/ventureos"
+npm run worker                                # terminal 2: discovery runs only while this is running
+```
+
+Without a running worker the Discovery Command Center says "NOT being monitored".
+
 The code sandbox needs Linux namespaces. On Windows (and macOS) sandbox builds are refused with a recorded reason, while research runs and agent missions still run on the worker. Run the worker under WSL 2 or on a Linux host to get sandboxed builds.
 
 ## Configuration
@@ -105,6 +124,7 @@ Everything is optional; see [.env.example](.env.example) (placeholders only). Co
 | Section | What it does |
 |---|---|
 | Overview | Command center built only from stored data: pipeline, approvals, budget, agent activity |
+| Discovery Command Center | Scheduled public-source connectors (Federal Register, SEC EDGAR, USAspending, GitHub issues, Hacker News, Stack Exchange, CFPB), cycle history, source health, problem clusters, evidence with provenance, candidates and their approval-gated decisions |
 | Opportunity Pipeline | Board and table views, filters, a full workspace per opportunity (notes, assumptions, competitors, evidence, research, scoring, activity) |
 | Research Workspace | Research documents linked to opportunities |
 | Evidence Library | Evidence classified as **verified fact / unverified claim / assumption / hypothesis**; verified facts require a source URL and record the verifier |

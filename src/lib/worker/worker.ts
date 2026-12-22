@@ -25,8 +25,9 @@ import {
 import { actorContext, HandlerFailure, runPipelineStep, runSandboxBuild, type HandlerResult } from "./handlers";
 import { runMissionStep } from "./mission-handlers";
 import { runResearchStep } from "./research-handlers";
+import { isDiscoveryStep, runDiscoveryStep, scheduleDiscovery } from "./discovery-handlers";
 
-export const WORKER_VERSION = "5.0.0";
+export const WORKER_VERSION = "6.0.0";
 
 interface InFlight { job: ClaimedJob; controller: AbortController; promise: Promise<void>; startedAt: number }
 
@@ -74,6 +75,8 @@ export class Worker {
     await this.beat(true);
     await markLostWorkers(this.config.workerStaleSeconds);
     const recovered = await recoverStaleJobs(`worker:${this.id}`, now);
+    // Discovery: reconcile stopped cycles and queue cycles for due sources (about once a minute; tests force it).
+    if (this.status === "active") await scheduleDiscovery(now).catch((e) => this.log(`discovery scheduling failed: ${(e as Error).message}`));
     await resolveWorkerPipelines(now);
     await this.refuseLive();
     if (this.status !== "active") return { claimed: [], recovered: recovered.length };
@@ -166,7 +169,7 @@ export class Worker {
         if (isBuild) return runSandboxBuild(job, this.id, sandbox!, controller.signal);
         const ctx = await actorContext(job);
         if (!ctx) throw new HandlerFailure("The person who queued this job is no longer a member", false);
-        if (isResearch) return runResearchStep(ctx, job, controller.signal);
+        if (isResearch) return isDiscoveryStep(job.stepKey) ? runDiscoveryStep(ctx, job, controller.signal) : runResearchStep(ctx, job, controller.signal);
         if (isMission) return runMissionStep(ctx, job, controller.signal);
         return runPipelineStep(ctx, job);
       })();

@@ -21,7 +21,7 @@ import { asUser, audit, authorize, one, parse, type Queryable } from "./base";
 const startSchema = z.object({
   agentKey: z.string().trim().refine((k) => !!agentProfile(k), "Unknown agent"),
   objective: z.string().trim().min(10).max(2000),
-  subject: z.string().trim().regex(/^(opportunity|venture):[0-9a-f-]{36}$/i, "Choose an opportunity or venture"),
+  subject: z.string().trim().regex(/^(opportunity|venture|candidate):[0-9a-f-]{36}$/i, "Choose an opportunity, venture or discovery candidate"),
   tools: z.unknown().optional().transform((v) => (Array.isArray(v) ? v : v ? [v] : []).map(String)),
   maxToolCalls: z.coerce.number().int().min(1).max(50).optional(),
   idempotencyKey: z.string().trim().regex(/^[A-Za-z0-9._:-]{8,120}$/).optional().or(z.literal("")).transform((v) => v || null),
@@ -64,7 +64,7 @@ export async function startMission(ctx: AuthContext, input: unknown): Promise<{ 
   authorize(ctx, "agent.run");
   const d = parse(startSchema, input);
   const profile = agentProfile(d.agentKey)!;
-  const [type, subjectId] = d.subject.split(":") as ["opportunity" | "venture", string];
+  const [type, subjectId] = d.subject.split(":") as ["opportunity" | "venture" | "candidate", string];
   if (!profile.subjects.includes(type)) throw validationError(`${profile.title} works on ${profile.subjects.join(" or ")}.`, { subject: ["Unsupported subject"] });
   const allowed = grantableTools(ctx.role, d.agentKey);
   const requested = d.tools.length ? [...new Set(d.tools)] : allowed;
@@ -80,14 +80,14 @@ export async function startMission(ctx: AuthContext, input: unknown): Promise<{ 
   return asUser(ctx, async (tx) => {
     const existing = await one<{ id: string }>(tx, `select id from public.agent_missions where organization_id = $1 and idempotency_key = $2`, [ctx.orgId, key]);
     if (existing) return { missionId: existing.id, created: false };
-    const table = type === "opportunity" ? "opportunities" : "ventures";
-    if (!(await one(tx, `select 1 from public.${table} where id = $1 and organization_id = $2`, [subjectId, ctx.orgId]))) throw notFound(type === "opportunity" ? "Opportunity" : "Venture");
+    const table = type === "opportunity" ? "opportunities" : type === "venture" ? "ventures" : "research_candidates";
+    if (!(await one(tx, `select 1 from public.${table} where id = $1 and organization_id = $2`, [subjectId, ctx.orgId]))) throw notFound(type === "opportunity" ? "Opportunity" : type === "venture" ? "Venture" : "Candidate");
     const configVersion = await latestConfigVersion(tx, ctx.orgId, d.agentKey);
     const m = await one<{ id: string }>(tx,
-      `insert into public.agent_missions (organization_id, agent_key, runtime_version, config_version, objective, opportunity_id, venture_id, permissions, completion_criteria,
+      `insert into public.agent_missions (organization_id, agent_key, runtime_version, config_version, objective, opportunity_id, venture_id, candidate_id, permissions, completion_criteria,
                                           max_tool_calls, max_children, idempotency_key, created_by, reasoning_mode)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14) returning id`,
-      [ctx.orgId, d.agentKey, profile.version, configVersion, d.objective, type === "opportunity" ? subjectId : null, type === "venture" ? subjectId : null,
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15) returning id`,
+      [ctx.orgId, d.agentKey, profile.version, configVersion, d.objective, type === "opportunity" ? subjectId : null, type === "venture" ? subjectId : null, type === "candidate" ? subjectId : null,
         permissions, JSON.stringify(profile.defaultCriteria), maxToolCalls, profile.defaultBudget.maxChildren, key, ctx.userId, d.reasoningMode]);
     // Jobs are written by the queue's trusted path; RLS allows analysts to insert jobs in their organization.
     await enqueueMissionJob(tx, { id: m!.id, organizationId: ctx.orgId, agentKey: d.agentKey, createdBy: ctx.userId }, "agent_mission");
