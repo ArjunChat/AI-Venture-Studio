@@ -25,6 +25,9 @@ export const TOOLS: readonly ToolSpec[] = Object.freeze([
   { key: "candidate.evidence", label: "Audit candidate evidence", description: "Counts the candidate's evidence records by source and origin; simulated and quarantined (instruction-like) items are excluded.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
   { key: "candidate.market", label: "Read market signals", description: "Reads the separate market metrics: frequency, independent sources, severity, spending, willingness to pay, market size, competition, validation. Unknown stays unknown.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
   { key: "candidate.competitors", label: "List candidate competitors", description: "Lists organizations the sources name in the candidate's space and their sourced observations.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "candidate.market_data", label: "Read public market data", description: "Reads the candidate's assessment from published statistics (Census County Business Patterns, USAspending, Federal Register): establishments, employees, potential customers, growth, fragmentation, federal spend, each with its source and vintage. Unknown stays unknown.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "candidate.demand", label: "Read demand evidence", description: "Reads the structured demand evidence: complaints separated from buying intent, severity, workarounds, switching costs, urgency, stated willingness to pay, buyer roles, purchase process, and the demand-evidence score.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "candidate.sizing", label: "Read sizing and economics", description: "Reads the bottom-up sizing: customer counts, contract value and its source, TAM/SAM (when both inputs are known), SOM scenarios (labelled assumptions), gross margin planning range, acquisition, time to revenue, capital and complexity.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
   { key: "candidate.assess", label: "Draft a candidate decision", description: "Rule-based draft: investigate, validate, build, pause or abandon. Nothing is stored or decided.", effect: "draft", requires: ["research.write"], subjects: CANDIDATE },
   // External actions are registered so plans that need them are recognised — and escalated. Agents never run them.
   { key: "email.send", label: "Send email", description: "Contact a person outside VentureOS.", effect: "external", requires: ["approval.decide"], subjects: [...SUBJECTS, ...CANDIDATE] },
@@ -321,21 +324,22 @@ const customerProblem: AgentProfile = {
   version: 1,
   contract: {
     objective: "Describe the customer problem behind a discovery candidate from its sourced quotes: who has it, how it shows up, and what is still unknown.",
-    inputContract: ["a discovery candidate", "grants: candidate.read, candidate.evidence"],
-    outputSchema: ["segment, signalTypes, quotes (with links), independentOrigins, unknowns"],
+    inputContract: ["a discovery candidate", "grants: candidate.read, candidate.evidence (candidate.demand when assessed)"],
+    outputSchema: ["segment, signalTypes, quotes (with links), independentOrigins, unknowns", "demand: complaints vs buying intent, severity, workarounds, buyer roles, demand-evidence band"],
     escalation: ["no consistent segment", "fewer than two independent origins"],
     quality: [...QUALITY_BASE, "never invents interviews, quotes or customers; quotes are verbatim with links"],
   },
   title: "Customer problem agent",
   description: "Describes the problem behind a discovery candidate from verbatim, linked quotes and names what is unknown about the customer.",
-  tools: ["candidate.read", "candidate.evidence"],
+  tools: ["candidate.read", "candidate.evidence", "candidate.demand"],
   delegatesTo: [],
   subjects: ["candidate"],
   defaultCriteria: [{ kind: "tool_ok", tool: "candidate.read" }, { kind: "tool_ok", tool: "candidate.evidence" }],
   defaultBudget: { maxToolCalls: 3, maxChildren: 0 },
-  plan: () => [tool("candidate.read", "Read the candidate"), tool("candidate.evidence", "Read the sourced quotes")],
+  plan: (m) => [tool("candidate.read", "Read the candidate"), tool("candidate.evidence", "Read the sourced quotes"), ...(m.permissions.includes("candidate.demand") ? [tool("candidate.demand", "Read complaints, workarounds and buying intent separately")] : [])],
   synthesize(_m, o) {
-    const c = o["candidate.read"] ?? {}, e = o["candidate.evidence"] ?? {};
+    const c = o["candidate.read"] ?? {}, e = o["candidate.evidence"] ?? {}, d = o["candidate.demand"] ?? {};
+    const demand = d.assessed ? { band: (d.score as { band?: string })?.band ?? null, complaintVsIntent: d.complaintVsIntent ?? null, severity: d.severity ?? null, workarounds: d.workarounds ?? null, buyerIdentity: d.buyerIdentity ?? null } : null;
     const segment = (c.targetCustomer as string | null) ?? null;
     const origins = num(e.independentOrigins);
     const followUps: FollowUp[] = [];
@@ -343,8 +347,8 @@ const customerProblem: AgentProfile = {
     if (origins < 2) followUps.push(fu("Find independent sources", "Fewer than two independent origins describe this problem."));
     followUps.push(fu("Plan problem interviews", `Interview 5–10 ${segment ?? "affected people"} to test whether the problem is real and costly. Needs your approval; no one has been contacted.`, "normal"));
     return {
-      result: { segment, signalTypes: c.signalTypes ?? [], quotes: e.quotes ?? [], independentOrigins: origins, unknowns: c.missingInformation ?? [] },
-      summary: `${segment ? `Segment: ${segment}.` : "Segment unknown."} ${origins} independent origin(s) describe ${Array.isArray(c.signalTypes) && c.signalTypes.length ? (c.signalTypes as { label: string }[]).slice(0, 2).map((x) => x.label.toLowerCase()).join(" and ") : "the problem"}. No customer has been interviewed.`,
+      result: { segment, signalTypes: c.signalTypes ?? [], quotes: e.quotes ?? [], independentOrigins: origins, unknowns: c.missingInformation ?? [], demand },
+      summary: `${segment ? `Segment: ${segment}.` : "Segment unknown."} ${origins} independent origin(s) describe ${Array.isArray(c.signalTypes) && c.signalTypes.length ? (c.signalTypes as { label: string }[]).slice(0, 2).map((x) => x.label.toLowerCase()).join(" and ") : "the problem"}.${demand ? ` Demand evidence: ${demand.band}${(demand.complaintVsIntent as { intentOrigins?: number } | null)?.intentOrigins ? "" : " (complaints only; no buying intent observed)"}.` : ""} No customer has been interviewed.`,
       followUps, conflicts: [],
       evidence: { basis: [`${num(e.findings)} sourced quote(s)`], excluded: ["simulated and instruction-like items"] },
     };
@@ -353,32 +357,81 @@ const customerProblem: AgentProfile = {
 
 const marketAnalysis: AgentProfile = {
   key: "market_analysis",
-  version: 1,
+  version: 2,
   contract: {
-    objective: "Report the market signals behind a discovery candidate as separate measurements, and say which are unknown.",
-    inputContract: ["a discovery candidate", "grant: candidate.market"],
-    outputSchema: ["frequency, independentSources, severity, existingSpending, willingnessToPay, marketSize, competitiveIntensity, validation — each with its basis"],
-    escalation: ["market size or willingness to pay is asserted without a source"],
-    quality: [...QUALITY_BASE, "mention counts are never presented as demand", "market sizes are never estimated without a cited statistical source"],
+    objective: "Report the market behind a discovery candidate from published public statistics and sourced signals, as separate measurements, and say which are unknown.",
+    inputContract: ["a discovery candidate", "grants: candidate.market, candidate.market_data"],
+    outputSchema: ["industry codes and fit, establishments, potential customers, growth, fragmentation, federal spend, regulation — each with source and vintage", "unknown measurements", "gaps"],
+    escalation: ["market size or willingness to pay is asserted without a source", "the segment cannot be mapped to an industry classification"],
+    quality: [...QUALITY_BASE, "mention counts are never presented as demand", "market sizes are never estimated without a cited statistical source", "every figure states its dataset and vintage"],
+    deliverables: ["the customer population from a named public dataset", "what the data cannot say (private spend, adoption)"],
   },
   title: "Market research agent",
-  description: "Reports frequency, independent sources, severity, spending, willingness to pay, market size, competition and validation separately. Unknown stays unknown.",
-  tools: ["candidate.market"],
+  description: "Reports industry size, potential customers, growth, fragmentation, federal spend and regulatory activity from public datasets, plus the discovery signals. Unknown stays unknown.",
+  tools: ["candidate.market", "candidate.market_data"],
   delegatesTo: [],
   subjects: ["candidate"],
   defaultCriteria: [{ kind: "tool_ok", tool: "candidate.market" }],
-  defaultBudget: { maxToolCalls: 2, maxChildren: 0 },
-  plan: () => [tool("candidate.market", "Read the separate market measurements")],
+  defaultBudget: { maxToolCalls: 3, maxChildren: 0 },
+  plan: (m) => [tool("candidate.market", "Read the separate market measurements"), ...(m.permissions.includes("candidate.market_data") ? [tool("candidate.market_data", "Read the published statistics behind the market")] : [])],
   synthesize(_m, o) {
     const m = o["candidate.market"] ?? {};
+    const d = o["candidate.market_data"] ?? {};
     const val = (k: string) => (m[k] as { value?: unknown } | undefined)?.value ?? null;
-    const unknown = ["existingSpending", "willingnessToPay", "marketSize", "competitiveIntensity"].filter((k) => val(k) == null);
+    const fv = (k: string) => (d[k] as { value?: unknown } | undefined)?.value ?? null;
+    const customers = fv("potentialCustomers") as number | null;
+    const gaps = (Array.isArray(d.gaps) ? d.gaps : []) as string[];
+    const unknown = ["existingSpending", "willingnessToPay", "competitiveIntensity"].filter((k) => val(k) == null).concat(customers == null ? ["potentialCustomers"] : []);
+    const followUps: FollowUp[] = [];
+    if (!d.assessed) followUps.push(fu("Assess the market", "The candidate has no market assessment yet. Queue an assessment so public statistics are retrieved.", "normal"));
+    else if (customers == null) followUps.push(fu("Size the customer population", gaps[0] ?? "No public statistic covers this segment yet. Map it to an industry classification or enter a sourced count.", "normal"));
+    const codes = (d.industry as { codes?: { code: string; title: string | null }[] } | undefined)?.codes ?? [];
     return {
-      result: { measurements: m, unknown },
-      summary: `Frequency ${val("frequency") ?? "?"} (mentions, not demand); ${val("independentSources") ?? "?"} independent source(s); spending ${val("existingSpending") ?? "unknown"}; willingness to pay ${val("willingnessToPay") ?? "unknown"}; market size unknown; validation none.`,
-      followUps: unknown.includes("marketSize") ? [fu("Size the market", "Market size is unknown. Use a public statistical source (e.g. Census County Business Patterns, once a key is approved) — never an estimate without a source.", "normal")] : [],
-      conflicts: [],
-      evidence: { basis: ["discovery signal metrics with their stated basis"], excluded: ["mention counts as demand"] },
+      result: { measurements: m, publicData: d.assessed ? { codes, potentialCustomers: customers, establishments: fv("establishments"), growthPct: fv("growthPct"), fragmentation: fv("fragmentation"), federalObligationsUsd: fv("federalObligationsUsd"), sources: d.sources ?? [] } : null, unknown, gaps },
+      summary: d.assessed
+        ? `${customers != null ? `${customers.toLocaleString("en-US")} potential customer establishments (${codes.map((c) => c.title ?? c.code).slice(0, 2).join(", ")}; published data)` : "Potential customers unknown"}; growth ${fv("growthPct") ?? "unknown"}%; private spend unknown; willingness to pay ${val("willingnessToPay") ?? "unknown"}.`
+        : `Frequency ${val("frequency") ?? "?"} (mentions, not demand); ${val("independentSources") ?? "?"} independent source(s); market not yet assessed.`,
+      followUps, conflicts: [],
+      evidence: { basis: ["discovery signal metrics with their stated basis", ...(Array.isArray(d.sources) ? (d.sources as { dataset: string; vintage: string }[]).map((x) => `${x.dataset} ${x.vintage}`) : [])], excluded: ["mention counts as demand"] },
+    };
+  },
+};
+
+const financialAnalyst: AgentProfile = {
+  key: "financial_analyst",
+  version: 1,
+  contract: {
+    objective: "Work out what a discovery candidate could realistically earn and cost, bottom-up, and say which inputs are assumptions and which are missing.",
+    inputContract: ["a discovery candidate", "grant: candidate.sizing"],
+    outputSchema: ["customers (total, serviceable), contract value and its source, TAM/SAM when both inputs are known, SOM scenarios labelled assumptions, gross margin planning range, acquisition, time to revenue, capital, complexity"],
+    escalation: ["revenue is sized from an untested price only", "no contract value is known"],
+    quality: [...QUALITY_BASE, "never presents a scenario as a forecast", "revenue needs a sourced customer count and a sourced or person-entered price", "gross margin is a planning range, not evidence"],
+    deliverables: ["a bottom-up revenue range or the reason it cannot be computed", "the single most useful missing input"],
+  },
+  title: "Financial analyst",
+  description: "Sizes revenue bottom-up from published customer counts and observed prices, and states capital, margin and time to revenue as labelled heuristics.",
+  tools: ["candidate.sizing"],
+  delegatesTo: [],
+  subjects: ["candidate"],
+  defaultCriteria: [{ kind: "tool_ok", tool: "candidate.sizing" }],
+  defaultBudget: { maxToolCalls: 2, maxChildren: 0 },
+  plan: () => [tool("candidate.sizing", "Read the bottom-up sizing and unit economics")],
+  synthesize(_m, o) {
+    const z = o["candidate.sizing"] ?? {};
+    if (!z.assessed) return { result: { assessed: false }, summary: "Not sized yet: the candidate has no assessment.", followUps: [fu("Assess the candidate", "Queue an assessment before any revenue or cost is discussed.")], conflicts: [], evidence: { basis: [], excluded: [] } };
+    const acv = (z.acv ?? {}) as { valueUsd: number | null; source: string | null };
+    const sam = (z.samUsd as { value?: number | null } | undefined)?.value ?? null;
+    const scen = (z.somScenarios as { scenarios?: { name: string; revenueUsd: number | null }[] } | null)?.scenarios ?? [];
+    const band = (k: string) => (z[k] as { band?: string } | undefined)?.band ?? "unknown";
+    const followUps: FollowUp[] = [];
+    if (acv.valueUsd == null) followUps.push(fu("Find real prices", "No competitor price or stated price is recorded. Record what alternatives charge (with links) or enter a contract value as an assumption.", "high"));
+    else if (acv.source !== "competitor_price") followUps.push(fu("Test pricing", `The contract value comes from ${String(acv.source).replace(/_/g, " ")}, not an observed competitor price. A pricing experiment (needs approval) would test it.`, "normal"));
+    const money = (n: number | null | undefined) => (n == null ? "unknown" : `$${Math.round(n).toLocaleString("en-US")}`);
+    return {
+      result: { acv, samUsd: sam, scenarios: scen, grossMargin: z.grossMargin ?? null, acquisition: band("acquisitionDifficulty"), timeToRevenue: band("timeToFirstRevenue"), capital: band("capitalRequirements"), complexity: band("operationalComplexity"), caveats: z.caveats ?? [] },
+      summary: `Contract value ${money(acv.valueUsd)}${acv.source ? ` (${String(acv.source).replace(/_/g, " ")})` : ""}; serviceable market ${money(sam)}${scen.length ? `; scenarios ${scen.map((x) => `${x.name} ${money(x.revenueUsd)}`).join(", ")} (assumptions, not forecasts)` : ""}. Capital ${band("capitalRequirements")}, time to first revenue ${band("timeToFirstRevenue")}.`,
+      followUps, conflicts: [],
+      evidence: { basis: ["published customer counts", acv.source ? `contract value: ${acv.source}` : "no contract value"], excluded: ["scenarios as forecasts"] },
     };
   },
 };
@@ -387,28 +440,30 @@ const opportunityAnalyst: AgentProfile = {
   key: "opportunity_analyst",
   version: 1,
   contract: {
-    objective: "Analyse a discovery candidate end to end: delegate the customer problem, market signals, competitor map, evidence audit and decision draft, reconcile them, and say what to research next.",
+    objective: "Analyse a discovery candidate end to end: delegate the customer problem, market, competitor map, financials, evidence audit and decision draft, reconcile them, and say what to research next.",
     inputContract: ["a discovery candidate", "grants for the delegated agents' candidate tools"],
-    outputSchema: ["problem, market, competitors, evidence, decision, nextResearch, children"],
+    outputSchema: ["problem, market, competitors, financials, evidence, decision, tier, nextResearch, children"],
     escalation: ["delegated results conflict", "a consequential decision (build, abandon) is drafted", "evidence is insufficient"],
     quality: [...QUALITY_BASE, "no customer interviews, sales, demand, market size or validation results are invented"],
   },
   title: "Opportunity analyst",
   description: "Coordinates the analysis of a discovery candidate and reconciles the specialists. A person decides; promotion needs an approval.",
-  tools: ["candidate.read", "candidate.evidence", "candidate.market", "candidate.competitors", "candidate.assess"],
-  delegatesTo: ["customer_problem", "market_analysis", "competitor_intelligence", "market_research", "opportunity_scoring"],
+  tools: ["candidate.read", "candidate.evidence", "candidate.market", "candidate.market_data", "candidate.demand", "candidate.sizing", "candidate.competitors", "candidate.assess"],
+  delegatesTo: ["customer_problem", "market_analysis", "competitor_intelligence", "financial_analyst", "market_research", "opportunity_scoring"],
   subjects: ["candidate"],
   defaultCriteria: [{ kind: "tool_ok", tool: "candidate.read" }, { kind: "children_succeeded" }, { kind: "children_agree" }],
-  defaultBudget: { maxToolCalls: 6, maxChildren: 5 },
+  defaultBudget: { maxToolCalls: 6, maxChildren: 6 },
   plan(m: MissionView, ctx: MissionContext) {
     const t = title(ctx);
     const calls: PlannedCall[] = [tool("candidate.read", "Read the candidate")];
     const sub = (agent: string, objective: string, tools: string[], criteria: Criterion[]) => {
       if (tools.every((x) => m.permissions.includes(x))) calls.push({ kind: "delegate", agent, objective, tools, criteria, maxToolCalls: Math.min(3, m.maxToolCalls), purpose: objective });
     };
-    sub("customer_problem", `Describe the customer problem behind "${t}"`, ["candidate.read", "candidate.evidence"], customerProblem.defaultCriteria);
-    sub("market_analysis", `Report the market signals for "${t}"`, ["candidate.market"], marketAnalysis.defaultCriteria);
+    const opt = (xs: string[]) => xs.filter((x) => m.permissions.includes(x));
+    sub("customer_problem", `Describe the customer problem behind "${t}"`, ["candidate.read", "candidate.evidence", ...opt(["candidate.demand"])], customerProblem.defaultCriteria);
+    sub("market_analysis", `Report the market for "${t}" from public data`, ["candidate.market", ...opt(["candidate.market_data"])], marketAnalysis.defaultCriteria);
     sub("competitor_intelligence", `Map the organizations already in the space of "${t}"`, ["candidate.competitors"], [{ kind: "tool_ok", tool: "candidate.competitors" }]);
+    sub("financial_analyst", `Size "${t}" bottom-up: customers, price, revenue range, cost to build and run`, ["candidate.sizing"], financialAnalyst.defaultCriteria);
     sub("market_research", `Audit the evidence behind "${t}"`, ["candidate.evidence"], [{ kind: "tool_ok", tool: "candidate.evidence" }]);
     sub("opportunity_scoring", `Draft a decision for "${t}"`, ["candidate.assess"], [{ kind: "tool_ok", tool: "candidate.assess" }]);
     return calls;
@@ -427,7 +482,8 @@ const opportunityAnalyst: AgentProfile = {
     return {
       result: {
         candidate: { title: c.title ?? null, status: c.status ?? null, industry: c.industry ?? null },
-        problem: by("customer_problem")?.result ?? null, market: by("market_analysis")?.result ?? null, competitors: by("competitor_intelligence")?.result ?? null,
+        problem: by("customer_problem")?.result ?? null, market: by("market_analysis")?.result ?? null, competitors: by("competitor_intelligence")?.result ?? null, financials: by("financial_analyst")?.result ?? null,
+        tier: (dec?.result.tier as Record<string, unknown> | null | undefined) ?? null,
         evidence: audit?.result ?? null, decision: dec?.result ?? null, nextResearch: followUps.slice(0, 3).map((f) => f.title),
         children: children.map((x) => ({ id: x.id, agent: x.agentKey, status: x.status })),
       },
@@ -446,11 +502,19 @@ const opportunityAnalyst: AgentProfile = {
 export const DISCOVERY_LEAD = {
   key: "discovery_lead",
   title: "Discovery lead",
-  description: "Runs each discovery cycle on the background worker: selects due sources, retrieves, normalizes, deduplicates, extracts signals, creates evidence records and candidates, and queues an Opportunity analyst mission for each new candidate.",
+  description: "Runs each discovery cycle on the background worker: selects due sources, retrieves, normalizes, deduplicates, extracts signals, creates evidence records and candidates, and queues an assessment for each new or refreshed candidate.",
   runsAs: "discovery cycle jobs (discovery_retrieve → discovery_analyze → discovery_synthesize)",
 } as const;
 
-export const PROFILES: readonly AgentProfile[] = Object.freeze([validationLead, evidenceAuditor, competitorMapper, decisionAnalyst, productLead, gtmStrategist, opportunityAnalyst, customerProblem, marketAnalysis]);
+/** The Market assessor computes each candidate's assessment (as the agent of its background jobs); it is not started as a mission. */
+export const MARKET_ASSESSOR = {
+  key: "market_assessor",
+  title: "Market assessor",
+  description: "Retrieves the public statistics a candidate needs (Census County Business Patterns, USAspending, Federal Register, SEC), then computes market, demand, competition, sizing, the commercial score and the priority tier deterministically, and queues the Opportunity analyst mission.",
+  runsAs: "assessment jobs (assessment_retrieve → assessment_compute)",
+} as const;
+
+export const PROFILES: readonly AgentProfile[] = Object.freeze([validationLead, evidenceAuditor, competitorMapper, decisionAnalyst, productLead, gtmStrategist, opportunityAnalyst, customerProblem, marketAnalysis, financialAnalyst]);
 export const agentProfile = (key: string) => PROFILES.find((p) => p.key === key);
 /** Profiles a person may start a mission with (the others are reached by delegation too). */
 export const STARTABLE_PROFILES = PROFILES.map((p) => p.key);

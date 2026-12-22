@@ -105,6 +105,8 @@ export interface AgentContract {
   outputSchema: string[];
   escalation: string[];
   quality: string[];
+  /** What a finished mission must deliver (quality criteria above say how well). */
+  deliverables?: string[];
 }
 
 export interface AgentProfile {

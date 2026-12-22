@@ -10,7 +10,7 @@
  * public-source retrieval, adds four sources (Hacker News, GitHub issues,
  * Stack Exchange, Federal Register), then runs the real background worker
  * until the cycles finish and prints what was retrieved, the evidence with
- * provenance, the signals, candidates and missions.
+ * provenance, the signals, candidates, their assessments (ten questions) and missions.
  *
  * Cost: $0. No API key, no paid service, no model call. About a dozen HTTPS
  * requests (robots.txt included), rate-limited per host. Works on Windows,
@@ -23,6 +23,8 @@ import { setDbForTesting } from "../src/lib/db";
 import { createOrganization, registerLocalUser } from "../src/lib/services/accounts";
 import { setWebRetrieval } from "../src/lib/services/research";
 import { createSource, getDiscoveryCandidate, getDiscoveryOverview } from "../src/lib/services/discovery";
+import { getCandidateAssessment, getPortfolio } from "../src/lib/services/assessments";
+import type { Assessment } from "../src/lib/market/assessment";
 import { Worker } from "../src/lib/worker/worker";
 import { resetDiscoverySchedulerForTests } from "../src/lib/worker/discovery-handlers";
 
@@ -77,7 +79,13 @@ async function main() {
     console.log(`    Missing: ${(c.intelligence?.missingInformation ?? []).slice(0, 3).join("; ")}`);
     for (const e of d.evidence.slice(0, 3)) console.log(`    “${e.quote.slice(0, 120)}” — ${e.sourceUrl} (retrieved ${e.retrievedAt ? new Date(e.retrievedAt).toISOString() : "?"})`);
     for (const m of c.missions) console.log(`    Mission ${m.agentKey}: ${m.status}`);
+    const a = (await getCandidateAssessment(ctx, c.id)).assessment?.assessment as Assessment | undefined;
+    if (!a) { console.log("    Not assessed."); continue; }
+    console.log(`    Assessment: ${a.priority.label} · ${a.profileLabel} · commercial ${a.commercial.band} · demand ${a.demand.score.band}`);
+    a.questions.forEach((q, n) => console.log(`    ${n + 1}. ${q.question} → ${q.answer ? q.answer.slice(0, 220) : "Unknown."} [${q.confidence}]`));
   }
+  const pf = await getPortfolio(ctx);
+  console.log(`\nRanked portfolio: ${pf.entries.map((e, n) => `#${n + 1} ${e.title} (${e.tierLabel})`).join(" · ") || "empty"}`);
   const ai = await db.withService((tx) => tx.query<{ n: number }>(`select count(*)::int as n from public.ai_invocations`));
   console.log(`\nModel calls: ${ai[0].n}. Cost: $0. The database is discarded on exit.`);
   await db.close();

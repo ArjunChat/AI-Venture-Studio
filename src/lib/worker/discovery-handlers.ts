@@ -35,12 +35,12 @@ import { contentHash } from "@/lib/discovery/pipeline";
 import { buildClusters, extractItem, qualifies, clusterReliability, type ItemExtraction, type ItemForSignals } from "@/lib/discovery/signals";
 import { buildCandidate, dimensionForSignal, preliminaryScore } from "@/lib/discovery/candidates";
 import { afterCycle, scheduledCycleKey, type SourceHealth } from "@/lib/discovery/schedule";
-import { agentProfile, GRANTABLE_TOOLS, toolSpec } from "@/lib/agents/registry";
-import { enqueueMissionJob } from "@/lib/agents/queue";
 import { webRetrievalEnabled } from "@/lib/services/research";
 import { HandlerFailure, type HandlerResult } from "./handlers";
 import type { ClaimedJob } from "./queue";
 import { DISCOVERY_AGENT_KEY, DISCOVERY_STEPS, queueCycle } from "@/lib/discovery/cycle-queue";
+import { queueAssessment } from "@/lib/market/assessment-queue";
+import { reconcileAssessments, setAssessmentFetcherForTests } from "./assessment-handlers";
 
 export { DISCOVERY_AGENT_KEY, DISCOVERY_STEPS, queueCycle };
 
@@ -51,7 +51,7 @@ const MAX_ITEMS_PER_CYCLE = 200;
 
 let fetcherOverride: PublicSourceFetcher | null = null;
 /** Tests inject a fetcher with mocked HTTP and DNS. */
-export function setDiscoveryFetcherForTests(f: PublicSourceFetcher | null) { fetcherOverride = f; }
+export function setDiscoveryFetcherForTests(f: PublicSourceFetcher | null) { fetcherOverride = f; setAssessmentFetcherForTests(f); }
 const fetcher = () => fetcherOverride ?? new PublicSourceFetcher();
 
 const svc = async <T>(fn: (tx: Queryable) => Promise<T>) => (await getDb()).withService(fn);
@@ -300,7 +300,12 @@ async function synthesizeCycle(run: CycleRow, source: SourceRow): Promise<Handle
     const existing = await tx.query<{ id: string; title: string; problemStatement: string | null; targetCustomer: string | null }>(
       `select id, title, problem_statement as "problemStatement", target_customer as "targetCustomer" from public.opportunities where organization_id = $1 and archived_at is null order by created_at desc limit 500`, [orgId]);
     const known = (await tx.query<{ name: string }>(`select name from public.competitor_profiles where organization_id = $1 order by updated_at desc limit 300`, [orgId])).map((r) => r.name);
-    let signals = 0, newCandidates = 0, refreshed = 0, missions = 0;
+    let signals = 0, newCandidates = 0, refreshed = 0, assessments = 0;
+    const assessFor = async (id: string, title: string) => {
+      // The assessment (public market data → sizing, demand, competition, tier) queues the analyst mission when it finishes.
+      const r = await queueAssessment(tx, { id, organizationId: orgId, title }, { trigger: "discovery", requestedBy: source.createdBy ?? run.requestedBy, idempotencyKey: `assess:${run.id}:${id}` });
+      if (r.created) assessments++;
+    };
     const createdIds: string[] = [];
     for (const c of clusters) {
       const q = qualifies(c);
@@ -343,43 +348,18 @@ async function synthesizeCycle(run: CycleRow, source: SourceRow): Promise<Handle
             c.metrics.existingSpending.value != null ? `$${c.metrics.existingSpending.value.toLocaleString("en-US")} in federal awards (USAspending.gov)` : null,
             c.metrics.willingnessToPay.value != null ? c.metrics.willingnessToPay.basis.slice(0, 2000) : null, intel.alternatives.join(", ").slice(0, 2000) || null, intel.evidenceQuality.grade, run.id]))[0];
         for (const fid of findingIds.slice(0, 50)) await tx.query(`insert into public.customer_problem_links (organization_id, problem_id, finding_id) values ($1,$2,$3) on conflict do nothing`, [orgId, prob.id, fid]);
-        if (await queueAnalystMission(tx, orgId, r.id, intel.title, source.createdBy ?? run.requestedBy, run.id)) missions++;
+        await assessFor(r.id, intel.title);
       }
     }
     const failed = Number(retrieve.failed ?? 0);
-    const stats = { items: rows.length, clusters: clusters.length, signals, qualifying: clusters.filter((c) => qualifies(c).ok).length, newCandidates, refreshed, missions, createdIds };
+    const stats = { items: rows.length, clusters: clusters.length, signals, qualifying: clusters.filter((c) => qualifies(c).ok).length, newCandidates, refreshed, assessments, createdIds };
     await tx.query(`update public.research_runs set stats = $2::jsonb, stages = stages || jsonb_build_object('synthesize', $3::jsonb) where id = $1`,
       [run.id, JSON.stringify({ ...retrieve, ...stats, createdIds: undefined }), JSON.stringify({ ...stats, at: new Date().toISOString() })]);
     await closeCycle(tx, run, source, { ok: true, partial: failed > 0, error: failed ? `${failed} request(s) failed` : null, cursor: (retrieve.cursor as SourceCursor | undefined) ?? source.cursor, itemsSeen: Number(retrieve.created ?? 0) });
     return stats;
   });
-  return { output: outcome, agentRunId: null, message: `${outcome.signals} signal(s), ${outcome.qualifying} with enough independent support; ${outcome.newCandidates} new candidate(s), ${outcome.refreshed} refreshed; ${outcome.missions} analyst mission(s) queued` };
+  return { output: outcome, agentRunId: null, message: `${outcome.signals} signal(s), ${outcome.qualifying} with enough independent support; ${outcome.newCandidates} new candidate(s), ${outcome.refreshed} refreshed; ${outcome.assessments} assessment(s) queued` };
 }
-
-/**
- * Queues an Opportunity analyst mission on a new candidate, as the person who
- * configured the source, with the tools their CURRENT role allows. Skipped
- * (not escalated) when that person is no longer a member.
- */
-async function queueAnalystMission(tx: Queryable, orgId: string, candidateId: string, title: string, userId: string | null, runId: string): Promise<boolean> {
-  if (!userId) return false;
-  const m = (await tx.query<{ role: "owner" | "admin" | "analyst" | "viewer" }>(`select role from public.user_roles where organization_id = $1 and user_id = $2`, [orgId, userId]))[0];
-  if (!m || !can(m.role, "agent.run")) return false;
-  const p = agentProfile("opportunity_analyst")!;
-  const tools = p.tools.filter((t) => GRANTABLE_TOOLS.includes(t) && (toolSpec(t)?.requires ?? []).every((perm) => can(m.role, perm)));
-  const cv = (await tx.query<{ v: number }>(`select coalesce(max(cv.version), 0)::int as v from public.agent_config_versions cv join public.agents a on a.id = cv.agent_id where a.organization_id = $1 and a.key = $2`, [orgId, p.key]))[0]?.v ?? 0;
-  const row = (await tx.query<{ id: string }>(
-    `insert into public.agent_missions (organization_id, agent_key, runtime_version, config_version, objective, candidate_id, permissions, completion_criteria, max_tool_calls, max_children, idempotency_key, created_by, reasoning_mode)
-     values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,'deterministic') on conflict do nothing returning id`,
-    [orgId, p.key, p.version, cv, `Analyse discovery candidate "${title}"`.slice(0, 2000), candidateId, tools, JSON.stringify(p.defaultCriteria), p.defaultBudget.maxToolCalls, p.defaultBudget.maxChildren,
-      `discovery:${candidateId}`, userId]))[0];
-  if (!row) return false;
-  await enqueueMissionJob(tx, { id: row.id, organizationId: orgId, agentKey: p.key, createdBy: userId }, "agent_mission");
-  await tx.query(`insert into public.audit_logs (organization_id, actor_id, actor_type, action, entity_type, entity_id, summary, metadata) values ($1,null,'system','agent.mission_queued','agent_mission',$2,$3,$4::jsonb)`,
-    [orgId, row.id, `Discovery queued an Opportunity analyst mission for candidate "${title}"`.slice(0, 1000), JSON.stringify({ candidateId, runId, onBehalfOf: userId, tools })]);
-  return true;
-}
-
 
 // ---------------------------------------------------------------------------
 // Scheduler (called from the worker tick)
@@ -394,6 +374,7 @@ export async function scheduleDiscovery(now = new Date(), opts: { force?: boolea
   if (!opts.force && Date.now() - lastScheduled < (opts.intervalMs ?? 60_000)) return out;
   lastScheduled = Date.now();
   await svc(async (tx) => {
+    out.reconciled += await reconcileAssessments(tx);
     // Recovery: a cycle whose jobs all ended without closing it (worker crash, cancelled job, refused preflight) is closed as failed.
     const stuck = await tx.query<CycleRow & { lastError: string | null }>(
       `select r.id, r.organization_id as "organizationId", r.status, r.discovery_source_id as "sourceId", r.stages, r.requested_by as "requestedBy",

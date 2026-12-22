@@ -4,6 +4,8 @@ import { requireAuth } from "@/lib/auth/current";
 import { can } from "@/lib/auth/permissions";
 import { AppError } from "@/lib/errors";
 import { getDiscoveryCandidate } from "@/lib/services/discovery";
+import { getCandidateAssessment } from "@/lib/services/assessments";
+import { AssessmentSection } from "./assessment";
 import { listOpportunities } from "@/lib/services/opportunities";
 import { formatDateTime } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +35,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
   const canResearch = can(ctx.role, "research.write") && can(ctx.role, "agent.run");
   const isAdmin = can(ctx.role, "venture.write");
   const opps = isAdmin && open ? (await listOpportunities(ctx, {})).map((o) => ({ id: o.id, title: o.title })) : [];
+  const assessmentData = await getCandidateAssessment(ctx, id);
   const review = c.agentReview as { agentKey?: string; status?: string; summary?: string; escalationReason?: string | null; label?: string; at?: string } | null;
 
   return (
@@ -48,6 +51,8 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
       <Callout tone="info" title="A hypothesis, not a validated opportunity">
         <span className="text-xs">Built deterministically from public posts and records. No customer interviews, sales, market sizes or validation results exist unless shown below as evidence. Missing values are shown as unknown, never estimated.</span>
       </Callout>
+
+      <AssessmentSection data={assessmentData} open={open} canAnalyse={canResearch} isAdmin={isAdmin} />
 
       {i ? (
         <div className="grid gap-5 lg:grid-cols-2">

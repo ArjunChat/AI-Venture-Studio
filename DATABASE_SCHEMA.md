@@ -205,6 +205,19 @@ Migration `20261221000100_discovery_engine`. Applied to local PGlite and PG16 te
 | `research_candidates` (altered) | Discovery candidates | `discovery_signal_id`, `intelligence`, `industry`, `preliminary_score`, `agent_review`, `approval_id`, `research_requested_by/at`; status adds `research_requested`, `merged`. Guard: content fixed; decisions are admin-only; accepting a discovery candidate needs an **approved** approval; decided candidates cannot be reopened |
 | `agent_missions` (altered) | Missions on candidates | `candidate_id`; delegated missions inherit it (trigger) |
 
+### Opportunity assessment (Stage D)
+Migration `20261222000100_opportunity_assessment`. Applied to local PGlite and PG16 test databases only. **Not in the phone bundle** and not applied to Supabase.
+
+| Table / change | Purpose | Key columns and guards |
+|---|---|---|
+| `research_runs` (altered) | Assessment runs | `mode` adds `assessment`; `trigger` adds `discovery`, `follow_up`; `candidate_id` (assessment ⇔ set; deferrable FK); one active assessment per candidate (unique partial index). Guard: an insert needs a discovery candidate in the org; `candidate_id` is immutable |
+| `market_statistics` | Cached published statistics | `dataset` (census_cbp, census_naics_titles, usaspending_naics, federal_register_count, sec_company_tickers, sec_company_revenue), `subject`, `vintage`, `value`, `provenance` (must hold url, publisher, license), `run_id`, `retrieved_at`, `expires_at`. Unique (org, dataset, subject, vintage). Org-scoped. Worker-only writes |
+| `opportunity_assessments` | Immutable assessment versions | `candidate_id`, `version` (unique per candidate), `run_id`, `profile` (7 business types), `tier`, `commercial_band`, `demand_band`, `assessment` (full output), `inputs` (assumptions and data used). Worker-only inserts; no updates (`forbid_update`) |
+| `research_candidates` (altered) | Latest result and assumptions | `tier`, `commercial_band`, `demand_band`, `latest_assessment_id` (deferrable FK), `assessed_at`, `follow_up_at` (worker-owned, guard); `assumptions`, `assumptions_updated_by` (must be `auth.uid()`, analyst+), `assumptions_updated_at` |
+| `candidate_outcomes` | Append-only outcomes | `outcome` (approved/rejected/validated/abandoned), `source` (decision/experiment/manual), `reason`, `snapshot` (tier, profile, dimensions, connectors, demand points), `assessment_id`, `recorded_by` (= `auth.uid()`, admin). Immutable |
+| `ranking_calibrations` | Proposed weight changes | `status` (proposed → applied/rejected; applied → superseded), `weights`, `proposal` (backtest), `outcomes_count`, `impact`, `proposed_by`, `decided_by` (= `auth.uid()`), `decided_at`. One applied per org; proposal content fixed. Admin |
+| `agent_missions` (altered) | Six specialists | `max_children` check widened to 0–6 |
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|

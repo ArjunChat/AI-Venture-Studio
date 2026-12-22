@@ -2,13 +2,14 @@ import Link from "next/link";
 import { requireAuth } from "@/lib/auth/current";
 import { can } from "@/lib/auth/permissions";
 import { getDiscoveryOverview } from "@/lib/services/discovery";
+import { getPortfolio, getLearning } from "@/lib/services/assessments";
 import { formatDateTime, timeAgo, truncate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Callout, PageHeader, StatCard } from "@/components/ui/misc";
 import type { Tone } from "@/lib/domain/constants";
 import { ActionButton, NewSourceForm } from "./forms";
-import { cancelCycleAction, createSourceAction, deleteSourceAction, runSourceNowAction, setWebRetrievalAction, toggleSourceAction } from "./actions";
+import { cancelCycleAction, createSourceAction, decideCalibrationAction, deleteSourceAction, proposeCalibrationAction, runSourceNowAction, setWebRetrievalAction, toggleSourceAction } from "./actions";
 
 export const metadata = { title: "Discovery Command Center" };
 export const dynamic = "force-dynamic";
@@ -19,14 +20,22 @@ const TONES: Record<string, Tone> = {
   queued: "slate", running: "blue", completed: "green", partial: "amber", failed: "red", cancelled: "neutral",
   ready: "slate", pending: "slate", leased: "blue", succeeded: "green", retry_scheduled: "amber", dead_letter: "red",
   candidate: "gold", emerging: "slate", pending_review: "gold", research_requested: "blue", accepted: "green", rejected: "red", merged: "violet",
+  proposed: "gold", applied: "green", superseded: "neutral",
   operational: "green", limited: "amber", needs_configuration: "slate", blocked: "red", not_implemented: "neutral",
 };
 const human = (s: string) => s.replace(/_/g, " ");
 const S = ({ s }: { s: string }) => <Badge tone={TONES[s] ?? "neutral"}>{human(s)}</Badge>;
 
-export default async function DiscoveryPage() {
+const TIER_TONES: Record<string, Tone> = {
+  high_potential_strong_evidence: "green", high_potential_insufficient_evidence: "gold", moderate: "blue", insufficient_information: "slate", weak: "neutral", rejected: "red",
+};
+const usd = (n: number | null) => (n == null ? "unknown" : n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}k` : `$${Math.round(n)}`);
+
+export default async function DiscoveryPage({ searchParams }: { searchParams: Promise<{ weak?: string }> }) {
   const ctx = await requireAuth();
-  const d = await getDiscoveryOverview(ctx);
+  const sp = await searchParams;
+  const includeWeak = sp.weak === "1";
+  const [d, pf, learning] = await Promise.all([getDiscoveryOverview(ctx), getPortfolio(ctx, { includeWeak }), getLearning(ctx)]);
   const isAdmin = can(ctx.role, "settings.manage");
   const canRun = can(ctx.role, "agent.run");
   const active = d.cycles.filter((c) => c.status === "queued" || c.status === "running");
@@ -60,6 +69,57 @@ export default async function DiscoveryPage() {
         <StatCard label="Candidates" value={d.candidates.length} hint={`${d.counts.pendingApprovals} awaiting approval`} tone="gold" />
         <StatCard label="Missions" value={d.counts.missionsActive} hint={`${d.counts.missionsDone} finished`} />
       </div>
+
+
+      <Card data-testid="discovery-portfolio">
+        <CardHeader title="Ranked opportunity portfolio"
+          description="Open candidates ranked by tier, then demand evidence, then commercial indication. Market figures come from published public data with their source; unknowns stay unknown. Nothing here is approved: promotion needs a human approval." />
+        <CardBody className="space-y-3">
+          <p className="text-xs text-ink-subtle" data-testid="portfolio-summary">
+            {pf.entries.length} shown of {pf.total} open · hidden: {pf.hidden.duplicates} duplicate(s), {pf.hidden.weak} weak, {pf.hidden.rejected} rejected-tier
+            {" "}· <Link className="text-blue" href={includeWeak ? "/discovery" : "/discovery?weak=1"}>{includeWeak ? "hide weak" : "show weak and rejected tiers"}</Link>
+          </p>
+          {pf.entries.length === 0 ? <p className="text-sm text-ink-muted">No open candidates yet.</p> : (
+            <ol className="divide-y divide-line">
+              {pf.entries.map((e, n) => (
+                <li key={e.id} className="space-y-1.5 py-3 text-sm" data-testid="portfolio-entry">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-ink-subtle">#{n + 1}</span>
+                    <Link href={`/discovery/candidates/${e.id}`} className="font-medium text-ink hover:text-blue">{e.title}</Link>
+                    <Badge tone={TIER_TONES[e.tier] ?? "neutral"}>{e.tierLabel}</Badge>
+                    {e.industry ? <Badge tone="slate">{human(e.industry)}</Badge> : null}
+                    {e.profile ? <Badge tone="neutral">{e.profile}</Badge> : null}
+                  </div>
+                  <dl className="grid gap-x-4 gap-y-0.5 text-xs text-ink-muted sm:grid-cols-2 xl:grid-cols-3">
+                    <div><dt className="inline text-ink-subtle">Customer: </dt><dd className="inline">{e.customer ?? "unknown"}</dd></div>
+                    <div><dt className="inline text-ink-subtle">Evidence: </dt><dd className="inline">demand {e.evidence.demandBand ?? "not assessed"} · {e.evidence.independentSources} independent source(s)</dd></div>
+                    <div><dt className="inline text-ink-subtle">Market: </dt><dd className="inline">{e.market.potentialCustomers != null ? `${e.market.potentialCustomers.toLocaleString("en-US")} potential customer establishments` : "size unknown"}{e.market.samUsd != null ? ` · SAM ${usd(e.market.samUsd)}` : ""}</dd></div>
+                    <div><dt className="inline text-ink-subtle">Competitors: </dt><dd className="inline">{e.competitors.count ? e.competitors.names.join(", ") : "none mapped yet"}</dd></div>
+                    <div><dt className="inline text-ink-subtle">Revenue hypothesis: </dt><dd className="inline">{e.revenue.acvUsd != null ? `${usd(e.revenue.acvUsd)}/yr (${human(e.revenue.acvSource ?? "")})` : "no price known"}{e.revenue.scenarios.length ? ` · base ${usd(e.revenue.scenarios.find((x) => x.name === "base")?.revenueUsd ?? null)} (assumption)` : ""}</dd></div>
+                    <div><dt className="inline text-ink-subtle">Complexity / attractiveness: </dt><dd className="inline">{e.complexity ?? "unknown"} · {e.attractiveness.band ?? "not scored"}{e.attractiveness.indicative != null ? ` (≈${e.attractiveness.indicative}/5)` : ""}</dd></div>
+                  </dl>
+                  {e.risks.length ? <p className="text-xs text-ink-muted"><span className="text-ink-subtle">Main risk: </span>{truncate(e.risks[0], 220)}</p> : null}
+                  {e.nextAction ? <p className="text-xs text-ink"><span className="text-ink-subtle">Next action: </span>{truncate(e.nextAction, 240)}</p> : null}
+                </li>
+              ))}
+            </ol>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card data-testid="discovery-learning">
+        <CardHeader title="Learning from outcomes" description="Recorded decisions and real results, by tier and source. Ranking weights change only when an admin applies a calibration whose backtest improves the ranking; its impact is recorded." />
+        <CardBody className="space-y-2 text-sm">
+          <p className="text-xs text-ink-muted">{learning.stats.total} outcome(s) recorded, {learning.stats.positive} approved or validated.{learning.stats.byTier.length ? ` By tier: ${learning.stats.byTier.map((t) => `${human(t.tier)} ${t.positive}/${t.total}`).join(" · ")}.` : ""}</p>
+          {learning.calibrations.slice(0, 3).map((k) => (
+            <div key={k.id} className="flex flex-wrap items-center gap-2 text-xs">
+              <S s={k.status} /><span className="text-ink-subtle">{formatDateTime(k.createdAt)} · from {k.outcomesCount} outcome(s)</span>
+              {isAdmin && k.status === "proposed" ? <><ActionButton action={decideCalibrationAction.bind(null, k.id, "apply")} label="Apply" pendingLabel="Applying…" /><ActionButton action={decideCalibrationAction.bind(null, k.id, "reject")} label="Reject" pendingLabel="Rejecting…" /></> : null}
+            </div>
+          ))}
+          {isAdmin ? <ActionButton action={proposeCalibrationAction} label="Propose calibration from outcomes" pendingLabel="Backtesting…" /> : null}
+        </CardBody>
+      </Card>
 
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
         <Card data-testid="discovery-sources">
@@ -110,7 +170,7 @@ export default async function DiscoveryPage() {
                   </div>
                   <div className="flex flex-wrap gap-1.5">{c.jobs.map((j) => <span key={j.stepKey} className="text-xs text-ink-subtle">{human(j.stepKey.replace("discovery_", ""))}: <S s={j.state} />{j.attempts > 1 ? ` ×${j.attempts}` : ""}</span>)}</div>
                   {r ? <p className="text-xs text-ink-muted">{r.requests ?? 0} request(s), {r.failed ?? 0} failed · {r.created ?? 0} new, {r.updated ?? 0} updated, {r.unchanged ?? 0} unchanged, {r.duplicates ?? 0} cross-source duplicates</p> : null}
-                  {y ? <p className="text-xs text-ink-muted">{y.clusters ?? 0} cluster(s), {y.qualifying ?? 0} qualifying · candidates created {y.newCandidates ?? 0}, refreshed {y.refreshed ?? 0} · missions queued {y.missions ?? 0}</p> : null}
+                  {y ? <p className="text-xs text-ink-muted">{y.clusters ?? 0} cluster(s), {y.qualifying ?? 0} qualifying · candidates created {y.newCandidates ?? 0}, refreshed {y.refreshed ?? 0} · assessments queued {y.assessments ?? y.missions ?? 0}</p> : null}
                   {c.error ? <p className="text-xs text-danger">{truncate(c.error, 240)}</p> : null}
                 </li>
               );

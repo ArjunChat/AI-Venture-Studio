@@ -183,7 +183,7 @@ describe("a scheduled discovery cycle", () => {
     expect(c.missions).toHaveLength(1);
     const m = await getMission(owner, c.missions[0].id);
     expect(["succeeded", "escalated"]).toContain(m.mission.status);
-    expect(m.children.length).toBe(5);
+    expect(m.children.length).toBe(6);
     const fresh = (await listDiscoveryCandidates(owner))[0];
     expect(fresh.agentReview).toMatchObject({ label: "deterministic_extraction" });
     expect(JSON.stringify(fresh.agentReview)).not.toMatch(/validated: true/);

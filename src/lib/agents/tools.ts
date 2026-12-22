@@ -10,6 +10,7 @@ import type { Queryable } from "@/lib/db/types";
 import { recommendDecision } from "@/lib/intelligence/decision";
 import { decisionInput } from "@/lib/services/decisions";
 import { draftCandidateDecision, type CandidateIntelligence } from "@/lib/discovery/candidates";
+import type { Assessment } from "@/lib/market/assessment";
 
 export interface ToolScope { orgId: string; opportunityId: string | null; ventureId: string | null; candidateId?: string | null }
 type ToolImpl = (tx: Queryable, s: ToolScope, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -60,6 +61,17 @@ async function candidateOf(tx: Queryable, s: ToolScope): Promise<CandidateRow | 
 }
 const noCandidate = { missing: true, note: "No discovery candidate linked" };
 
+/** The candidate's latest stored assessment (computed by the worker from public data and sourced evidence). */
+async function assessmentOf(tx: Queryable, s: ToolScope): Promise<{ version: number; createdAt: string; a: Assessment } | null> {
+  if (!s.candidateId) return null;
+  const r = (await tx.query<{ version: number; createdAt: string; a: Assessment }>(
+    `select a.version, a.created_at::text as "createdAt", a.assessment as a from public.research_candidates c join public.opportunity_assessments a on a.id = c.latest_assessment_id
+      where c.id = $1 and c.organization_id = $2`, [s.candidateId, s.orgId]))[0];
+  return r ?? null;
+}
+const notAssessed = { assessed: false, note: "The candidate has not been assessed yet; every market, demand and sizing figure is unknown." };
+const factOut = (f: { value: unknown; basis: string; label: string; sources?: { label: string; url: string }[] }) => ({ value: f.value, basis: f.basis, label: f.label, sources: (f.sources ?? []).slice(0, 3) });
+
 const IMPLS: Record<string, ToolImpl> = {
   async "candidate.read"(tx, s) {
     const c = await candidateOf(tx, s);
@@ -100,7 +112,12 @@ const IMPLS: Record<string, ToolImpl> = {
     const profiles = names.length ? await tx.query<{ name: string; observations: number }>(
       `select p.name, (select count(*)::int from public.competitor_observations o where o.competitor_id = p.id and o.kind = 'observed') as observations
          from public.competitor_profiles p where p.organization_id = $1 and p.normalized_name = any($2::text[]) order by p.name`, [s.orgId, names.map((n) => n.toLowerCase())]) : [];
-    return { competitors: names.map((n) => ({ name: n, observations: profiles.find((p) => p.name.toLowerCase() === n.toLowerCase())?.observations ?? 0 })), alternatives: c.intelligence.alternatives };
+    const r = await assessmentOf(tx, s);
+    const l = r?.a.landscape;
+    return { competitors: names.map((n) => ({ name: n, observations: profiles.find((p) => p.name.toLowerCase() === n.toLowerCase())?.observations ?? 0 })), alternatives: c.intelligence.alternatives,
+      landscape: l ? { direct: l.direct.map((d) => ({ name: d.name, type: d.type, complaints: d.complaints.length, pricing: d.pricing.length, publicRevenue: d.publicRevenue ? { revenueUsd: d.publicRevenue.revenueUsd, fiscalYear: d.publicRevenue.fiscalYear } : null })),
+        indirect: l.indirect, substitutes: l.substitutes, pricing: { low: l.pricing.lowUsdPerYear, high: l.pricing.highUsdPerYear, comparable: l.pricing.comparable, basis: l.pricing.basis },
+        underserved: l.underservedSegments, differentiation: l.differentiation.map((x) => ({ opportunity: x.opportunity, basis: x.basis })), visibility: l.visibility, researchDates: l.researchDates } : null };
   },
 
   async "candidate.assess"(tx, s) {
@@ -114,7 +131,51 @@ const IMPLS: Record<string, ToolImpl> = {
       spendingOrWtpKnown: i.marketAttractiveness.existingSpending.value != null || i.marketAttractiveness.willingnessToPay.value != null,
       segmentKnown: !!i.targetCustomer, verifiedEvidence: verified, validationResults: 0, newestEvidenceAt: newest, stillQualifies: c.signalStatus !== "emerging",
     });
-    return { ...d, draftOnly: true, verifiedEvidence: verified };
+    const r = await assessmentOf(tx, s);
+    const p = r?.a.priority;
+    return { ...d, draftOnly: true, verifiedEvidence: verified,
+      tier: p ? { tier: p.tier, label: p.label, why: p.why, missing: p.missing.slice(0, 6), experiment: p.experiment, advanceIf: p.advanceIf, rejectIf: p.rejectIf } : null,
+      commercial: r ? { band: r.a.commercial.band, indicative: r.a.commercial.indicative } : null };
+  },
+
+  async "candidate.market_data"(tx, s) {
+    const r = await assessmentOf(tx, s);
+    if (!r) return notAssessed;
+    const m = r.a.market;
+    return {
+      assessed: true, version: r.version, assessedAt: r.createdAt,
+      industry: { codes: m.targetIndustry.codes, fit: m.targetIndustry.mapping?.fit ?? null, reason: m.targetIndustry.reason },
+      establishments: factOut(m.industrySize.establishments), employees: factOut(m.industrySize.employees), payrollUsd: factOut(m.industrySize.annualPayrollUsd),
+      potentialCustomers: factOut(m.potentialCustomers), growthPct: factOut(m.growth.establishmentsPct), fragmentation: factOut(m.fragmentation),
+      federalObligationsUsd: factOut(m.existingExpenditure.federalObligationsUsd), privateSpend: factOut(m.existingExpenditure.privateSpend), regulations: factOut(m.regulations),
+      technologyAdoption: factOut(m.technologyAdoption), sources: m.sources.map((p) => ({ dataset: p.dataset, vintage: p.vintage, url: p.url, retrievedAt: p.retrievedAt })), gaps: m.gaps,
+    };
+  },
+
+  async "candidate.demand"(tx, s) {
+    const r = await assessmentOf(tx, s);
+    if (!r) return notAssessed;
+    const d = r.a.demand;
+    const q = (xs: { text: string; url: string }[]) => xs.slice(0, 3).map((x) => ({ text: x.text, url: x.url }));
+    return {
+      assessed: true, version: r.version, score: { points: d.score.points, max: d.score.max, band: d.score.band, caveat: d.score.caveat, tiers: d.score.tiers.map((t) => ({ key: t.key, met: t.met, basis: t.basis })) },
+      complaintVsIntent: d.complaintVsIntent, severity: { origins: d.severity.origins, level: d.severity.level, quotes: q(d.severity.quotes) },
+      workarounds: { origins: d.workarounds.origins, named: d.workarounds.named, quotes: q(d.workarounds.quotes) }, switchingCosts: { origins: d.switchingCosts.origins, basis: d.switchingCosts.basis },
+      urgency: { origins: d.urgency.origins, regulatoryDocuments: d.urgency.regulatoryDocuments }, willingnessToPay: { statements: d.willingnessToPay.statements, validated: d.willingnessToPay.validated, basis: d.willingnessToPay.basis, quotes: q(d.willingnessToPay.quotes) },
+      buyerIdentity: d.buyerIdentity, purchaseProcess: { basis: d.purchaseProcess.basis, quotes: q(d.purchaseProcess.quotes) }, alternatives: d.alternatives,
+    };
+  },
+
+  async "candidate.sizing"(tx, s) {
+    const r = await assessmentOf(tx, s);
+    if (!r) return notAssessed;
+    const z = r.a.sizing;
+    return {
+      assessed: true, version: r.version, profile: r.a.profileLabel, method: z.method, customers: { total: factOut(z.customers.total), serviceable: factOut(z.customers.serviceable) },
+      acv: z.acv, tamUsd: factOut(z.tamUsd), samUsd: factOut(z.samUsd), somScenarios: z.somScenarios, grossMargin: z.grossMargin,
+      acquisitionDifficulty: z.acquisitionDifficulty, timeToFirstRevenue: z.timeToFirstRevenue, capitalRequirements: z.capitalRequirements, operationalComplexity: z.operationalComplexity, caveats: z.caveats,
+      commercial: { band: r.a.commercial.band, indicative: r.a.commercial.indicative, evidenceBased: r.a.commercial.dimensions.filter((x) => x.basis === "evidence" || x.basis === "published_data").length },
+    };
   },
 
   async "subject.read"(tx, s) {

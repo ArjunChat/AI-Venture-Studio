@@ -106,6 +106,12 @@ These are not security controls in the classic sense, but they are integrity req
     - Simulated content is refused by a check constraint.
   - Items, signals and source health are worker-owned. End users cannot write them (RLS plus guard triggers).
   - Promoting a candidate needs an approved approval request, checked by the database guard as well as the service.
+- **Opportunity assessment (Stage D):**
+  - Market data requests go out only from the worker, through the same `PublicSourceFetcher` (HTTPS allowlist, SSRF guard, robots.txt, rate and size caps; ZIP entries are size-capped before inflating). Only free published datasets that need no key are used; every request is logged.
+  - Statistics, assessments, tiers and bands are worker-owned: end users cannot write them (RLS, `forbid_end_user_writes`, guard triggers). Assessments are append-only versions.
+  - Assumptions are written only by an analyst as themselves and are labelled as assumptions in every output. Outcomes are admin-only, recorded as the signed-in user, and immutable.
+  - Ranking weights change only when an admin applies a stored, backtested calibration; transitions and authorship are enforced by the database.
+  - Validation plans (interviews, landing page, waitlist, pricing) are drafts marked as needing approval; nothing contacts anyone. The emergency stop refuses new assessments.
 
 - **Venture execution (Phase 3):**
   - Execution needs an approved opportunity/venture-creation approval; launch-ready needs an approved `product_launch` approval (DB trigger).

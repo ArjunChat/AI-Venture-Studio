@@ -79,3 +79,52 @@ export function MergeForm({ action, opportunities }: { action: Action; opportuni
     </form>
   );
 }
+
+export interface ProfileOption { key: string; label: string }
+
+export function AssumptionsForm({ action, profiles, current }: { action: Action; profiles: ProfileOption[]; current: Record<string, unknown> }) {
+  const [state, formAction] = useActionState(action, {});
+  const cur = (k: string) => v(state, k, (current[k] as string | number | undefined) ?? (current.shares as Record<string, number> | undefined)?.[k] ?? "");
+  return (
+    <form action={formAction} className="space-y-3" data-testid="assumptions-form">
+      <FormStatus state={state} />
+      <p className="text-xs text-ink-subtle">Your inputs are labelled as assumptions in every output. Leave a field blank to keep it unknown.</p>
+      <Field label="Business profile" htmlFor="as-profile" error={fe(state, "profile")}>
+        <Select id="as-profile" name="profile" defaultValue={String(cur("profile"))}>
+          <option value="">Inferred from the evidence</option>
+          {profiles.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+        </Select>
+      </Field>
+      <Field label="Annual contract value (USD)" htmlFor="as-acv" hint="Used only when no competitor price has been observed." error={fe(state, "acvUsd")}>
+        <Input id="as-acv" name="acvUsd" type="number" min={1} defaultValue={String(cur("acvUsd"))} />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Smallest customer (employees)" htmlFor="as-min" error={fe(state, "sizeMin")}><Input id="as-min" name="sizeMin" type="number" min={0} defaultValue={String(cur("sizeMin"))} /></Field>
+        <Field label="Largest customer (employees)" htmlFor="as-max" error={fe(state, "sizeMax")}><Input id="as-max" name="sizeMax" type="number" min={1} defaultValue={String(cur("sizeMax"))} /></Field>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {(["conservative", "base", "optimistic"] as const).map((k) => <Field key={k} label={`${k} share`} htmlFor={`as-${k}`} hint="e.g. 0.02" error={fe(state, k)}><Input id={`as-${k}`} name={k} type="number" step="0.001" min={0} max={0.5} defaultValue={String(cur(k))} /></Field>)}
+      </div>
+      <Field label="Note" htmlFor="as-note" error={fe(state, "note")}><Input id="as-note" name="note" defaultValue={String(cur("note"))} /></Field>
+      <SubmitButton size="sm" variant="secondary" pendingLabel="Saving…">Save assumptions and re-assess</SubmitButton>
+    </form>
+  );
+}
+
+export function OutcomeForm({ action }: { action: Action }) {
+  const [state, formAction] = useActionState(action, {});
+  return (
+    <form action={formAction} className="space-y-2" key={state.ok ? state.nonce : undefined} data-testid="outcome-form">
+      <FormStatus state={state} />
+      <Select name="outcome" defaultValue="validated" aria-label="Outcome">
+        <option value="validated">Validated (a real experiment result supports it)</option>
+        <option value="abandoned">Abandoned</option>
+        <option value="approved">Approved</option>
+        <option value="rejected">Rejected</option>
+      </Select>
+      <input type="hidden" name="source" value="experiment" />
+      <Textarea name="reason" rows={2} placeholder="What actually happened (real data only)" defaultValue={v(state, "reason")} />
+      <SubmitButton size="sm" variant="secondary" pendingLabel="Recording…">Record outcome</SubmitButton>
+    </form>
+  );
+}

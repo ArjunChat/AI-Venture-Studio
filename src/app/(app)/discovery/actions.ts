@@ -7,6 +7,7 @@
  * background worker. Promotion needs an approved approval request.
  */
 import { requireAuth } from "@/lib/auth/current";
+import { validationError } from "@/lib/errors";
 import { attempt, type ActionState } from "@/lib/actions";
 import { mutated } from "@/lib/mutations";
 import { formDataToObject } from "@/lib/validation/schemas";
@@ -14,6 +15,7 @@ import { setWebRetrieval } from "@/lib/services/research";
 import {
   cancelCycle, createSource, deleteSource, mergeCandidate, promoteCandidate, rejectCandidate, requestCandidatePromotion, requestCandidateResearch, runSourceNow, updateSource,
 } from "@/lib/services/discovery";
+import { decideRankingCalibration, proposeRankingCalibration, reassessCandidate, recordCandidateOutcome, setCandidateAssumptions } from "@/lib/services/assessments";
 
 async function run(fn: () => Promise<unknown>, message: string, values?: Record<string, unknown>): Promise<ActionState> {
   const r = await attempt(fn, values);
@@ -68,4 +70,27 @@ export async function rejectAction(id: string, _p: ActionState, fd: FormData): P
   const ctx = await requireAuth();
   const values = formDataToObject(fd);
   return run(() => rejectCandidate(ctx, id, values), "Candidate rejected.", values);
+}
+
+export async function reassessAction(id: string): Promise<ActionState> {
+  const ctx = await requireAuth();
+  return run(() => reassessCandidate(ctx, id), "Re-assessment queued for the background worker (public data only, $0).");
+}
+export async function assumptionsAction(id: string, _p: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await requireAuth();
+  const values = formDataToObject(fd);
+  return run(() => setCandidateAssumptions(ctx, id, values), "Assumptions saved and labelled as yours; re-assessment queued.", values);
+}
+export async function outcomeAction(id: string, _p: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await requireAuth();
+  const values = formDataToObject(fd);
+  return run(() => recordCandidateOutcome(ctx, id, values), "Outcome recorded. It feeds ranking calibration only when an admin applies one.", values);
+}
+export async function proposeCalibrationAction(): Promise<ActionState> {
+  const ctx = await requireAuth();
+  return run(async () => { const r = await proposeRankingCalibration(ctx); if (!r.sufficient) throw validationError(r.reason); return r; }, "Calibration proposed with its backtest. Nothing changes until it is applied.");
+}
+export async function decideCalibrationAction(id: string, decision: "apply" | "reject"): Promise<ActionState> {
+  const ctx = await requireAuth();
+  return run(() => decideRankingCalibration(ctx, id, { decision }), decision === "apply" ? "Calibration applied; its impact is recorded." : "Calibration rejected.");
 }

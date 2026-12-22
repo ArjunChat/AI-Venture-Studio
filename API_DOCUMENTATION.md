@@ -158,7 +158,15 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `POST /discovery/candidates/{id}/research` | analyst | `{ note? }` queues a deterministic Opportunity Analyst mission ($0) on `candidate:<id>` (202) |
 | `POST /discovery/candidates/{id}/request-promotion` | analyst | Opens an approval request (201). Nothing is promoted |
 | `POST /discovery/candidates/{id}/promote` | admin | Creates an opportunity and links the evidence. Only after the promotion request was approved; the database enforces this too |
-| `POST /discovery/candidates/{id}/merge` · `/reject` | admin | `{ opportunityId }` attaches the evidence to an existing opportunity / `{ note? }` rejects. Decided candidates cannot be reopened |
+| `POST /discovery/candidates/{id}/merge` · `/reject` | admin | `{ opportunityId }` attaches the evidence to an existing opportunity / `{ note? }` rejects. Decided candidates cannot be reopened. Promote and reject also record an outcome |
+| `GET /discovery/portfolio` | viewer | Ranked open candidates (query `includeWeak=1`): tier and label, industry, customer, problem, evidence (demand band, independent sources), market (potential customers, SAM), competitors, revenue hypothesis (ACV and its source, scenarios labelled assumptions), complexity, attractiveness band, risks, next action; `hidden` counts (duplicates, weak, rejected) |
+| `GET /discovery/candidates/{id}/assessment` | viewer | Latest assessment (the ten questions with answer, basis, confidence and sources; market, demand, landscape, sizing, commercial dimensions, priority, validation pack, methodology), version history, runs, the latest run's data requests, outcomes, current assumptions |
+| `POST /discovery/candidates/{id}/reassess` | analyst | Queue a re-assessment for the worker (202). Cached statistics are reused; refused for closed candidates and under emergency stop; one active assessment per candidate |
+| `PUT /discovery/candidates/{id}/assumptions` | analyst | `{ profile?, acvUsd?, sizeMin?, sizeMax?, conservative?, base?, optimistic?, note? }` (blank = unknown). Labelled as the user's assumptions in every output, then re-assessed |
+| `POST /discovery/candidates/{id}/outcome` | admin | `{ outcome: approved\|rejected\|validated\|abandoned, reason (≥ 3 chars, real result), source?: experiment\|manual }` (201). Append-only |
+| `GET /discovery/learning` | viewer | Outcome statistics by tier, profile and source, and calibrations with their backtest and recorded impact |
+| `POST /discovery/calibrations` | admin | Backtests weight changes on recorded outcomes. 201 with the stored proposal, or 200 `{ sufficient: false, reason }` with nothing stored (fewer than 10 outcomes or 4 per side, or no improvement) |
+| `POST /discovery/calibrations/{id}` | admin | `{ decision: apply\|reject, note? }`. Applying records the impact and supersedes the previous applied calibration. Weights never change otherwise |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |
 | `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |

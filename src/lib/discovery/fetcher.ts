@@ -30,7 +30,8 @@ export interface FetchPlan {
   method?: "GET" | "POST";
   /** JSON body for POST. */
   body?: unknown;
-  accept: "json" | "xml" | "html";
+  /** "zip" and "csv" are binary/plain downloads of published datasets (market intelligence). */
+  accept: "json" | "xml" | "html" | "zip" | "csv";
   /** Opaque label kept with the response (e.g. the search term). */
   label?: string;
 }
@@ -41,6 +42,8 @@ export interface FetchedResponse {
   finalUrl: string;
   contentType: string;
   body: string;
+  /** Raw bytes for "zip" downloads (body is empty then). */
+  data?: Buffer;
   bytes: number;
   sha256: string;
   robots: "allowed";
@@ -51,6 +54,8 @@ export interface FetcherOptions {
   userAgent?: string;
   timeoutMs?: number;
   maxBytes?: number;
+  /** Size cap for "zip" and "csv" dataset downloads (default 8 MB). */
+  maxDatasetBytes?: number;
   fetchImpl?: typeof fetch;
   resolve?: (host: string) => Promise<string[]>;
   now?: () => number;
@@ -69,14 +74,17 @@ const ACCEPT: Record<FetchPlan["accept"], string> = {
   json: "application/json",
   xml: "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8",
   html: "text/html, application/xhtml+xml;q=0.9, text/plain;q=0.8",
+  zip: "application/zip, application/x-zip-compressed;q=0.9, application/octet-stream;q=0.5",
+  csv: "text/csv, text/plain;q=0.9, application/octet-stream;q=0.5",
 };
 const CONTENT_OK: Record<FetchPlan["accept"], RegExp> = {
   json: /^application\/(json|[\w.+-]+\+json)/,
   xml: /^(application\/(rss\+xml|atom\+xml|xml|rdf\+xml)|text\/xml)/,
   html: /^(text\/(html|plain)|application\/xhtml\+xml)/,
+  zip: /^(application\/(zip|x-zip-compressed|octet-stream))/,
+  csv: /^(text\/(csv|plain)|application\/(csv|octet-stream))/,
 };
 
-const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export class PublicSourceFetcher {
   private readonly o: Required<Omit<FetcherOptions, "fetchImpl" | "resolve">> & { fetchImpl: typeof fetch; resolve: (h: string) => Promise<string[]> };
@@ -86,7 +94,7 @@ export class PublicSourceFetcher {
 
   constructor(opts: FetcherOptions = {}) {
     this.o = {
-      userAgent: opts.userAgent ?? DISCOVERY_USER_AGENT, timeoutMs: opts.timeoutMs ?? 15_000, maxBytes: opts.maxBytes ?? 2_000_000,
+      userAgent: opts.userAgent ?? DISCOVERY_USER_AGENT, timeoutMs: opts.timeoutMs ?? 15_000, maxBytes: opts.maxBytes ?? 2_000_000, maxDatasetBytes: opts.maxDatasetBytes ?? 8_000_000,
       fetchImpl: opts.fetchImpl ?? fetch, resolve: opts.resolve ?? (async (h) => (await lookup(h, { all: true })).map((a) => a.address)),
       now: opts.now ?? Date.now, sleep: opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
       allowPrivateHostsForTests: opts.allowPrivateHostsForTests === true && process.env.NODE_ENV === "test",
@@ -97,7 +105,7 @@ export class PublicSourceFetcher {
 
   /** The SEC asks automated tools to declare themselves; an operator can set a contact. */
   userAgentFor(spec: SourceConnectorSpec): string {
-    if (spec.id === "sec_edgar_fts" && process.env.SEC_EDGAR_USER_AGENT?.trim()) return process.env.SEC_EDGAR_USER_AGENT.trim().slice(0, 200);
+    if ((spec.id === "sec_edgar_fts" || spec.id.startsWith("sec_company_")) && process.env.SEC_EDGAR_USER_AGENT?.trim()) return process.env.SEC_EDGAR_USER_AGENT.trim().slice(0, 200);
     return this.o.userAgent;
   }
 
@@ -155,7 +163,7 @@ export class PublicSourceFetcher {
       await this.assertPublicHost(ru);
       await this.throttle(ru.host, spec.rateLimit.requestsPerMinute || 10);
       const r = await this.raw(ru, { method: "GET", headers: { "user-agent": this.userAgentFor(spec), accept: "text/plain" } }, signal);
-      if (r.status >= 200 && r.status < 300) txt = (await readCapped(r, 500_000)).text;
+      if (r.status >= 200 && r.status < 300) txt = (await readCapped(r, 500_000)).buf.toString("utf8");
       else if (r.status >= 300 && r.status < 500) txt = ""; // no robots.txt (or redirected away): allowed
       else throw new SourceError(`robots.txt returned HTTP ${r.status}; not fetched`, ru.href, true);
       this.robots.set(u.origin, { txt, at: this.o.now() });
@@ -184,16 +192,19 @@ export class PublicSourceFetcher {
       if (r.status < 200 || r.status >= 300) throw new SourceError(`HTTP ${r.status}`, u.href, r.status === 408);
       const ct = (r.headers.get("content-type") ?? "").toLowerCase();
       if (!CONTENT_OK[plan.accept].test(ct)) throw new SourceError(`Unexpected content type ${ct || "(none)"}`, u.href, false);
-      const { text, truncated } = await readCapped(r, this.o.maxBytes);
-      if (truncated) throw new SourceError(`Response larger than ${this.o.maxBytes} bytes; refused`, u.href, false);
-      return { plan, status: r.status, finalUrl: u.href, contentType: ct, body: text, bytes: Buffer.byteLength(text), sha256: sha256(text), robots: "allowed", requestedAt };
+      const binary = plan.accept === "zip";
+      const cap = plan.accept === "zip" || plan.accept === "csv" ? this.o.maxDatasetBytes : this.o.maxBytes;
+      const { buf, truncated } = await readCapped(r, cap);
+      if (truncated) throw new SourceError(`Response larger than ${cap} bytes; refused`, u.href, false);
+      const text = binary ? "" : buf.toString("utf8");
+      return { plan, status: r.status, finalUrl: u.href, contentType: ct, body: text, data: binary ? buf : undefined, bytes: buf.byteLength, sha256: createHash("sha256").update(buf).digest("hex"), robots: "allowed", requestedAt };
     }
     throw new SourceError("Too many redirects", plan.url, false);
   }
 }
 
-async function readCapped(r: Response, max: number): Promise<{ text: string; truncated: boolean }> {
-  if (!r.body) return { text: "", truncated: false };
+async function readCapped(r: Response, max: number): Promise<{ buf: Buffer; truncated: boolean }> {
+  if (!r.body) return { buf: Buffer.alloc(0), truncated: false };
   const reader = r.body.getReader();
   const chunks: Uint8Array[] = [];
   let n = 0;
@@ -201,8 +212,8 @@ async function readCapped(r: Response, max: number): Promise<{ text: string; tru
     const { done, value } = await reader.read();
     if (done) break;
     n += value.byteLength;
-    if (n > max) { await reader.cancel(); return { text: Buffer.concat(chunks).toString("utf8"), truncated: true }; }
+    if (n > max) { await reader.cancel(); return { buf: Buffer.concat(chunks), truncated: true }; }
     chunks.push(value);
   }
-  return { text: Buffer.concat(chunks).toString("utf8"), truncated: false };
+  return { buf: Buffer.concat(chunks), truncated: false };
 }

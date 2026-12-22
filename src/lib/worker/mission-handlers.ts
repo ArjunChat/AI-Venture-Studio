@@ -13,6 +13,7 @@
  * (enforcement runs before every attempt) and every tool is re-checked against
  * their CURRENT role.
  */
+import { requestFollowUpAssessment } from "./assessment-handlers";
 import { can } from "@/lib/auth/permissions";
 import type { AuthContext } from "@/lib/auth/types";
 import { getDb } from "@/lib/db";
@@ -229,6 +230,9 @@ async function finish(m: MissionRow, o: MissionOutcome, ctx: AuthContext): Promi
       await tx.query(`update public.research_candidates set agent_review = $3::jsonb,
                              status = case when status = 'research_requested' then 'pending_review' else status end
                        where id = $1 and organization_id = $2`, [m.candidateId, m.organizationId, JSON.stringify(review)]);
+      // The specialists asked for more evidence: re-assess (retrieving what is now available), at most once a day per candidate.
+      const asks = o.followUps.filter((f) => f.priority === "high");
+      if (asks.length) await requestFollowUpAssessment(tx, m.organizationId, m.candidateId, m.createdBy, asks.map((f) => f.title).join("; "));
     }
     const action = o.status === "escalated" ? "agent.mission_escalated" : o.status === "succeeded" ? "agent.mission_succeeded" : "agent.mission_failed";
     await tx.query(`insert into public.audit_logs (organization_id, actor_id, actor_type, action, entity_type, entity_id, summary, metadata) values ($1,null,'system',$2,'agent_mission',$3,$4,$5::jsonb)`,

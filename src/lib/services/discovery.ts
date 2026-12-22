@@ -27,6 +27,7 @@ import { cancelResearch, webRetrievalEnabled } from "./research";
 import { createOpportunity } from "./opportunities";
 import { requestApproval } from "./approvals";
 import { startMission } from "./agent-missions";
+import { recordDecisionOutcome } from "./assessments";
 
 const list = (v: unknown, max: number, len: number) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(/\r?\n|,(?=\s*https?:)|;/) : [])
   .map((x) => String(x).trim()).filter(Boolean).map((x) => x.slice(0, len)).slice(0, max);
@@ -335,6 +336,8 @@ export async function promoteCandidate(ctx: AuthContext, id: string): Promise<{ 
   await asUser(ctx, async (tx) => {
     await tx.query(`update public.research_candidates set status = 'accepted', opportunity_id = $3, reviewed_by = $4, reviewed_at = now() where id = $1 and organization_id = $2`, [id, ctx.orgId, opportunityId, ctx.userId]);
     await attachEvidence(tx, ctx, c.findingIds, opportunityId);
+    // Learning: the decision is a recorded outcome, with the assessment as it stood.
+    await recordDecisionOutcome(tx, ctx, id, "approved", "Promoted to an opportunity after an approved promotion request");
     await audit(tx, ctx, { action: "candidate.accepted", entityType: "research_candidate", entityId: id, summary: `Promoted discovery candidate "${c.title}" → new opportunity`, metadata: { opportunityId, approvalId: c.approvalId } });
   });
   return { opportunityId };
@@ -365,6 +368,7 @@ export async function rejectCandidate(ctx: AuthContext, id: string, input: unkno
     const c = await loadCandidate(tx, ctx, id);
     if (!OPEN.includes(c.status)) throw validationError(`A ${c.status} candidate is closed.`);
     await tx.query(`update public.research_candidates set status = 'rejected', reviewed_by = $3, reviewed_at = now(), review_note = $4 where id = $1 and organization_id = $2`, [id, ctx.orgId, ctx.userId, d.note]);
+    await recordDecisionOutcome(tx, ctx, id, "rejected", d.note);
     await audit(tx, ctx, { action: "candidate.rejected", entityType: "research_candidate", entityId: id, summary: `Rejected discovery candidate "${c.title}"`, metadata: { note: d.note } });
   });
 }

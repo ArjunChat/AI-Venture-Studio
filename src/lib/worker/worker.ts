@@ -26,6 +26,7 @@ import { actorContext, HandlerFailure, runPipelineStep, runSandboxBuild, type Ha
 import { runMissionStep } from "./mission-handlers";
 import { runResearchStep } from "./research-handlers";
 import { isDiscoveryStep, runDiscoveryStep, scheduleDiscovery } from "./discovery-handlers";
+import { isAssessmentStep, runAssessmentStep } from "./assessment-handlers";
 
 export const WORKER_VERSION = "6.0.0";
 
@@ -169,7 +170,7 @@ export class Worker {
         if (isBuild) return runSandboxBuild(job, this.id, sandbox!, controller.signal);
         const ctx = await actorContext(job);
         if (!ctx) throw new HandlerFailure("The person who queued this job is no longer a member", false);
-        if (isResearch) return isDiscoveryStep(job.stepKey) ? runDiscoveryStep(ctx, job, controller.signal) : runResearchStep(ctx, job, controller.signal);
+        if (isResearch) return isDiscoveryStep(job.stepKey) ? runDiscoveryStep(ctx, job, controller.signal) : isAssessmentStep(job.stepKey) ? runAssessmentStep(ctx, job, controller.signal) : runResearchStep(ctx, job, controller.signal);
         if (isMission) return runMissionStep(ctx, job, controller.signal);
         return runPipelineStep(ctx, job);
       })();

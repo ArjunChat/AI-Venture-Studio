@@ -1,0 +1,6 @@
+"NAICS","DESCRIPTION"
+"484///","Truck Transportation"
+"488510","Freight Transportation Arrangement"
+"541211","Offices of Certified Public Accountants"
+"6211//","Offices of Physicians"
+"621111","Offices of Physicians (except Mental Health Specialists)"

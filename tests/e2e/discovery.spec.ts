@@ -44,6 +44,10 @@ test("discovery command center", async ({ page }) => {
   await page.getByTestId("discovery-cycles").getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByTestId("discovery-cycles")).toContainText("cancelled");
 
+  // Ranked portfolio and learning sections render, empty and honest.
+  await expect(page.getByTestId("discovery-portfolio")).toContainText("No open candidates yet");
+  await expect(page.getByTestId("discovery-learning")).toContainText("0 outcome(s) recorded");
+
   // API checks.
   const origin = { origin: new URL(page.url()).origin };
   const overview = await (await page.request.get("/api/v1/discovery/overview")).json();
@@ -57,6 +61,14 @@ test("discovery command center", async ({ page }) => {
   expect(cross.status()).toBe(403);
   const list = await (await page.request.get("/api/v1/discovery/candidates")).json();
   expect(list.data).toEqual([]);
+  const pf = await (await page.request.get("/api/v1/discovery/portfolio")).json();
+  expect(pf.data.entries).toEqual([]);
+  const learning = await (await page.request.get("/api/v1/discovery/learning")).json();
+  expect(learning.data.stats.total).toBe(0);
+  const calib = await page.request.post("/api/v1/discovery/calibrations", { headers: origin, data: {} });
+  expect(calib.status()).toBe(200);
+  expect((await calib.json()).data.sufficient).toBe(false);
+  expect((await (await page.request.get("/api/v1/discovery/learning")).json()).data.calibrations).toEqual([]);
 
   expect(errors).toEqual([]);
 });

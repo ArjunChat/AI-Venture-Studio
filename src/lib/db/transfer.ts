@@ -45,7 +45,8 @@ async function readSchema(tx: Queryable): Promise<Schema> {
   const edges = await tx.query<{ src: string; dst: string }>(
     `select distinct c.conrelid::regclass::text as src, c.confrelid::regclass::text as dst
        from pg_constraint c
-      where c.contype = 'f' and c.connamespace = 'public'::regnamespace and c.conrelid <> c.confrelid`,
+      where c.contype = 'f' and c.connamespace = 'public'::regnamespace and c.conrelid <> c.confrelid
+        and not c.condeferred`, // initially deferred keys are checked at commit, so they do not constrain the order
   );
   const strip = (n: string) => n.replace(/^public\./, "");
   const deps = new Map(tables.map((t) => [t, new Set<string>()]));

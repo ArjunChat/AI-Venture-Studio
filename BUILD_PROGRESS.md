@@ -1,6 +1,6 @@
 # VentureOS — Build Progress
 
-_Last updated: 2026-12-22 (Stage C: autonomous opportunity discovery engine) · branch `claude/upbeat-heisenberg-4jsrzq`_
+_Last updated: 2026-12-22 (Stage D: opportunity intelligence and validation) · branch `claude/upbeat-heisenberg-4jsrzq`_
 
 ## Summary
 
@@ -466,3 +466,29 @@ See ADR-017. Discovery runs only on the background worker (`npm run worker`), ne
   - E2E: 11/11 on PGlite and 11/11 on PostgreSQL 16;
   - `worker-postgres` and `ai-gateway-postgres` pass on PG16.
 - No paid API, key, account, deployment or outreach was used. External traffic went only to the free public endpoints above, with a declared User-Agent and no personal data.
+
+## Stage D stopping point — opportunity intelligence and validation (2026-12-22)
+See ADR-018. Each discovery candidate is assessed on the background worker after its cycle; nothing runs in a web request.
+
+- **Pipeline:** an assessment is a `research_runs` row (mode `assessment`, trigger discovery / manual / follow_up) with two chained jobs.
+  - **assessment_retrieve:** Census CBP (2022, 2021 ZIP files; only needed NAICS codes stored), NAICS titles, USAspending by NAICS, Federal Register count, SEC tickers (exact match) and XBRL revenue. Cached per organization with provenance and expiry; every request logged.
+  - **assessment_compute:** a new immutable `opportunity_assessments` version, the candidate's tier and bands, then the Opportunity Analyst mission (six specialists, including the new Financial Analyst).
+- **Answers the ten questions** per candidate, each with its basis, confidence and sources. Unknowns stay unknown: no price observed means no ACV, TAM, SAM or revenue scenario.
+- **Engines (pure, `src/lib/market/`):** market facts with labels, bottom-up sizing (two significant figures, scenarios labelled assumptions), demand on evidence tiers (complaints apart from buying intent; capped without verification or validation), competitive landscape (low visibility is never "attractive"), a 14-dimension commercial score with seven business-type profiles, six priority tiers with reasons, validation plans that need approval, and outcome feedback.
+- **Portfolio and UI:** a ranked portfolio and a learning section on `/discovery`. The candidate page adds the ten questions, the priority explanation, commercial dimensions, market, sizing, demand, competition, validation plans, sources and methodology, assumptions (analyst) and outcomes (admin).
+- **API:** `/discovery/portfolio`, `/candidates/{id}/assessment`, `/reassess`, `/assumptions`, `/outcome`, `/learning`, `/calibrations`, `/calibrations/{id}`.
+- **Feedback:** promote and reject record outcomes. A calibration needs ≥ 10 outcomes (≥ 4 per side), moves weights by ±0.25 at most, is stored only if its backtest improves, and changes weights only when an admin applies it; its impact is recorded.
+- **Migration:** `20261222000100_opportunity_assessment` applies on PG16 both clean and after the 8 parts. It was **not applied to live Supabase**, and the 8-part bundle is unchanged. Two cyclic keys are `deferrable initially deferred`, so organization export and import still order tables.
+- **Live demo** (`npm run discovery:demo -- "prior authorization" "invoice reconciliation"`, in-memory PGlite, real public endpoints): 1 candidate, "Prior authorization for clinics".
+  - Census CBP 2022: 532,041 serviceable establishments (542,844 in NAICS 6211–6213).
+  - No competitor price observed, so current spend, revenue and incumbents stay unknown.
+  - Tier: insufficient information (8 independent sources, demand evidence weak). Mission succeeded. 0 model calls, $0.
+  - Two quality fixes came from this run: regulatory boilerplate is no longer read as an underserved segment, and widely raised but unproven demand is tiered as missing information rather than weak.
+  - Stack Exchange is still blocked by this container's egress (403).
+- **Verified:**
+  - tsc, lint and build are clean;
+  - vitest: 610 passed, 3 skipped. That includes 31 market-intelligence unit tests (parsers, provenance, sizing math, missing data, competitor matching, demand, ranking, experiments, calibration) and 8 assessment integration tests (mocked Census ZIP, USAspending, Federal Register and SEC; caching, assumptions and versions, isolated failures, follow-up rate limit, emergency stop, worker-only writes, organization isolation, admin-only outcomes, calibration gates);
+  - E2E: 11/11 on PGlite and 11/11 on PostgreSQL 16;
+  - `worker-postgres`, `ai-gateway-postgres` and `postgres-adapter` pass on PG16.
+- No paid API, key, account, deployment, outreach or financial transaction was used.
+
