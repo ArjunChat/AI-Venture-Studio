@@ -258,7 +258,7 @@ export function buildEvidenceReview(i: RegisterInputs): EvidenceReview {
     { basis: "Public discussion shows that people raise the problem; it does not show that customers would pay to solve it." });
 
   const interviews = items.filter((x) => x.kind === "interview");
-  const confirmed = i.interviews.filter((v) => v.problemConfirmed === "confirmed" || v.problemConfirmed === "partially");
+  const confirmed = i.interviews.filter((v) => v.problemConfirmed === "confirmed");
   const confirmedItems = interviews.filter((x) => confirmed.some((v) => x.id === `interview:${v.id}`));
   add("problem_confirmed", `Target customers confirm the problem first-hand${i.targetCustomer ? ` (${i.targetCustomer})` : ""}.`, confirmedItems,
     { cls: confirmedItems.length ? "user_provided" : "hypothesis", basis: confirmedItems.length ? `${independent(confirmedItems)} account(s) confirmed it in interviews a person recorded; ${i.interviews.length - confirmed.length} did not.` : "No interview has been recorded: the problem is a hypothesis until customers confirm it.", toStrengthen: confirmedItems.length ? "More independent accounts, and evidence beyond words (spend, commitments)." : "Run the interview programme (needs approval to contact people)." });

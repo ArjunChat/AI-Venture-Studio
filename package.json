@@ -20,7 +20,8 @@
     "supabase:check": "tsx scripts/supabase-check.ts",
     "db:bundle": "tsx scripts/db-bundle.ts",
     "worker": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/worker.ts",
-    "discovery:demo": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/discovery-demo.ts"
+    "discovery:demo": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/discovery-demo.ts",
+    "validation:demo": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/validation-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

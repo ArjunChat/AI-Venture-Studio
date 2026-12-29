@@ -218,6 +218,26 @@ Migration `20261222000100_opportunity_assessment`. Applied to local PGlite and P
 | `ranking_calibrations` | Proposed weight changes | `status` (proposed → applied/rejected; applied → superseded), `weights`, `proposal` (backtest), `outcomes_count`, `impact`, `proposed_by`, `decided_by` (= `auth.uid()`), `decided_at`. One applied per org; proposal content fixed. Admin |
 | `agent_missions` (altered) | Six specialists | `max_children` check widened to 0–6 |
 
+### Opportunity validation and selection (Stage E)
+Migration `20261229000100_validation_selection`. Applied to local PGlite and PG16 test databases only. **Not in the phone bundle** and not applied to Supabase.
+
+| Table / change | Purpose | Key columns and guards |
+|---|---|---|
+| `validation_programmes` | Versioned customer validation plans | `candidate_id`, `version`, `programme` (ICP, hypotheses, questions, template, sample), `assessment_id`, `created_by`. Append-only |
+| `validation_decisions` | Validation status history | `decision` (start_validation, pause, resume, ready_for_selection, reject, select_for_pilot, decline_pilot), `from_status`, `to_status`, `reason`, `decided_by` (= `auth.uid()`), `selection_run_id`. Append-only; `select_for_pilot` needs an accepted selection run |
+| `customer_interviews` | Structured interview capture | Account label (no names), role, segment, size, problem confirmation, frequency, urgency, budget, authority, spend, cost, statements, objections, attachments (https), `corrects_id`. Signed-in person only; append-only |
+| `interview_contacts` | Personal details, separate | `interview_id`, name, email, organization, `consent` (must be true), `consent_note`. RLS: admins only; reads audited; deletable |
+| `commercial_evidence` | Payment-evidence ladder | `kind` (7 rungs), `account_label`, `amount_usd`, `period`, `reference`, `verified_by`/`verified_at`. Commitments admin-only with a reference; content fixed once recorded; verify once |
+| `competitor_entries` | Recorded alternatives | `name` (unique per candidate), `category` (7), product, target customer, `pricing` + `pricing_source_url` (https, required together), positioning, distribution, strengths, weaknesses, complaints, sources |
+| `selection_runs` | Comparisons | `candidate_ids`, `outcome` (pilot_recommended / none_ready), `recommended_candidate_id`, `result`, `weights_versions`, `status` (proposed → accepted/declined/superseded), `decided_by` (= `auth.uid()`, admin) |
+| `selection_weights` | Versioned selection weights | `profile`, `version`, `weights`, `proposal` (backtest), `outcomes_count`, `status` (proposed → applied/rejected; applied → superseded). settings.manage |
+| `validation_experiments` (altered) | Candidate experiments | `candidate_id`, `conclusion`, new types; guard: `running`/`completed` need an approved approval of the matching type; results by a signed-in person |
+| `approvals` (altered) | Linked to candidates | `candidate_id` (deferrable FK); types add `external_communication`, `publishing`, `data_collection` |
+| `candidate_outcomes` (altered) | Validation outcomes | `source` adds `validation`; 10 validation outcomes; Stage D calibration excludes them |
+| `agent_missions` (altered) | Seven specialists | `max_children` check widened to 0–7 |
+
+`app.is_restoring()` lets organization import (service context only, transaction-local) replay history past insert-time guards.
+
 ### Governance
 | Table | Purpose | Key columns |
 |---|---|---|

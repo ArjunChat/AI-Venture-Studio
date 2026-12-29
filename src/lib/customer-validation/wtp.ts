@@ -21,7 +21,8 @@ export interface WtpFactor { key: string; label: string; value: string | null; b
 
 export interface WtpEvaluation {
   strength: WtpStrength;
-  ladder: { kind: CommercialKind; label: string; records: number; accounts: number; amountUsd: number | null; commitment: boolean }[];
+  /** amountUsd: the amounts as recorded, summed; medianAnnualUsd: the median recurring amount per record, annualised (one-time amounts excluded). */
+  ladder: { kind: CommercialKind; label: string; records: number; accounts: number; amountUsd: number | null; medianAnnualUsd: number | null; commitment: boolean }[];
   factors: WtpFactor[];
   existingSpend: { accounts: number; medianUsdPerYear: number | null };
   problemCost: { accounts: number; medianUsdPerYear: number | null };
@@ -43,7 +44,8 @@ export function evaluateWtp(interviews: InterviewRecord[], commercial: Commercia
   const ladder = COMMERCIAL_KINDS.map((k) => {
     const xs = commercial.filter((r) => r.kind === k);
     const sum = xs.reduce((s, r) => s + (r.amountUsd ?? 0), 0);
-    return { kind: k, label: COMMERCIAL_LABELS[k], records: xs.length, accounts: accounts(xs), amountUsd: xs.some((r) => r.amountUsd != null) ? sum : null, commitment: COMMITMENT_KINDS.includes(k) };
+    const recurring = xs.filter((r) => r.amountUsd != null && r.period !== "one_time").map(annual);
+    return { kind: k, label: COMMERCIAL_LABELS[k], records: xs.length, accounts: accounts(xs), amountUsd: xs.some((r) => r.amountUsd != null) ? sum : null, medianAnnualUsd: median(recurring), commitment: COMMITMENT_KINDS.includes(k) };
   });
   const top = [...commercial].sort((x, y) => commercialRank(y.kind) - commercialRank(x.kind))[0]?.kind ?? null;
   const publicWtp = a?.demand.willingnessToPay.statements ?? 0;

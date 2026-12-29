@@ -1,0 +1,4 @@
+import { handler, ok, readJson } from "@/lib/api/http";
+import { recordInterview } from "@/lib/services/validation";
+
+export const POST = handler<{ id: string }>(async (req, { ctx }, { id }) => ok((await recordInterview(ctx, id, await readJson(req))) ?? { ok: true }, 201));

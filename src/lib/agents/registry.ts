@@ -543,7 +543,7 @@ const commercialDueDiligence = vSpecialist("commercial_due_diligence", "Commerci
     const acv = (z.acv ?? {}) as { valueUsd?: number | null; source?: string | null };
     const conflicts: Conflict[] = [];
     const committed = num(w.committedUsdPerYear);
-    const stated = ((w.factors as { key: string; value?: number | null }[] | undefined) ?? []).find((f) => f.key === "stated_wtp")?.value ?? null;
+    const stated = typeof w.statedMedianUsdPerYear === "number" ? w.statedMedianUsdPerYear : null;
     if (acv.valueUsd && stated != null && stated > 0 && stated < acv.valueUsd / 3) {
       conflicts.push({ topic: "Is the contract value realistic?", positions: [{ agent: "financial_analyst", position: `sizing uses $${Math.round(acv.valueUsd)}/yr` }, { agent: "wtp_analyst", position: `customers state about $${Math.round(stated)}/yr` }] });
     }

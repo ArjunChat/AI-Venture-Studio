@@ -297,7 +297,10 @@ const IMPLS: Record<string, ToolImpl> = {
     const v = await validationOf(tx, s);
     if (!v) return notInValidation;
     const w = v.wtp;
-    return { status: v.status, strength: w.strength, summary: w.summary, ladder: w.ladder, factors: w.factors, committedUsdPerYear: w.committedUsdPerYear, paidUsd: w.paidUsd, caveats: w.caveats };
+    // Median stated price per account, annualised (statements, not purchases).
+    const stated = v.commercial.filter((k) => k.kind === "stated_wtp" && k.amountUsd != null).map((k) => (k.period === "monthly" ? k.amountUsd! * 12 : k.amountUsd!)).sort((x, y) => x - y);
+    const statedMedianUsdPerYear = stated.length ? stated[Math.floor((stated.length - 1) / 2)] : null;
+    return { status: v.status, strength: w.strength, statedMedianUsdPerYear, summary: w.summary, ladder: w.ladder, factors: w.factors, committedUsdPerYear: w.committedUsdPerYear, paidUsd: w.paidUsd, caveats: w.caveats };
   },
 
   async "validation.competition"(tx, s) {

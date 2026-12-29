@@ -98,6 +98,9 @@ describe("interviews and contact details", () => {
     expect(await asRaw(viewer, `select * from public.interview_contacts`)).toHaveLength(0);
     await expect(getInterviewContact(analyst, withContact)).rejects.toMatchObject({ code: "forbidden" });
     expect((await getInterviewContact(admin, withContact))!.contactEmail).toBe("pat@example.test");
+    const viewed = await svc<{ summary: string; metadata: unknown }>(`select summary, metadata from public.audit_logs where action = 'interview.contact_viewed' and entity_id = $1`, [withContact]);
+    expect(viewed).toHaveLength(1);
+    expect(JSON.stringify(viewed)).not.toContain("pat@example.test");
     const v = await getCandidateValidation(analyst, cand);
     expect(JSON.stringify(v)).not.toContain("pat@example.test");
     expect(v.interviewsWithContact).toBeNull();

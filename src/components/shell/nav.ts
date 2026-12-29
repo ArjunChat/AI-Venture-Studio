@@ -1,6 +1,6 @@
 export type NavIcon =
   | "overview" | "pipeline" | "research" | "evidence" | "scoring" | "portfolio" | "agents" | "runs" | "operations"
-  | "approvals" | "finance" | "funding" | "audit" | "settings" | "intelligence" | "ai" | "discovery";
+  | "approvals" | "finance" | "funding" | "audit" | "settings" | "intelligence" | "ai" | "discovery" | "validation";
 
 export interface NavItem {
   href: string;
@@ -16,6 +16,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Opportunity Intelligence",
     items: [
       { href: "/discovery", label: "Discovery Command Center", icon: "discovery", match: ["/discovery"] },
+      { href: "/validation", label: "Validation Workspace", icon: "validation", match: ["/validation"] },
       { href: "/intelligence", label: "Intelligence Engine", icon: "intelligence", match: ["/intelligence"] },
       { href: "/opportunities", label: "Opportunity Pipeline", icon: "pipeline" },
       { href: "/research", label: "Research Workspace", icon: "research" },

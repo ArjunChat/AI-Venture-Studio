@@ -492,3 +492,33 @@ See ADR-018. Each discovery candidate is assessed on the background worker after
   - `worker-postgres`, `ai-gateway-postgres` and `postgres-adapter` pass on PG16.
 - No paid API, key, account, deployment, outreach or financial transaction was used.
 
+## Stage E stopping point — opportunity validation and venture selection (2026-12-29)
+See ADR-019.
+
+- **Engines (pure, `src/lib/customer-validation/`):**
+  - evidence register (7 claim classes, independence, duplicates, conflicts, staleness, unsupported claims);
+  - validation programme (ICP facts vs assumptions, 8 hypotheses, 19 non-leading questions, capture template, sample size);
+  - willingness-to-pay ladder (interest, statements and commitments kept distinct);
+  - competitive validation (7 categories, no invented prices);
+  - experiment builder (10 types, $0 default, approval gates);
+  - selection (17 criteria weighted by business model, 6 pilot gates, shortlist of 3, pilot recommendation or "none ready");
+  - calibration safeguards.
+- **Migration:** `20261229000100_validation_selection` adds 8 tables and extends experiments, approvals, outcomes and missions. It applies on PG16 both clean and after the 8 parts, and a re-run is a no-op. It was **not applied to live Supabase**, and the 8-part bundle is unchanged.
+- **Export and import:** a restore flag and parents-first ordering keep the round trip working with the new guards.
+- **Services and API:** `services/validation.ts` (RBAC, audit) and `/api/v1/validation/...`.
+- **UI:** `/validation` (dashboard counts), `/validation/[id]` (evidence, customers, willingness to pay, competition, experiments, selection score, decisions), `/validation/compare`, `/validation/pilot` and `/validation/history`.
+- **Agents:** the Opportunity analyst's validation mode delegates to seven specialists through seven read or draft `validation.*` tools on the existing runtime. Conflicts escalate. Runs are deterministic at $0.
+- **Live demo:**
+  - Command: `npm run validation:demo -- --simulate "prior authorization" "invoice reconciliation"`, on real public endpoints.
+  - Two candidates were discovered and assessed. Stack Overflow is still blocked by this container's egress (403).
+  - On real data the comparison returned **none ready**: 0 first-hand records, 1 of 6 gates met.
+  - With the clearly labelled SIMULATED interviews and LOIs, "Prior authorization for clinics" met 6 of 6 gates and was recommended. That recommendation rests on simulated input only.
+  - 0 model calls, $0, 0 messages sent.
+  - The demo surfaced four fixes: "partially" no longer counts as confirmed, price per account is annualised rather than summed, problem text is clipped at a word boundary, and the ICP segments display was corrected.
+- **Verified:**
+  - tsc, lint and build are clean;
+  - vitest: 652 passed, 3 skipped (PG-only suites, run separately). That includes 23 Stage E unit tests and 19 validation integration tests: RBAC, organization isolation, contact access through raw SQL, append-only rules, worker refusals, approval gates, none ready, pilot selection, outcomes, weight safeguards, audit, export and import, and the agent mission on the worker;
+  - E2E: 12/12 on PGlite and 12/12 on PostgreSQL 16;
+  - `worker-postgres`, `ai-gateway-postgres` and `postgres-adapter` pass on PG16.
+- No paid API, key, account, deployment, outreach or financial transaction was used.
+

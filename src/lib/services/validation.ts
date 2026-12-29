@@ -145,8 +145,13 @@ export async function recordInterview(ctx: AuthContext, candidateId: string, inp
 export async function getInterviewContact(ctx: AuthContext, interviewId: string) {
   authorize(ctx, "approval.decide");
   parse(uuid, interviewId);
-  return asUser(ctx, (tx) => one<{ contactName: string | null; contactEmail: string | null; organizationName: string | null; createdAt: Date }>(tx,
-    `select contact_name as "contactName", contact_email as "contactEmail", organization_name as "organizationName", created_at as "createdAt" from public.interview_contacts where interview_id = $1 and organization_id = $2`, [interviewId, ctx.orgId]));
+  return asUser(ctx, async (tx) => {
+    const row = await one<{ contactName: string | null; contactEmail: string | null; organizationName: string | null; createdAt: Date }>(tx,
+      `select contact_name as "contactName", contact_email as "contactEmail", organization_name as "organizationName", created_at as "createdAt" from public.interview_contacts where interview_id = $1 and organization_id = $2`, [interviewId, ctx.orgId]);
+    // Every read of personal details is audited (who and which interview; never the details themselves).
+    if (row) await audit(tx, ctx, { action: "interview.contact_viewed", entityType: "customer_interview", entityId: interviewId, summary: "Viewed an interviewee's contact details" });
+    return row;
+  });
 }
 
 /** Admin-only: removes contact details (on request); the anonymous interview stays. */

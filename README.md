@@ -3,6 +3,8 @@
 An operating system for an AI-native venture studio. VentureOS takes a business opportunity from first capture, through research, evidence, scoring and a **human approval gate**, into a venture portfolio. It also keeps a registry of AI agents, their execution history, costs against a budget, and an append-only audit trail.
 
 > **Stage D (opportunity intelligence):** each discovery candidate is assessed on the background worker from published public statistics (Census, USAspending, Federal Register, SEC) with full provenance: bottom-up sizing that leaves unknowns blank, demand scored on evidence tiers (complaints kept apart from buying intent), the competitive landscape, a 14-dimension commercial score by business type, six priority tiers with reasons, validation plans that need approval, and outcome feedback that changes ranking weights only when an admin applies a backtested calibration. $0, no model call. See [ADR-018](docs/decisions/018-opportunity-intelligence-and-validation.md).
+
+> **Stage E (validation and selection):** candidates are validated with first-hand evidence (interviews, commercial evidence on a ladder from interest to revenue, approved experiments) and compared on 17 criteria. Pilots are recommended only when six evidence gates are met, and "none ready" is a valid answer. Seven validation specialists work on the existing agent runtime. $0, no model call, no outreach. See [ADR-019](docs/decisions/019-opportunity-validation-and-venture-selection.md).
 >
 > **Stage B (AI intelligence):** one AI gateway is the only path to a model, with OpenAI-compatible and Anthropic adapters, routing by task and capability with fallbacks, schema-validated output, timeouts, retries that each pass the budget pre-flight again, usage limits, and an invocation ledger that keeps unknown costs unknown. Missions can opt into model reasoning: model claims are grounded against evidence, scored on nine quality dimensions and wait for **human review**. The paid AI budget stays **$0**, so only a $0-priced local model can run; no paid API was called. Web discovery connectors are prepared but not implemented. See [ADR-016](docs/decisions/016-ai-gateway-and-model-reasoning.md) and `/ai` in the app.
 >
@@ -80,6 +82,25 @@ $env:DATABASE_URL = "<your connection string>"
 npm run db:status
 npm run db:migrate                            # dry run: lists what would be applied
 # npm run db:migrate -- --yes                 # applies (only after you approve)
+```
+
+#### Opportunity validation and venture selection (Stage E)
+
+`/validation` takes ranked candidates through customer validation:
+- an ICP that separates facts from assumptions, untested hypotheses, 19 non-leading interview questions and structured capture;
+- payment evidence kept on a ladder from interest to revenue;
+- competition in seven categories, with no invented prices;
+- ten experiment types, prepared at $0 behind approval gates;
+- a 17-criterion comparison with a shortlist of three and one pilot recommendation, or "none ready".
+
+Public discussion never counts as validation. Nothing contacts anyone, publishes, spends or signs. See [ADR-019](docs/decisions/019-opportunity-validation-and-venture-selection.md).
+
+```powershell
+# Real discovery -> assessment -> evidence review -> validation plan -> experiments -> comparison (in memory, $0):
+npm run validation:demo -- "prior authorization" "invoice reconciliation"
+# Add clearly labelled SIMULATED interviews and LOIs to show the pilot path, and keep the database to view it:
+npm run validation:demo -- --simulate --data-dir .data/validation-demo "prior authorization"
+$env:PGLITE_DATA_DIR = ".data/validation-demo"; npm run dev   # log in as the printed demo user
 ```
 
 #### Opportunity assessment (Stage D)

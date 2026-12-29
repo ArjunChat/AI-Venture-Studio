@@ -167,6 +167,24 @@ curl -s localhost:3000/api/v1/auth/token -H 'content-type: application/json' \
 | `GET /discovery/learning` | viewer | Outcome statistics by tier, profile and source, and calibrations with their backtest and recorded impact |
 | `POST /discovery/calibrations` | admin | Backtests weight changes on recorded outcomes. 201 with the stored proposal, or 200 `{ sufficient: false, reason }` with nothing stored (fewer than 10 outcomes or 4 per side, or no improvement) |
 | `POST /discovery/calibrations/{id}` | admin | `{ decision: apply\|reject, note? }`. Applying records the impact and supersedes the previous applied calibration. Weights never change otherwise |
+| `GET /validation` | viewer | Stage E dashboard: counts (under validation, awaiting evidence, interviews, experiments running/completed, ready for selection, rejected), candidates in validation, recent comparisons |
+| `POST /validation` | analyst | `{ candidateId, reason }` starts validation for a discovery candidate and stores programme v1. Contacts no one. 201 |
+| `GET /validation/candidates/{id}` | viewer | Programme (ICP facts vs assumptions, hypotheses, questions, template, sample), evidence review (7 claim classes, independence, duplicates, conflicts, stale, unsupported), interviews (no contact details), commercial ladder, competition, experiments with approval status, 17-criterion score and gates, decisions, suggested next experiments |
+| `POST /validation/candidates/{id}/decisions` | analyst (pause) / admin (resume, ready_for_selection, reject) | `{ decision, reason }`. Append-only |
+| `POST /validation/candidates/{id}/programme` | analyst | New programme version (earlier versions kept) |
+| `POST /validation/candidates/{id}/interviews` | analyst | Record an interview a person held: `{ interviewDate, accountLabel, intervieweeRole, problemConfirmed, frequency?, urgency?, budget?, authority?, existingSpendUsdPerYear?, problemCostUsdPerYear?, currentSolution?, statements?, objections?, followUp?, attachments? }`. Contact fields (`contactName`, `contactEmail`, `organizationName`) need an admin and `consent` |
+| `GET` · `DELETE /validation/interviews/{id}/contact` | admin | Read (audited) or delete an interviewee's contact details |
+| `POST /validation/candidates/{id}/commercial-evidence` | analyst; admin for commitments | `{ kind: survey_interest\|interview_interest\|stated_wtp\|letter_of_intent\|signed_agreement\|deposit\|revenue, accountLabel, description, amountUsd?, period?, reference? }`. Commitments need a document reference; nothing is invoiced |
+| `POST /validation/commercial-evidence/{id}/verify` | admin | Mark verified against its document (once) |
+| `POST /validation/candidates/{id}/competitors` | analyst | Upsert by name, one of 7 categories; `pricing` requires an https `pricingSourceUrl` |
+| `POST /validation/candidates/{id}/experiments` | analyst | `{ type (10 types), segment?, title?, hypothesis?, estCostMaxUsd? (default 0) }`. A plan only; approval gates set from the type |
+| `POST /validation/experiments/{id}/approval` | analyst | Sends the experiment's gates to Human Approvals (spending > contract commitment > publishing > external communication > data collection). Status and results use `PATCH /experiments/{id}` (now also `conclusion`); `running`/`completed` need the approved approval |
+| `POST /validation/candidates/{id}/review` | analyst + agent.run | Queue the Opportunity analyst's validation review (seven specialists, deterministic). 202 |
+| `POST /validation/candidates/{id}/outcomes` | admin | `{ outcome (10 validation outcomes), reason }`, with the 17 scores snapshotted for learning |
+| `GET /validation/selection` · `POST /validation/selection` | viewer / analyst | Latest comparison (query `id`), or run one: shortlist of up to 3, side-by-side scores, pilot recommendation or `none_ready` with reason. Stored as a proposal |
+| `POST /validation/selection/{id}/decision` | admin | `{ decision: accept\|decline, comment }`. Accepting a run that recommends nothing returns 422; accepting selects for a pilot and creates no venture |
+| `GET /validation/history` | viewer | Validation decisions, comparison runs, selection-weight versions |
+| `POST /validation/weights` · `/validation/weights/{id}/decision` | settings.manage | Propose weights from validation outcomes (`{ profile }`; `stored: false` below 12 outcomes) · `{ decision: apply\|reject }` |
 | `GET /cost-events` | viewer | Query: `limit` (default 200), `ventureId`, `category` |
 | `POST /cost-events` | admin | Record a cost |
 | `GET /finance/summary` | viewer | Month-to-date spend, limits, alert state, breakdowns |

@@ -112,7 +112,8 @@ const fromBand = (key: SelectionCriterion, band: string | undefined, w: number, 
   return { key, label: criterionLabel(key), score: s, weight: w, source: s == null ? "unknown" : "heuristic", basis: reasons?.[0] ?? (s == null ? "Unknown." : `Heuristic band: ${band}.`) };
 };
 
-const confirmedAccounts = (xs: InterviewRecord[]) => new Set(xs.filter((v) => v.problemConfirmed === "confirmed" || v.problemConfirmed === "partially").map((v) => v.accountLabel.trim().toLowerCase())).size;
+// Only a clear confirmation counts; "partially" is reported but never counted as confirmed.
+const confirmedAccounts = (xs: InterviewRecord[]) => new Set(xs.filter((v) => v.problemConfirmed === "confirmed").map((v) => v.accountLabel.trim().toLowerCase())).size;
 const accountCount = (xs: InterviewRecord[]) => new Set(xs.map((v) => v.accountLabel.trim().toLowerCase())).size;
 
 export function scoreSubject(s: SubjectInput): SubjectScore {
@@ -273,18 +274,22 @@ export function selectVenture(subjects: SubjectInput[], now: string): Selection 
   };
 }
 
+/** Shortens at a word boundary, with an ellipsis, so no sentence ends mid-word. */
+const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, "")}…`);
+
 function buildRecommendation(s: SubjectInput, x: SubjectScore): PilotRecommendation {
   const a = s.assessment, w = s.wtp;
   const conf = confirmedAccounts(s.interviews), n = accountCount(s.interviews);
   const seg = a?.market.potentialCustomers.range ? `${a.market.targetIndustry.codes.map((c) => c.title ?? c.code).join(", ")} with ${a.market.potentialCustomers.range.min}${a.market.potentialCustomers.range.max ? `–${a.market.potentialCustomers.range.max}` : "+"} employees` : s.interviews[0]?.segment ?? "the interviewed segment";
-  const price = w.ladder.filter((l) => l.commitment && l.amountUsd != null)[0];
-  const monthly = price?.amountUsd ? Math.round(price.amountUsd / 12) : a?.sizing.acv.valueUsd ? Math.round(a.sizing.acv.valueUsd / 12) : null;
-  const statements = s.interviews.flatMap((v) => v.statements.slice(0, 1).map((t) => `“${t.slice(0, 160)}” — ${v.intervieweeRole}, ${v.accountLabel} (interview, user-provided)`)).slice(0, 3);
+  // Price per account: the median recurring commitment, annualised, of the strongest rung that records one.
+  const price = [...w.ladder].reverse().find((l) => l.commitment && l.medianAnnualUsd != null);
+  const monthly = price?.medianAnnualUsd ? Math.round(price.medianAnnualUsd / 12) : a?.sizing.acv.valueUsd ? Math.round(a.sizing.acv.valueUsd / 12) : null;
+  const statements = s.interviews.flatMap((v) => v.statements.slice(0, 1).map((t) => `“${clip(t, 160)}” — ${v.intervieweeRole}, ${v.accountLabel} (interview, user-provided)`)).slice(0, 3);
   return {
     candidateId: s.candidateId, title: s.title,
-    thesis: `${seg} have a confirmed, recurring problem (${conf} of ${n} accounts) and already spend on alternatives; a focused product can win a first paying cohort.`,
+    thesis: `${seg} report a recurring problem (${conf} of ${n} accounts confirmed it) and spend or budget for it; a focused product can win a first paying cohort.`,
     targetCustomer: seg,
-    problem: a?.validationPack.hypotheses[0]?.statement ?? s.title,
+    problem: clip(a?.validationPack.hypotheses[0]?.statement ?? s.title, 400),
     marketEvidence: [
       ...(a?.market.potentialCustomers.value != null ? [`${a.market.potentialCustomers.value.toLocaleString("en-US")} potential customers (${a.sources.find((p) => p.dataset === "census_cbp")?.label ?? "published statistics"}).`] : []),
       `${conf} of ${n} interviewed accounts confirmed the problem.`, ...statements,

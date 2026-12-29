@@ -113,6 +113,15 @@ These are not security controls in the classic sense, but they are integrity req
   - Ranking weights change only when an admin applies a stored, backtested calibration; transitions and authorship are enforced by the database.
   - Validation plans (interviews, landing page, waitlist, pricing) are drafts marked as needing approval; nothing contacts anyone. The emergency stop refuses new assessments.
 
+- **Opportunity validation (Stage E):**
+  - Public discussion can never mark a problem as validated: the evidence register keeps it a hypothesis until a person records interviews, and copies of one source count once.
+  - Interviews, commercial evidence and experiment results are written only by signed-in people (the worker is refused by guard triggers) and are append-only or frozen once recorded.
+  - Customer-identifying details are stored separately in `interview_contacts`: admin-only by RLS, require recorded consent, every read is audited without the details, and they can be deleted. Agents and their tools never read them.
+  - Commitments (LOI, agreement, deposit, revenue) need an admin and a document reference; money counts only once verified. Nothing is invoiced or charged.
+  - Experiments cannot be marked running or completed without an approved approval of the matching type (external communication, publishing, spending, commercial commitment, personal data); an approval of type "other" does not count.
+  - A pilot is recommended only when six evidence gates are met and selected only by an admin accepting a stored run (DB trigger). Selection never creates a venture.
+  - Selection weights change only when a settings manager applies a backtested proposal (≥ 12 outcomes); agents cannot change them.
+
 - **Venture execution (Phase 3):**
   - Execution needs an approved opportunity/venture-creation approval; launch-ready needs an approved `product_launch` approval (DB trigger).
   - Generated artifacts are stored only if their path is safe (relative, no `..`, text extensions, DB CHECK) and the secret scanner finds nothing (`scan_status = 'clean'` only). `.env.example` contains variable names only. Downloads are `text/plain` attachments with `nosniff`.

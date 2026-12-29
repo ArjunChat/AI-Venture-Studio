@@ -231,6 +231,24 @@ describe("venture selection", () => {
     expect(r.marketEvidence.join(" ")).toMatch(/user-provided/);
     expect(sel.shortlist[0].candidateId).toBe("r");
   });
+  it("never counts a partial confirmation as confirmed", () => {
+    const ivs = Array.from({ length: 9 }, (_, n) => interview(n + 1, n >= 4 ? { problemConfirmed: "partially" } : {}));
+    const comm = [commercial(1, "letter_of_intent"), commercial(2, "letter_of_intent")];
+    const s = scoreSubject(subject("p", { interviews: ivs, experiments: [done("e1", "supported")], ...({ commercial: comm } as object) }));
+    expect(s.gates.find((g) => g.key === "problem_confirmed")!.met).toBe(false);
+    expect(s.readiness).not.toBe("ready_for_pilot");
+    const claim = buildEvidenceReview(regIn({ interviews: ivs })).claims.find((c) => c.key === "problem_confirmed")!;
+    expect(claim.basis).toMatch(/^4 account/);
+  });
+  it("prices the pilot per account, annualised, not as the sum of commitments", () => {
+    const ivs = Array.from({ length: 9 }, (_, n) => interview(n + 1));
+    const comm = [commercial(1, "letter_of_intent", { amountUsd: 3000 }), commercial(2, "letter_of_intent", { amountUsd: 250, period: "monthly" })];
+    const r = selectVenture([subject("r", { interviews: ivs, experiments: [done("e1", "supported")], ...({ commercial: comm } as object) })], NOW).recommendation!;
+    // Both are $3,000 a year per account: $250 a month, not $500 (the sum) or $3,250/12.
+    expect(r.businessModel).toMatch(/about \$250\/month per account/);
+    expect(r.problem.length).toBeLessThanOrEqual(401);
+    expect(r.problem).not.toMatch(/\S…\S/);
+  });
   it("rejects a candidate whose experiment refuted it", () => {
     expect(scoreSubject(subject("x", { interviews: [interview(1)], experiments: [done("e", "refuted")] })).readiness).toBe("rejected");
   });
