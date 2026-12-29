@@ -33,6 +33,8 @@ interface Schema {
   userColumns: Map<string, { column: string; nullable: boolean }[]>;
   /** table -> generated columns (excluded on insert). */
   generated: Map<string, Set<string>>;
+  /** table -> columns of non-deferred self-references (rows are inserted parents first). */
+  selfRefs: Map<string, string[]>;
 }
 
 async function readSchema(tx: Queryable): Promise<Schema> {
@@ -86,7 +88,33 @@ async function readSchema(tx: Queryable): Promise<Schema> {
     if (!generated.has(g.table_name)) generated.set(g.table_name, new Set());
     generated.get(g.table_name)!.add(g.column_name);
   }
-  return { order, userColumns, generated };
+  const self = await tx.query<{ tbl: string; col: string }>(
+    `select c.conrelid::regclass::text as tbl, a.attname as col
+       from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+      where c.contype = 'f' and c.connamespace = 'public'::regnamespace and c.conrelid = c.confrelid and not c.condeferred and a.attname <> 'organization_id'`,
+  );
+  const selfRefs = new Map<string, string[]>();
+  for (const r of self) { const t = strip(r.tbl); selfRefs.set(t, [...(selfRefs.get(t) ?? []), r.col]); }
+  return { order, userColumns, generated, selfRefs };
+}
+
+/** Orders rows so a row referenced by another (parent_id, duplicate_of, ...) is inserted first. */
+function parentsFirst(rows: Record<string, unknown>[], cols: string[] | undefined): Record<string, unknown>[] {
+  if (!cols?.length || rows.length < 2) return rows;
+  const byId = new Map(rows.map((r) => [r.id as string, r]));
+  const out: Record<string, unknown>[] = [];
+  const state = new Map<string, number>();
+  const visit = (r: Record<string, unknown>) => {
+    const id = r.id as string;
+    if (state.get(id) === 2) return;
+    if (state.get(id) === 1) return; // a cycle within one table: leave the rest to constraints
+    state.set(id, 1);
+    for (const c of cols) { const p = byId.get(r[c] as string); if (p && p !== r) visit(p); }
+    state.set(id, 2);
+    out.push(r);
+  };
+  for (const r of rows) visit(r);
+  return out;
 }
 
 async function appliedMigrations(tx: Queryable): Promise<string[]> {
@@ -184,6 +212,9 @@ export async function importOrganization(
   return db.withService(async (tx) => {
     const { p, schema, idMap } = await plan(tx);
     if (dryRun || p.problems.length) return p;
+    // Rows are restored as they were written; guards that forbid the worker from
+    // writing first-hand evidence read this transaction-local flag (service role only).
+    await tx.query(`select set_config('app.restoring', 'on', true)`);
 
     const insert = async (table: string, rows: Record<string, unknown>[]) => {
       if (!rows.length) return;
@@ -216,7 +247,7 @@ export async function importOrganization(
         }
         if (!skip) rows.push(row);
       }
-      await insert(t.name, rows);
+      await insert(t.name, parentsFirst(rows, schema.selfRefs.get(t.name)));
     }
     return { ...p, applied: true };
   });

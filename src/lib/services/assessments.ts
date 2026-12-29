@@ -76,7 +76,7 @@ export async function getPortfolio(ctx: AuthContext, o: { includeWeak?: boolean 
     const entries = rows.map(toEntry);
     const { shown, hidden } = rankPortfolio(entries, { includeWeak: o.includeWeak });
     const byTier = Object.fromEntries(TIERS.map((x) => x.key).map((t) => [t, entries.filter((e) => e.tier === t && !e.duplicateOf).length]));
-    const decided = (await tx.query<{ outcome: Outcome; n: number }>(`select outcome, count(*)::int as n from public.candidate_outcomes where organization_id = $1 group by outcome`, [ctx.orgId]));
+    const decided = (await tx.query<{ outcome: Outcome; n: number }>(`select outcome, count(*)::int as n from public.candidate_outcomes where organization_id = $1 and source <> 'validation' group by outcome`, [ctx.orgId]));
     return { entries: shown, hidden, byTier, total: entries.length, outcomes: Object.fromEntries(decided.map((d) => [d.outcome, d.n])) };
   });
 }
@@ -210,7 +210,7 @@ const baseWeights = (p: ProfileKey) => Object.fromEntries(DIMENSIONS.map((d) => 
 export async function getLearning(ctx: AuthContext) {
   authorize(ctx, "workspace.read");
   return asUser(ctx, async (tx) => {
-    const xs = (await tx.query<{ snapshot: OutcomeSnapshot }>(`select snapshot from public.candidate_outcomes where organization_id = $1 order by created_at`, [ctx.orgId])).map((r) => r.snapshot);
+    const xs = (await tx.query<{ snapshot: OutcomeSnapshot }>(`select snapshot from public.candidate_outcomes where organization_id = $1 and source <> 'validation' order by created_at`, [ctx.orgId])).map((r) => r.snapshot);
     const calibrations = await tx.query<{ id: string; status: string; weights: Record<string, Record<string, number>>; proposal: Record<string, unknown>; outcomesCount: number; impact: Record<string, unknown> | null; note: string | null; createdAt: Date; decidedAt: Date | null; decidedByName: string | null }>(
       `select k.id, k.status, k.weights, k.proposal, k.outcomes_count as "outcomesCount", k.impact, k.note, k.created_at as "createdAt", k.decided_at as "decidedAt", coalesce(u.full_name, u.email) as "decidedByName"
          from public.ranking_calibrations k left join public.users u on u.id = k.decided_by where k.organization_id = $1 order by k.created_at desc limit 20`, [ctx.orgId]);
@@ -222,7 +222,7 @@ export async function getLearning(ctx: AuthContext) {
 export async function proposeRankingCalibration(ctx: AuthContext): Promise<{ id: string | null; sufficient: boolean; reason: string }> {
   authorize(ctx, "settings.manage");
   return asUser(ctx, async (tx) => {
-    const xs = (await tx.query<{ snapshot: OutcomeSnapshot }>(`select snapshot from public.candidate_outcomes where organization_id = $1 order by created_at`, [ctx.orgId])).map((r) => r.snapshot);
+    const xs = (await tx.query<{ snapshot: OutcomeSnapshot }>(`select snapshot from public.candidate_outcomes where organization_id = $1 and source <> 'validation' order by created_at`, [ctx.orgId])).map((r) => r.snapshot);
     const current = (await tx.query<{ weights: Record<string, Record<DimensionKey, number>> }>(`select weights from public.ranking_calibrations where organization_id = $1 and status = 'applied'`, [ctx.orgId]))[0]?.weights ?? {};
     const profiles = [...new Set(xs.map((x) => x.profile))].filter(isProfileKey);
     const per = profiles.map((p) => ({ profile: p, proposal: proposeCalibration(xs.filter((x) => x.profile === p), { ...baseWeights(p), ...(current[p] ?? {}) }) }));

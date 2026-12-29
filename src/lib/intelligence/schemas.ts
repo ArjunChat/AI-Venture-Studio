@@ -67,5 +67,6 @@ export const experimentUpdateSchema = z.object({
   approvalId: z.preprocess((v) => (v === "" ? null : v), z.string().uuid().nullable().optional()),
   outcome: z.preprocess((v) => (v === "" ? null : v), enumOf(EXPERIMENT_OUTCOMES.map((o) => o.value) as ExperimentOutcome[]).nullable().optional()),
   results: optText(10_000),
+  conclusion: optText(5000),
 });
 export type ExperimentUpdate = z.infer<typeof experimentUpdateSchema>;

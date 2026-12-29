@@ -14,6 +14,8 @@
  */
 import type { CriterionKey, Evaluation } from "./evaluation";
 
+import { buildExperiment } from "@/lib/customer-validation/experiments";
+
 export const EXPERIMENT_TYPES = [
   { value: "customer_discovery", label: "Customer discovery interviews" },
   { value: "competitor_analysis", label: "Competitor & substitute analysis" },
@@ -23,6 +25,10 @@ export const EXPERIMENT_TYPES = [
   { value: "pricing_test", label: "Pricing test" },
   { value: "concierge_mvp", label: "Concierge MVP" },
   { value: "paid_pilot", label: "Paid pilot proposal" },
+  { value: "problem_survey", label: "Problem survey" },
+  { value: "manual_service_pilot", label: "Manual service pilot" },
+  { value: "prototype_usability", label: "Prototype usability test" },
+  { value: "letter_of_intent", label: "Letter of intent request" },
 ] as const;
 export type ExperimentType = (typeof EXPERIMENT_TYPES)[number]["value"];
 
@@ -245,7 +251,23 @@ const TEMPLATES: Record<ExperimentType, (o: OpportunityBrief) => Omit<Experiment
       requiresApproval: ["external_communication", "spending"],
     };
   },
+  // Stage E types: built by the candidate experiment builder, adapted to an opportunity.
+  problem_survey: (o) => fromBuilder("problem_survey", o),
+  manual_service_pilot: (o) => fromBuilder("manual_service_pilot", o),
+  prototype_usability: (o) => fromBuilder("prototype_usability", o),
+  letter_of_intent: (o) => fromBuilder("letter_of_intent", o),
 };
+
+function fromBuilder(type: "problem_survey" | "manual_service_pilot" | "prototype_usability" | "letter_of_intent", o: OpportunityBrief): Omit<ExperimentPlan, "targetsCriteria"> {
+  const b = brief(o);
+  const p = buildExperiment(type, { title: short(b.problem, 120), segment: b.customer, icp: null, hypotheses: [], acvUsd: null, acvSource: null, priceLowUsdPerYear: null, priceHighUsdPerYear: null });
+  return {
+    type, title: p.title, hypothesis: p.hypothesis, targetAudience: b.customer, method: p.method, resources: p.resources,
+    estimatedCostUsd: { min: p.estCostMinUsd, max: p.estCostMaxUsd }, durationDays: p.durationDays, successCriteria: p.successCriteria, failureCriteria: p.failureCriteria,
+    expectedLearning: p.expectedLearning, nextDecision: p.nextDecision,
+    requiresApproval: [...new Set(p.gates.map((g): ApprovalReason => (g === "spending" ? "spending" : "external_communication")))],
+  };
+}
 
 /** Which experiments best reduce uncertainty about each criterion, best first. */
 const CRITERION_EXPERIMENTS: Record<CriterionKey, ExperimentType[]> = {

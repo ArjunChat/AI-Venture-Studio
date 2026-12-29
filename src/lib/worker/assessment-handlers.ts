@@ -345,9 +345,10 @@ export async function loadAssessmentInputs(tx: Queryable, orgId: string, cand: C
   const verified = (await tx.query<{ n: number }>(
     `select count(*)::int as n from public.research_findings f join public.opportunity_evidence e on e.id = f.promoted_evidence_id
       where f.organization_id = $1 and f.id = any($2::uuid[]) and e.evidence_status = 'verified_fact'`, [orgId, cand.findingIds]))[0]?.n ?? 0;
-  const validation = cand.opportunityId ? (await tx.query<{ validated: number; invalidated: number; inconclusive: number }>(
+  // Recorded experiment results for the promoted opportunity and for the candidate itself (Stage E).
+  const validation = (await tx.query<{ validated: number; invalidated: number; inconclusive: number }>(
     `select count(*) filter (where outcome = 'supported')::int as validated, count(*) filter (where outcome = 'refuted')::int as invalidated, count(*) filter (where outcome = 'inconclusive')::int as inconclusive
-       from public.validation_experiments where organization_id = $1 and opportunity_id = $2 and status = 'completed'`, [orgId, cand.opportunityId]))[0] : { validated: 0, invalidated: 0, inconclusive: 0 };
+       from public.validation_experiments where organization_id = $1 and status = 'completed' and (opportunity_id = $2 or candidate_id = $3)`, [orgId, cand.opportunityId, cand.id]))[0];
   const cal = (await tx.query<{ weights: Record<string, Record<string, number>> }>(`select weights from public.ranking_calibrations where organization_id = $1 and status = 'applied'`, [orgId]))[0];
   const market = await loadMarketData(tx, orgId, needs.naicsCodes, needs.regulatoryPhrase);
   return { items, competitors, verified, validation, market, calibration: cal?.weights ?? null };

@@ -333,9 +333,10 @@ export async function updateExperiment(ctx: AuthContext, experimentId: string, i
               results_recorded_by = case when $7 then $8::uuid else results_recorded_by end,
               results_recorded_at = case when $7 then now() else results_recorded_at end,
               started_at = case when $3 = 'running' and started_at is null then now() else started_at end,
-              completed_at = case when $3 = 'completed' then now() else completed_at end
+              completed_at = case when $3 = 'completed' then now() else completed_at end,
+              conclusion = coalesce($9, conclusion)
         where id = $1 and organization_id = $2`,
-      [experimentId, ctx.orgId, d.status, approvalId, d.outcome ?? null, d.results ?? null, recording, ctx.userId],
+      [experimentId, ctx.orgId, d.status, approvalId, d.outcome ?? null, d.results ?? null, recording, ctx.userId, d.conclusion ?? null],
     );
     await audit(tx, ctx, {
       action: `experiment.${d.status === x.status ? "updated" : d.status}`, entityType: "validation_experiment", entityId: experimentId,

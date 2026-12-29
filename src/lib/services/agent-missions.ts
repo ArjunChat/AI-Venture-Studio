@@ -12,7 +12,7 @@ import { can } from "@/lib/auth/permissions";
 import type { AuthContext } from "@/lib/auth/types";
 import { notFound, validationError } from "@/lib/errors";
 import { uuid } from "@/lib/validation/schemas";
-import { GRANTABLE_TOOLS, PROFILES, TOOLS, agentProfile, toolSpec } from "@/lib/agents/registry";
+import { GRANTABLE_TOOLS, PROFILES, TOOLS, agentProfile, maxChildrenFor, toolSpec } from "@/lib/agents/registry";
 import { CONTRACT_STEPS, MAX_DEPTH, RUNTIME_VERSION, type FollowUp, type PlannedCall } from "@/lib/agents/runtime";
 import { enqueueMissionJob } from "@/lib/agents/queue";
 import { cancelJob } from "./venture-execution";
@@ -88,7 +88,7 @@ export async function startMission(ctx: AuthContext, input: unknown): Promise<{ 
                                           max_tool_calls, max_children, idempotency_key, created_by, reasoning_mode)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15) returning id`,
       [ctx.orgId, d.agentKey, profile.version, configVersion, d.objective, type === "opportunity" ? subjectId : null, type === "venture" ? subjectId : null, type === "candidate" ? subjectId : null,
-        permissions, JSON.stringify(profile.defaultCriteria), maxToolCalls, profile.defaultBudget.maxChildren, key, ctx.userId, d.reasoningMode]);
+        permissions, JSON.stringify(profile.defaultCriteria), maxToolCalls, maxChildrenFor(profile, d.objective), key, ctx.userId, d.reasoningMode]);
     // Jobs are written by the queue's trusted path; RLS allows analysts to insert jobs in their organization.
     await enqueueMissionJob(tx, { id: m!.id, organizationId: ctx.orgId, agentKey: d.agentKey, createdBy: ctx.userId }, "agent_mission");
     await audit(tx, ctx, { action: "agent.mission_queued", entityType: "agent_mission", entityId: m!.id,

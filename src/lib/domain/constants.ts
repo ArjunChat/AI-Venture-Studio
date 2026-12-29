@@ -156,6 +156,9 @@ export const APPROVAL_TYPES = defineOptions([
   { value: "external_spending", label: "External spending" },
   { value: "contract_commitment", label: "Contract / partnership commitment" },
   { value: "funding_application", label: "Funding application" },
+  { value: "external_communication", label: "External communication" },
+  { value: "publishing", label: "Publishing (landing page, marketing)" },
+  { value: "data_collection", label: "Customer data collection" },
   { value: "other", label: "Other consequential action" },
 ] as const);
 export type ApprovalType = (typeof APPROVAL_TYPES)[number]["value"];

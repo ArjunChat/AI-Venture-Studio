@@ -11,6 +11,10 @@ import { recommendDecision } from "@/lib/intelligence/decision";
 import { decisionInput } from "@/lib/services/decisions";
 import { draftCandidateDecision, type CandidateIntelligence } from "@/lib/discovery/candidates";
 import type { Assessment } from "@/lib/market/assessment";
+import { computeValidation, loadCore } from "@/lib/customer-validation/load";
+import { buildExperiment, recommendedSequence, type ValidationExperimentType } from "@/lib/customer-validation/experiments";
+import { selectVenture } from "@/lib/customer-validation/selection";
+import { COMMITMENT_KINDS } from "@/lib/customer-validation/types";
 
 export interface ToolScope { orgId: string; opportunityId: string | null; ventureId: string | null; candidateId?: string | null }
 type ToolImpl = (tx: Queryable, s: ToolScope, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -71,6 +75,15 @@ async function assessmentOf(tx: Queryable, s: ToolScope): Promise<{ version: num
 }
 const notAssessed = { assessed: false, note: "The candidate has not been assessed yet; every market, demand and sizing figure is unknown." };
 const factOut = (f: { value: unknown; basis: string; label: string; sources?: { label: string; url: string }[] }) => ({ value: f.value, basis: f.basis, label: f.label, sources: (f.sources ?? []).slice(0, 3) });
+
+const notInValidation = { inValidation: false, note: "The candidate is not in validation; no first-hand evidence exists." };
+async function validationOf(tx: Queryable, s: ToolScope) {
+  if (!s.candidateId) return null;
+  const core = await loadCore(tx, s.orgId, s.candidateId);
+  if (!core) return null;
+  const v = await computeValidation(tx, s.orgId, core);
+  return { ...v, core, status: core.validationStatus, meta: v.programmeMeta };
+}
 
 const IMPLS: Record<string, ToolImpl> = {
   async "candidate.read"(tx, s) {
@@ -243,6 +256,89 @@ const IMPLS: Record<string, ToolImpl> = {
     const e = await tx.query<{ status: string; n: number; results: number }>(
       `select status, count(*)::int as n, count(results)::int as results from public.growth_experiments where organization_id = $1 and venture_id = $2 group by status`, [s.orgId, v]);
     return { ...r, experiments: e.reduce((a, x) => a + x.n, 0), experimentsWithResults: e.reduce((a, x) => a + x.results, 0), experimentsByStatus: Object.fromEntries(e.map((x) => [x.status, x.n])) };
+  },
+
+  // ---- Stage E: validation (read and draft only; contact details are never read) ----
+  async "validation.programme"(tx, s) {
+    const v = await validationOf(tx, s);
+    if (!v) return notInValidation;
+    const p = v.programme;
+    return {
+      inValidation: v.status != null, status: v.status, programmeVersion: v.meta?.version ?? null,
+      icp: p ? Object.fromEntries(Object.entries(p.icp).map(([k, f]) => [k, { value: f.value, basis: f.basis, validateBy: f.validateBy }])) : null,
+      hypotheses: p?.hypotheses.map((h) => ({ key: h.key, statement: h.statement, status: h.status })) ?? [], questions: p?.questions.length ?? 0, sample: p?.sampleSize ?? null,
+    };
+  },
+
+  async "validation.interviews"(tx, s) {
+    const v = await validationOf(tx, s);
+    if (!v) return notInValidation;
+    const iv = v.interviews;
+    const accounts = new Set(iv.map((i) => i.accountLabel.toLowerCase())).size;
+    const by = <K extends keyof (typeof iv)[number]>(k: K) => iv.reduce<Record<string, number>>((a, i) => { const x = String(i[k]); a[x] = (a[x] ?? 0) + 1; return a; }, {});
+    return {
+      status: v.status, interviews: iv.length, accounts, problemConfirmed: by("problemConfirmed"), frequency: by("frequency"), budget: by("budget"), authority: by("authority"), urgency: by("urgency"),
+      withSpend: iv.filter((i) => i.existingSpendUsdPerYear != null).length, objections: iv.flatMap((i) => i.objections).slice(0, 10), note: "Anonymised: account labels only; contact details are never available to agents.",
+    };
+  },
+
+  async "validation.evidence"(tx, s) {
+    const v = await validationOf(tx, s);
+    if (!v) return notInValidation;
+    const r = v.review;
+    return {
+      status: v.status, counts: r.counts, independentPublicSources: r.independentPublicSources, firstHandEvidence: r.firstHandEvidence, note: r.note,
+      claims: r.claims.map((c) => ({ key: c.key, statement: c.statement, classification: c.classification, evidence: c.evidenceIds.length, independent: c.independentSources, toStrengthen: c.toStrengthen })),
+      duplicates: r.duplicates.length, conflicts: r.conflicts.map((c) => ({ topic: c.topic, blocking: c.blocking, positions: c.positions })), stale: r.stale.length, unsupported: r.unsupported,
+    };
+  },
+
+  async "validation.wtp"(tx, s) {
+    const v = await validationOf(tx, s);
+    if (!v) return notInValidation;
+    const w = v.wtp;
+    return { status: v.status, strength: w.strength, summary: w.summary, ladder: w.ladder, factors: w.factors, committedUsdPerYear: w.committedUsdPerYear, paidUsd: w.paidUsd, caveats: w.caveats };
+  },
+
+  async "validation.competition"(tx, s) {
+    const v = await validationOf(tx, s);
+    if (!v) return notInValidation;
+    const c = v.competition;
+    return { status: v.status, cards: c.cards.map((x) => ({ name: x.name, category: x.category, pricing: x.pricing, origin: x.origin, unknown: x.unknown, sourced: x.sources.length })), byCategory: c.byCategory, missingCategories: c.missingCategories, intensity: c.intensity, differentiation: c.differentiation };
+  },
+
+  async "validation.experiments"(tx, s) {
+    const v = await validationOf(tx, s);
+    if (!v) return notInValidation;
+    const confirmed = new Set(v.interviews.filter((i) => i.problemConfirmed === "confirmed" || i.problemConfirmed === "partially").map((i) => i.accountLabel.toLowerCase())).size;
+    const next = recommendedSequence({ interviews: v.interviews.length, problemConfirmedAccounts: confirmed, hasStatedWtp: v.commercial.some((k) => ["stated_wtp", ...COMMITMENT_KINDS].includes(k.kind)), hasLoi: v.commercial.some((k) => COMMITMENT_KINDS.includes(k.kind)) });
+    const a = v.core.assessment;
+    const plans = next.slice(0, 3).map((t) => buildExperiment(t as ValidationExperimentType, {
+      title: v.core.title, segment: v.core.intelligence?.targetCustomer ?? null, icp: v.programme?.icp ?? null, hypotheses: v.programme?.hypotheses ?? [],
+      acvUsd: a?.sizing.acv.valueUsd ?? null, acvSource: a?.sizing.acv.source ?? null, priceLowUsdPerYear: a?.landscape.pricing.lowUsdPerYear ?? null, priceHighUsdPerYear: a?.landscape.pricing.highUsdPerYear ?? null,
+    })).map((p) => ({ type: p.type, title: p.title, hypothesis: p.hypothesis, sampleSize: p.sampleSize, successCriteria: p.successCriteria, failureCriteria: p.failureCriteria, costUsd: p.estCostMaxUsd, gates: p.gates }));
+    return {
+      status: v.status, existing: v.experiments.map((x) => ({ type: x.type, title: x.title, status: x.status, outcome: x.outcome })), recommended: plans,
+      draftOnly: true, note: "Plans only: nothing is stored, sent, published or spent. A person prepares and an admin approves any experiment that contacts people, publishes, spends, commits or collects personal data.",
+    };
+  },
+
+  async "validation.selection"(tx, s) {
+    const v = await validationOf(tx, s);
+    if (!v) return notInValidation;
+    const sc = v.score;
+    const others = (await tx.query<{ id: string }>(
+      `select distinct on (candidate_id) candidate_id as id, to_status from public.validation_decisions where organization_id = $1 order by candidate_id, created_at desc, id desc`, [s.orgId]))
+      .filter((r) => ["under_validation", "ready_for_selection"].includes((r as unknown as { to_status: string }).to_status)).map((r) => r.id).slice(0, 20);
+    const subjects = [];
+    for (const id of others) { const c = await loadCore(tx, s.orgId, id); if (c) subjects.push((await computeValidation(tx, s.orgId, c)).subject); }
+    const sel = selectVenture(subjects, new Date().toISOString());
+    return {
+      status: v.status, readiness: sc.readiness, weighted: sc.weighted, coverage: sc.coverage, gates: sc.gates, blockers: sc.blockers,
+      criteria: sc.criteria.map((c) => ({ key: c.key, score: c.score, source: c.source })),
+      portfolio: { compared: subjects.length, outcome: sel.outcome, shortlist: sel.shortlist.map((x) => ({ title: x.title, readiness: x.readiness, weighted: x.weighted })), recommended: sel.recommendation?.title ?? null, noneReadyReason: sel.noneReadyReason },
+      draftOnly: true,
+    };
   },
 
   async "decision.recommend"(tx, s) {

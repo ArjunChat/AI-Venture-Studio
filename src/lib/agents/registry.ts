@@ -28,6 +28,13 @@ export const TOOLS: readonly ToolSpec[] = Object.freeze([
   { key: "candidate.market_data", label: "Read public market data", description: "Reads the candidate's assessment from published statistics (Census County Business Patterns, USAspending, Federal Register): establishments, employees, potential customers, growth, fragmentation, federal spend, each with its source and vintage. Unknown stays unknown.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
   { key: "candidate.demand", label: "Read demand evidence", description: "Reads the structured demand evidence: complaints separated from buying intent, severity, workarounds, switching costs, urgency, stated willingness to pay, buyer roles, purchase process, and the demand-evidence score.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
   { key: "candidate.sizing", label: "Read sizing and economics", description: "Reads the bottom-up sizing: customer counts, contract value and its source, TAM/SAM (when both inputs are known), SOM scenarios (labelled assumptions), gross margin planning range, acquisition, time to revenue, capital and complexity.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "validation.programme", label: "Read the validation programme", description: "Reads the candidate's validation programme: ideal customer profile (facts separated from assumptions), problem hypotheses, interview question count and sample plan.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "validation.interviews", label: "Summarize interviews", description: "Summarizes recorded customer interviews by account label: problem confirmation, frequency, budget, authority, urgency, objections. Contact details are never available.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "validation.evidence", label: "Review validation evidence", description: "Classifies every claim (verified, corroborated, single-source, user-provided, assumption, hypothesis, unknown) and lists duplicates, conflicts, stale and unsupported claims.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "validation.wtp", label: "Read willingness to pay", description: "Reads the willingness-to-pay ladder (interest, stated, LOI, agreement, deposit, revenue) kept distinct, the eight factors, committed and paid amounts, and caveats.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "validation.competition", label: "Read competitive validation", description: "Reads direct, indirect, manual, internal-build, substitute, open-source and emerging alternatives with sourced pricing only and the unknowns listed.", effect: "read", requires: ["workspace.read"], subjects: CANDIDATE },
+  { key: "validation.experiments", label: "Draft validation experiments", description: "Lists the candidate's experiments and drafts the next $0 experiment plans with thresholds and approval gates. Nothing is stored, sent or spent.", effect: "draft", requires: ["research.write"], subjects: CANDIDATE },
+  { key: "validation.selection", label: "Draft the selection", description: "Scores the candidate on the 17 selection criteria, checks the six pilot gates and compares the organisation's candidates in validation. A draft; an admin selects.", effect: "draft", requires: ["research.write"], subjects: CANDIDATE },
   { key: "candidate.assess", label: "Draft a candidate decision", description: "Rule-based draft: investigate, validate, build, pause or abandon. Nothing is stored or decided.", effect: "draft", requires: ["research.write"], subjects: CANDIDATE },
   // External actions are registered so plans that need them are recognised — and escalated. Agents never run them.
   { key: "email.send", label: "Send email", description: "Contact a person outside VentureOS.", effect: "external", requires: ["approval.decide"], subjects: [...SUBJECTS, ...CANDIDATE] },
@@ -436,6 +443,136 @@ const financialAnalyst: AgentProfile = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Stage E: validation specialists (read and draft only; never contact anyone)
+// ---------------------------------------------------------------------------
+const QUALITY_VALIDATION = [...QUALITY_BASE, "never invents interviews, customers, quotes, prices or commitments", "stated interest is never reported as purchase intent", "uncertainty and conflicts are reported, not resolved silently"];
+const vSpecialist = (key: string, title: string, description: string, objective: string, tools: string[], outputSchema: string[], escalation: string[],
+  synthesize: AgentProfile["synthesize"], plan?: AgentProfile["plan"]): AgentProfile => ({
+  key, version: 1, title, description, tools, delegatesTo: [], subjects: ["candidate"],
+  contract: { objective, inputContract: ["a candidate in validation", `grants: ${tools.join(", ")}`], outputSchema, escalation, quality: QUALITY_VALIDATION },
+  defaultCriteria: [{ kind: "tool_ok", tool: tools[0] }], defaultBudget: { maxToolCalls: tools.length + 1, maxChildren: 0 },
+  plan: plan ?? ((m) => tools.filter((t) => m.permissions.includes(t)).map((t) => tool(t, toolSpec(t)?.label ?? t))),
+  synthesize,
+});
+const notIn = (x: Record<string, unknown>) => x.inValidation === false;
+const skip = (what: string) => ({ result: { inValidation: false }, summary: `Not in validation: no ${what} exists yet.`, followUps: [fu("Start validation", "A person puts the candidate under validation to prepare the programme. Nothing is sent.")], conflicts: [], evidence: { basis: [], excluded: [] } });
+
+const customerDiscovery = vSpecialist("customer_discovery", "Customer discovery agent",
+  "Reads the ideal customer profile and problem hypotheses, tracks interview coverage against the sample plan, and says who to interview next. Never contacts anyone.",
+  "Track the customer discovery programme for a candidate: who the customer is (facts vs assumptions), which hypotheses remain untested, and how far interviews have come.",
+  ["validation.programme", "validation.interviews"], ["icp facts and assumptions", "untested hypotheses", "accounts interviewed vs target"], ["fewer than 8 accounts interviewed", "ICP fields are mostly assumptions"],
+  (_m, o) => {
+    const p = o["validation.programme"] ?? {}, iv = o["validation.interviews"] ?? {};
+    if (notIn(p)) return skip("programme");
+    const icp = (p.icp ?? {}) as Record<string, { basis: string }>;
+    const assumed = Object.entries(icp).filter(([, f]) => f.basis !== "fact").map(([k]) => k);
+    const target = (p.sample as { target?: number; minimumAccounts?: number } | null)?.minimumAccounts ?? 8;
+    const accounts = num(iv.accounts);
+    const followUps: FollowUp[] = [];
+    if (accounts < target) followUps.push(fu("Hold more interviews", `${accounts} of at least ${target} accounts interviewed. A person schedules them through their own network; nothing is sent by VentureOS.`, "high"));
+    if (assumed.length) followUps.push(fu("Confirm the customer profile", `Still assumptions: ${assumed.slice(0, 5).join(", ").replace(/_/g, " ")}.`));
+    return { result: { assumedIcpFields: assumed, hypotheses: p.hypotheses ?? [], interviews: num(iv.interviews), accounts, target, problemConfirmed: iv.problemConfirmed ?? {} },
+      summary: `${accounts}/${target} accounts interviewed; ${assumed.length} of ${Object.keys(icp).length} profile fields are assumptions.`, followUps, conflicts: [],
+      evidence: { basis: [`${num(iv.interviews)} recorded interview(s)`], excluded: ["contact details"] } };
+  });
+
+const customerResearch = vSpecialist("customer_research", "Customer research agent",
+  "Classifies every claim about the candidate by evidence strength and reports duplicates, conflicts, stale and unsupported claims.",
+  "Audit the evidence behind a candidate in validation: classify claims, detect copies of the same source, contradictions, stale items and unsupported claims.",
+  ["validation.evidence"], ["claims by class", "duplicates, conflicts, stale, unsupported"], ["a blocking conflict exists", "no first-hand evidence"],
+  (_m, o) => {
+    const e = o["validation.evidence"] ?? {};
+    if (notIn(e)) return skip("evidence review");
+    const conflicts = (e.conflicts ?? []) as { topic: string; blocking: boolean }[];
+    const followUps: FollowUp[] = [];
+    if (!e.firstHandEvidence) followUps.push(fu("Gather first-hand evidence", "Every claim rests on public discussion or published statistics. Public discussion is not validation.", "high"));
+    for (const c of conflicts.filter((x) => x.blocking)) followUps.push(fu(`Resolve: ${c.topic}`, "The evidence disagrees; a person reviews it before selection.", "high"));
+    return { result: { counts: e.counts, claims: e.claims, conflicts, duplicates: e.duplicates, stale: e.stale, unsupported: e.unsupported, firstHandEvidence: e.firstHandEvidence },
+      summary: `${num(e.independentPublicSources)} independent public source(s); first-hand evidence ${e.firstHandEvidence ? "present" : "absent"}; ${conflicts.length} conflict(s), ${num(e.duplicates)} duplicate(s), ${num(e.stale)} stale.`,
+      followUps, conflicts: [], evidence: { basis: ["evidence register"], excluded: ["duplicates counted once"] } };
+  });
+
+const wtpAnalyst = vSpecialist("wtp_analyst", "Willingness-to-pay analyst",
+  "Reads the willingness-to-pay ladder and keeps interest, statements, letters of intent, agreements, deposits and revenue distinct.",
+  "Report how strong the evidence of payment is for a candidate, from interest to money received, and what is missing.",
+  ["validation.wtp"], ["strength", "ladder", "factors", "committed and paid amounts", "caveats"], ["only stated interest exists", "stated price below the contract value used for sizing"],
+  (_m, o) => {
+    const w = o["validation.wtp"] ?? {};
+    if (notIn(w)) return skip("willingness-to-pay evidence");
+    const strength = String(w.strength);
+    const followUps: FollowUp[] = [];
+    if (["none", "public_statements_only", "interest", "stated"].includes(strength)) followUps.push(fu("Seek a written commitment", "No letter of intent or stronger exists. Stated interest is not purchase intent. An LOI request needs approval.", "high"));
+    return { result: { strength, ladder: w.ladder, factors: w.factors, committedUsdPerYear: w.committedUsdPerYear, paidUsd: w.paidUsd, caveats: w.caveats },
+      summary: `${String(w.summary ?? strength)}. Committed $${num(w.committedUsdPerYear).toLocaleString("en-US")}/yr; paid $${num(w.paidUsd).toLocaleString("en-US")}.`,
+      followUps, conflicts: [], evidence: { basis: ["commercial evidence records", "interviews"], excluded: ["stated interest as purchase intent"] } };
+  });
+
+const competitiveValidation = vSpecialist("competitive_validation", "Competitive validation agent",
+  "Maps direct, indirect, manual, internal-build, substitute, open-source and emerging alternatives with sourced pricing only.",
+  "Validate the competitive picture for a candidate across all seven categories and list what is unknown.",
+  ["validation.competition"], ["cards by category", "missing categories", "unknowns", "differentiation"], ["no alternatives recorded", "pricing unknown for every direct competitor"],
+  (_m, o) => {
+    const c = o["validation.competition"] ?? {};
+    if (notIn(c)) return skip("competitive record");
+    const missing = (c.missingCategories ?? []) as string[];
+    const followUps: FollowUp[] = missing.length ? [fu("Research missing alternatives", `Nothing recorded for: ${missing.join(", ").replace(/_/g, " ")}. Record only what a source shows.`)] : [];
+    return { result: { cards: c.cards, byCategory: c.byCategory, missingCategories: missing, intensity: c.intensity, differentiation: c.differentiation },
+      summary: `${(c.cards as unknown[] | undefined)?.length ?? 0} alternative(s) recorded; ${missing.length} of 7 categories empty; intensity ${String((c.intensity as { band?: string } | undefined)?.band ?? c.intensity ?? "unknown")}.`,
+      followUps, conflicts: [], evidence: { basis: ["competitor entries with sources"], excluded: ["unsourced prices"] } };
+  });
+
+const experimentDesign = vSpecialist("experiment_design", "Experiment design agent",
+  "Drafts the next $0 validation experiments with hypotheses, sample sizes, thresholds and approval gates. Prepares; never executes.",
+  "Design the next validation experiments for a candidate, at $0, with success and failure thresholds and the approvals each needs.",
+  ["validation.experiments"], ["existing experiments", "recommended plans with gates"], ["a recommended experiment needs external contact, publishing, spending, commitments or personal data"],
+  (_m, o) => {
+    const x = o["validation.experiments"] ?? {};
+    if (notIn(x)) return skip("experiment");
+    const plans = (x.recommended ?? []) as { title: string; gates: string[] }[];
+    const followUps = plans.map((p) => fu(`Prepare: ${p.title}`, p.gates.length ? `Needs approval before it runs: ${p.gates.join(", ").replace(/_/g, " ")}.` : "No approval gate; a person runs it."));
+    return { result: { existing: x.existing, recommended: plans, draftOnly: true }, summary: `${plans.length} experiment(s) drafted at $0; ${plans.filter((p) => p.gates.length).length} need approval before running.`, followUps, conflicts: [], evidence: { basis: ["validation status"], excluded: [] } };
+  });
+
+const commercialDueDiligence = vSpecialist("commercial_due_diligence", "Commercial due diligence agent",
+  "Checks the commercial case: sizing inputs against first-hand willingness to pay, and flags where the revenue case rests on assumptions.",
+  "Test whether a candidate's commercial case holds once first-hand willingness-to-pay evidence is set against the sizing assumptions.",
+  ["candidate.sizing", "validation.wtp"], ["contract value vs stated or committed prices", "revenue case basis"], ["stated prices fall well below the contract value used for sizing", "revenue sized from an untested price"],
+  (_m, o) => {
+    const z = o["candidate.sizing"] ?? {}, w = o["validation.wtp"] ?? {};
+    const acv = (z.acv ?? {}) as { valueUsd?: number | null; source?: string | null };
+    const conflicts: Conflict[] = [];
+    const committed = num(w.committedUsdPerYear);
+    const stated = ((w.factors as { key: string; value?: number | null }[] | undefined) ?? []).find((f) => f.key === "stated_wtp")?.value ?? null;
+    if (acv.valueUsd && stated != null && stated > 0 && stated < acv.valueUsd / 3) {
+      conflicts.push({ topic: "Is the contract value realistic?", positions: [{ agent: "financial_analyst", position: `sizing uses $${Math.round(acv.valueUsd)}/yr` }, { agent: "wtp_analyst", position: `customers state about $${Math.round(stated)}/yr` }] });
+    }
+    return { result: { acv, committedUsdPerYear: committed, statedUsdPerYear: stated, wtpStrength: w.strength ?? null, basis: acv.source ?? null },
+      summary: `Sizing uses ${acv.valueUsd ? `$${Math.round(acv.valueUsd).toLocaleString("en-US")}/yr (${String(acv.source).replace(/_/g, " ")})` : "no contract value"}; first-hand: ${String(w.strength ?? "none")}, committed $${committed.toLocaleString("en-US")}/yr.`,
+      followUps: committed ? [] : [fu("Ground the revenue case", "No committed revenue exists; every revenue figure is a scenario.")], conflicts, evidence: { basis: ["assessment sizing", "commercial evidence"], excluded: ["scenarios as forecasts"] } };
+  });
+
+const ventureSelection = vSpecialist("venture_selection", "Venture selection analyst",
+  "Scores a candidate on the 17 selection criteria, checks the six pilot gates, and compares the candidates in validation. May recommend none.",
+  "Say whether a candidate is ready for a pilot, how it compares with the other candidates in validation, and why — or that none is ready.",
+  ["validation.selection"], ["readiness, gates, blockers", "criteria with their source", "portfolio comparison"], ["a pilot is recommended (an admin decides)", "no candidate is ready"],
+  (_m, o) => {
+    const x = o["validation.selection"] ?? {};
+    if (notIn(x)) return skip("selection score");
+    const port = (x.portfolio ?? {}) as { outcome?: string; recommended?: string | null; noneReadyReason?: string | null; compared?: number };
+    const blockers = (x.blockers ?? []) as string[];
+    return { result: { readiness: x.readiness, weighted: x.weighted, gates: x.gates, blockers, criteria: x.criteria, portfolio: port, draftOnly: true },
+      summary: `Readiness: ${String(x.readiness).replace(/_/g, " ")}${blockers.length ? ` (${blockers.length} gate(s) unmet)` : ""}. Portfolio of ${port.compared ?? 0}: ${port.outcome === "pilot_recommended" ? `pilot recommended — "${port.recommended}" (an admin decides)` : "no candidate ready for a pilot"}.`,
+      followUps: blockers.slice(0, 3).map((b) => fu("Close a pilot gate", b, "high")), conflicts: [], evidence: { basis: ["selection criteria", "pilot gates"], excluded: ["heuristics as evidence"] } };
+  });
+
+const VALIDATION_SPECIALISTS = [customerDiscovery, customerResearch, wtpAnalyst, competitiveValidation, experimentDesign, commercialDueDiligence, ventureSelection];
+/** Objectives that put the Opportunity analyst in validation mode. */
+export const VALIDATION_OBJECTIVE_PREFIX = "Validate";
+/** Child budget for a mission: the analyst in validation mode delegates to all seven specialists. */
+export const maxChildrenFor = (p: AgentProfile, objective: string) =>
+  p.key === "opportunity_analyst" && objective.startsWith(VALIDATION_OBJECTIVE_PREFIX) ? VALIDATION_SPECIALISTS.length : p.defaultBudget.maxChildren;
+
 const opportunityAnalyst: AgentProfile = {
   key: "opportunity_analyst",
   version: 1,
@@ -448,8 +585,9 @@ const opportunityAnalyst: AgentProfile = {
   },
   title: "Opportunity analyst",
   description: "Coordinates the analysis of a discovery candidate and reconciles the specialists. A person decides; promotion needs an approval.",
-  tools: ["candidate.read", "candidate.evidence", "candidate.market", "candidate.market_data", "candidate.demand", "candidate.sizing", "candidate.competitors", "candidate.assess"],
-  delegatesTo: ["customer_problem", "market_analysis", "competitor_intelligence", "financial_analyst", "market_research", "opportunity_scoring"],
+  tools: ["candidate.read", "candidate.evidence", "candidate.market", "candidate.market_data", "candidate.demand", "candidate.sizing", "candidate.competitors", "candidate.assess",
+    "validation.programme", "validation.interviews", "validation.evidence", "validation.wtp", "validation.competition", "validation.experiments", "validation.selection"],
+  delegatesTo: ["customer_problem", "market_analysis", "competitor_intelligence", "financial_analyst", "market_research", "opportunity_scoring", ...VALIDATION_SPECIALISTS.map((p) => p.key)],
   subjects: ["candidate"],
   defaultCriteria: [{ kind: "tool_ok", tool: "candidate.read" }, { kind: "children_succeeded" }, { kind: "children_agree" }],
   defaultBudget: { maxToolCalls: 6, maxChildren: 6 },
@@ -460,6 +598,11 @@ const opportunityAnalyst: AgentProfile = {
       if (tools.every((x) => m.permissions.includes(x))) calls.push({ kind: "delegate", agent, objective, tools, criteria, maxToolCalls: Math.min(3, m.maxToolCalls), purpose: objective });
     };
     const opt = (xs: string[]) => xs.filter((x) => m.permissions.includes(x));
+    if (m.objective.startsWith(VALIDATION_OBJECTIVE_PREFIX)) {
+      // Validation mode: the seven Stage E specialists (read and draft only).
+      for (const p of VALIDATION_SPECIALISTS) sub(p.key, `${p.contract.objective.split(":")[0].replace(/ for a candidate.*$/, "")} — "${t}"`.slice(0, 500), p.tools, p.defaultCriteria);
+      return calls;
+    }
     sub("customer_problem", `Describe the customer problem behind "${t}"`, ["candidate.read", "candidate.evidence", ...opt(["candidate.demand"])], customerProblem.defaultCriteria);
     sub("market_analysis", `Report the market for "${t}" from public data`, ["candidate.market", ...opt(["candidate.market_data"])], marketAnalysis.defaultCriteria);
     sub("competitor_intelligence", `Map the organizations already in the space of "${t}"`, ["candidate.competitors"], [{ kind: "tool_ok", tool: "candidate.competitors" }]);
@@ -468,8 +611,9 @@ const opportunityAnalyst: AgentProfile = {
     sub("opportunity_scoring", `Draft a decision for "${t}"`, ["candidate.assess"], [{ kind: "tool_ok", tool: "candidate.assess" }]);
     return calls;
   },
-  synthesize(_m, o, children) {
+  synthesize(m, o, children) {
     const by = (k: string) => children.find((c) => c.agentKey === k);
+    if (m.objective.startsWith(VALIDATION_OBJECTIVE_PREFIX)) return synthesizeValidation(o, children);
     const audit = by("market_research"), dec = by("opportunity_scoring");
     const conflicts: Conflict[] = [];
     const decision = String(dec?.result.decision ?? "");
@@ -498,6 +642,38 @@ const opportunityAnalyst: AgentProfile = {
   },
 };
 
+/** Validation mode: reconcile the seven specialists; disagreements go to a person. */
+function synthesizeValidation(o: Record<string, Record<string, unknown>>, children: ChildOutcome[]): ReturnType<AgentProfile["synthesize"]> {
+  const by = (k: string) => children.find((c) => c.agentKey === k);
+  const sel = by("venture_selection"), wtp = by("wtp_analyst"), research = by("customer_research"), dd = by("commercial_due_diligence");
+  const conflicts: Conflict[] = [];
+  const readiness = String(sel?.result.readiness ?? "");
+  const strength = String(wtp?.result.strength ?? "");
+  if (readiness === "ready_for_pilot" && ["none", "public_statements_only", "interest", "stated"].includes(strength)) {
+    conflicts.push({ topic: "Is there purchase intent?", positions: [{ agent: "venture_selection", position: "ready for a pilot" }, { agent: "wtp_analyst", position: `only ${strength.replace(/_/g, " ")} evidence` }] });
+  }
+  const blocking = ((research?.result.conflicts ?? []) as { topic: string; blocking: boolean }[]).filter((x) => x.blocking);
+  if (readiness === "ready_for_pilot" && blocking.length) {
+    conflicts.push({ topic: "Does the evidence agree?", positions: [{ agent: "venture_selection", position: "ready for a pilot" }, { agent: "customer_research", position: `blocking conflict: ${blocking[0].topic}` }] });
+  }
+  for (const c of children) if (c.status === "escalated" && c.escalationReason?.startsWith("Delegated results conflict")) conflicts.push({ topic: `${c.agentKey} escalated`, positions: [{ agent: c.agentKey, position: c.escalationReason.slice(0, 300) }] });
+  const seen = new Set<string>();
+  const followUps = children.flatMap((c) => c.followUps).filter((f) => (seen.has(f.title) ? false : (seen.add(f.title), true))).slice(0, 10);
+  const c = o["candidate.read"] ?? {};
+  return {
+    result: {
+      mode: "validation", candidate: { title: c.title ?? null, status: c.status ?? null },
+      discovery: by("customer_discovery")?.result ?? null, evidence: research?.result ?? null, willingnessToPay: wtp?.result ?? null, competition: by("competitive_validation")?.result ?? null,
+      experiments: by("experiment_design")?.result ?? null, commercial: dd?.result ?? null, selection: sel?.result ?? null,
+      nextSteps: followUps.slice(0, 3).map((f) => f.title), children: children.map((x) => ({ id: x.id, agent: x.agentKey, status: x.status })),
+    },
+    summary: [sel ? `Readiness: ${readiness.replace(/_/g, " ") || sel.status}` : null, wtp ? `Payment evidence: ${strength.replace(/_/g, " ") || wtp.status}` : null,
+      conflicts.length ? `${conflicts.length} disagreement(s) for a person` : null].filter(Boolean).join(" · ") + ". An admin selects; nothing is contacted, published or spent.",
+    followUps, conflicts,
+    evidence: { basis: children.map((x) => `${x.agentKey} (${x.status})`), excluded: ["contact details", "stated interest as purchase intent", "simulated records"] },
+  };
+}
+
 /** The Discovery Lead runs discovery cycles (as the agent of their background jobs); it is not started as a mission. */
 export const DISCOVERY_LEAD = {
   key: "discovery_lead",
@@ -514,7 +690,7 @@ export const MARKET_ASSESSOR = {
   runsAs: "assessment jobs (assessment_retrieve → assessment_compute)",
 } as const;
 
-export const PROFILES: readonly AgentProfile[] = Object.freeze([validationLead, evidenceAuditor, competitorMapper, decisionAnalyst, productLead, gtmStrategist, opportunityAnalyst, customerProblem, marketAnalysis, financialAnalyst]);
+export const PROFILES: readonly AgentProfile[] = Object.freeze([validationLead, evidenceAuditor, competitorMapper, decisionAnalyst, productLead, gtmStrategist, opportunityAnalyst, customerProblem, marketAnalysis, financialAnalyst, ...VALIDATION_SPECIALISTS]);
 export const agentProfile = (key: string) => PROFILES.find((p) => p.key === key);
 /** Profiles a person may start a mission with (the others are reached by delegation too). */
 export const STARTABLE_PROFILES = PROFILES.map((p) => p.key);
