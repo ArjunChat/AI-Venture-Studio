@@ -8,10 +8,11 @@
 keyboard, mouse -> InputManager -> MoveIntent
                                       |  fixed 1/60 s steps (GameLoop)
                                       v
-      data/*  ->  Simulation: physics, player, mission, narrative, interaction
+      data/*  ->  Simulation: physics, player, mission, narrative, interaction,
+                              combat, enemies, squad, encounter
                                       |
                                       v
-      GameEngine: cameras, characters, world, audio  ->  Zustand stores  ->  React UI
+      GameEngine: cameras, characters, world, audio, CombatPresenter  ->  Zustand stores  ->  React UI
                                       ^                                        |
                                       +---------- commands (resume, save) -----+
 ```
@@ -28,9 +29,13 @@ keyboard, mouse -> InputManager -> MoveIntent
 | `src/game/characters` | Modular character models, outfits, animation state machine, foot placement, face control |
 | `src/game/npcs` | `Patrol` (where people walk, part of the rules) and `NPCManager` (how they look, turn and react) |
 | `src/game/missions`, `narrative`, `interaction` | Objective tracker, role casting and dialogue flags, conversation staging and speech timing, target picking |
+| `src/game/combat` | `Firearm`, `Arsenal`, `Ballistics`, `Health`, `CombatSystem`: the rules of fighting, the same in every mission |
+| `src/game/combat/view` | Weapon models, arm posing in both views, effects, `CombatPresenter` |
+| `src/game/ai` | `NavGrid` and `Walker` (path finding), `Perception`, `Cover`, `EnemyBrain`, `EnemyForce` |
+| `src/game/squad` | Orders, formation, cover and support fire |
 | `src/game/effects`, `audio`, `map`, `save` | Pooled particles, synthesised sound, chart drawing, IndexedDB |
-| `src/data` | Characters, mission, dialogue and world layout as plain data |
-| `src/store` | `gameStore` (screens, mission view), `playerStore` (HUD telemetry at 10 Hz), `settingsStore`, `wardrobeStore` (outfits) |
+| `src/data` | Characters, mission, dialogue, world layout, weapons, difficulty, controls and sounds as plain data |
+| `src/store` | `gameStore` (screens, mission view), `playerStore` (HUD telemetry at 10 Hz), `combatStore` (combat HUD), `settingsStore`, `wardrobeStore` (outfits) |
 | `tools` | Offline asset pipeline, see [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) |
 
 ## Decisions worth knowing
@@ -47,7 +52,24 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **Quality tiers** rebuild the engine from the main menu only. Resolution, shadows, field of view and sound change live.
 - **Saves are parsed, not trusted.** `parseSave` rejects anything malformed. A bad save counts as no save; bad settings fall back key by key. If IndexedDB is blocked, the session continues in memory.
 
+## Combat, enemies and squad
+
+- **Rules emit, the presenter shows.** `CombatSystem.events` holds what happened in one step: shots, hits, cues, orders, spoken lines. `CombatPresenter` turns them into flashes, sound and HUD messages. No rule waits for an animation, and tests read the same events.
+- **Shots are ray casts** against the scenery's real colliders and three hit volumes per person. A round starts at the eye, so the crosshair is true in both views. In third person the crosshair's target is found from the camera first, then the shot is fired from the character. A muzzle against a wall does not fire.
+- **One register of health.** `Health` is the only place where anyone is hurt, incapacitated or helped up. Nobody dies on screen.
+- **Enemies know only what they sensed.** `Perception` turns distance, angle, posture, movement, forest cover and walls into a rate at which awareness builds. `EnemyBrain` acts on a remembered position, never on the player's real one. A new contact reaches the others only after a delay.
+- **States:** idle, patrol, suspicious, investigating, alert, cover, retreating, incapacitated, gone. Randomness is seeded, so a test replays exactly.
+- **Path finding** uses a grid built once from the same colliders the player walks into. It has no entry for a wall, so nobody can plan a way through one.
+- **The squad never blocks.** Companions have no collider against the player, step aside, and get up by themselves after a quiet spell. If one is following, far behind and no path to the player exists, they are placed on walkable ground behind the player's back; this is the only teleport, and `fallbacks` counts it.
+- **The encounter is data plus a director.** `mission01Encounter.ts` lists people, posts, routes and lines. `EncounterDirector` opens it, records the outcome and asks for checkpoints. Weapons and AI know nothing about the mission.
+- **Weapons in hands.** The motion library has no weapon clips. `ArmRig` solves both arms onto the weapon after the walking animation has run, so legs and arms stay independent.
+- **First person** uses the character's own arms and sleeves, drawn at half depth so the weapon does not enter walls.
+
 ## Extending it
+
+- **New weapon:** add a `WeaponDef` in `data/combat/weapons.ts` and a model function in `combat/view/WeaponModel.ts`.
+- **Recorded sounds:** set `sample` on an entry in `data/audio/sounds.ts`; the synthesised version is then no longer used.
+- **Another encounter:** write `EnemyDef` entries and spawn them from a director. Balance lives in `data/combat/difficulty.ts`.
 
 - **New mission:** add a `MissionDef` in `data/missions`, dialogue in `data/dialogue`, targets in `data/world/interactables.ts`. `Simulation` currently loads `MISSION_01`; choosing between missions is Stage 5 work.
 - **New character model:** follow the contract in [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) and name the file in `data/characters`.

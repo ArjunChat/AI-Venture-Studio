@@ -4,7 +4,7 @@
 
 A browser-based 3D military thriller set in 2026 on a fictional Himalayan frontier. An Indian task force enters the Silent Valley to find out why a settlement was evacuated, why a relay station went quiet and where a four-person reconnaissance team has gone.
 
-This is **Stage 2**: one complete mission with rebuilt characters, animation, faces and scenery. There is no combat yet. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what is finished, approximate or missing.
+This is **Stage 3**: one complete mission with weapons, hostile people who see and hear, and a squad that takes orders. Every fight can be avoided. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what is finished, approximate or missing.
 
 All people, units, places and events are invented. The game depicts no real operation, border position or serving soldier.
 
@@ -33,18 +33,35 @@ npm run dev        # http://localhost:5173
 
 ## Controls
 
+Every key below except movement, sprint and pause can be changed in **Settings > Controls**.
+
 | Key | Action |
 | --- | --- |
-| W A S D or arrows | Move |
+| W A S D or arrows, Shift | Move, sprint (uses stamina) |
 | Mouse | Look (click the game once to capture the mouse) |
-| Shift | Sprint, uses stamina |
-| Space | Jump |
-| C | Crouch (hold, or toggle in Settings) |
+| Space, C | Jump, crouch (hold, or toggle in Settings) |
 | E | Interact, continue dialogue |
 | 1 to 3 | Choose a dialogue reply |
+| 1, 2, X | Rifle, sidearm, sling the weapon. The mouse wheel switches |
+| Left mouse or J | Fire |
+| Right mouse or L | Aim (hold, or press to switch in Settings) |
+| R | Reload |
+| Q, then 1 to 6 | Order menu |
+| F, H, G | Squad: follow me, hold position, regroup |
+| T, B, Y | Squad: move where I am looking, take cover, handle that objective |
 | V | First-person or third-person camera |
 | M | Map: drag to pan, scroll to zoom |
 | Esc | Pause |
+
+The mouse fires only while the game holds the pointer, so dragging to look around never fires a shot.
+
+## Weapons, squad and staying unseen
+
+- **Weapons** stay on safe inside the outpost, except on the practice range. The rack beside the range offers the Varuna R5 rifle or the scoped Shikhar L2. The Nila P3 sidearm always comes along.
+- **Squad.** Two of the other three characters join after you speak with them. They follow, hold, take cover, shoot back once a fight has started, and can be helped up when hurt.
+- **Hostile people** notice you by sight and sound. The arcs around the crosshair point to whoever is noticing you, and a full arc means they are certain. Crouch, keep to the trees, stay out of view and walk slowly. **Settings > Staying unseen** gives the exact distances.
+- **Being hurt.** Health returns after a quiet spell. If you go down, restart from the last checkpoint or from the start of the mission.
+- **Difficulty:** Recruit, Regular or Veteran, chosen before the mission and changeable at any time.
 
 ## Characters
 
@@ -64,7 +81,9 @@ npm run dev        # http://localhost:5173
 6. Locate the communications building
 7. Access the relay console
 
-The game saves in IndexedDB after each objective, every 30 seconds, when you pause and when you quit.
+Two optional tasks open along the way: the practice range, and a cable junction in the forest that is on nobody's map. The junction can be left alone, watched, entered quietly, disturbed by switching off its generator, or fought over. If you get what is there, the debriefing says how: unnoticed, noticed, or by force.
+
+The game saves in IndexedDB after each objective, every 30 seconds, when you pause and when you quit, but never during a fight. Checkpoints are kept separately.
 
 ## Documents
 
@@ -73,5 +92,6 @@ The game saves in IndexedDB after each objective, every 30 seconds, when you pau
 - [docs/ASSETS.md](docs/ASSETS.md): every third-party asset and its licence
 - [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md): how characters, trees and props are made
 - [docs/VOICE_PIPELINE.md](docs/VOICE_PIPELINE.md): adding recorded voices and lip sync
+- [docs/STAGE3_PLAN.md](docs/STAGE3_PLAN.md): the Stage 3 audit and plan
 - [docs/STAGE2_PLAN.md](docs/STAGE2_PLAN.md): the Stage 2 audit and plan
 - [ROADMAP.md](ROADMAP.md): Stages 1 to 9
