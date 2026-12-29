@@ -72,7 +72,7 @@ export const TOPICS: Topic[] = [
   { id: 'why_command', who: ['aditya'], weight: 20, ask: 'What would you do in my place?', when: (t) => atBase(t) && t.band !== 'wary' && t.band !== 'cold', lines: (t) => [
     say(t.me, 'I would want to run up there. Then I would count who has to run behind me, and I would walk.', { emotion: 'confident', gesture: 'talkRelaxed' }),
     say(t.me, 'You are better at the evidence than I am, Major. Do not let that talk you into going alone to look at it.', { emotion: 'concerned', reaction: 'focused', effect: { topic: 'why_command' } }) ] },
-  { id: 'told_nobody_again', who: officer, weight: 90, ask: 'About the recording.', when: (t) => atBase(t) && t.decided('recording') === 'nobody', lines: (t) => [
+  { id: 'told_nobody_again', who: officer, weight: 90, ask: 'About the recording.', again: true, when: (t) => atBase(t) && t.decided('recording') === 'nobody', lines: (t) => [
     say(t.me, pick(t.who, { nandita: 'I am still at this desk and the tape is still in your pocket.', aditya: 'I have not asked again. I am asking now.' }, ''), { emotion: 'focused', choices: [
       choice('"They will send someone kind." That is what it said.', { topic: 'told_nobody_again', decide: { recording: 'officer' }, trust: { nandita: 8, aditya: 8 }, report: true }, say(t.me, pick(t.who, { nandita: 'Thank you. I would rather have had it an hour ago, and I would much rather have it than not.', aditya: 'Thank you. That cost you something. I will remember that part.' }, ''), { emotion: 'determined', reactionGesture: 'listenAccept' })),
       choice('Not yet.', undefined, say(t.me, pick(t.who, { nandita: 'Then I will work around you. I am quite good at that.', aditya: 'Then we wait. I am not good at it.' }, ''), { emotion: 'concerned' })),

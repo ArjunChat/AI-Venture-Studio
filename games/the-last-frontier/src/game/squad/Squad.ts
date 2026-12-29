@@ -33,7 +33,7 @@ export class SquadMember implements Sightable {
   private enemy: EnemyBrain | null = null; private burst = 0; private rest = 0; private stranded = 0; private readonly rnd: () => number; private spoken = 0; private downFor = 0; flinch = 0;
   /** Where the eyes and the weapon point. */ gaze: Vec3 | null = null;
   /** How often the catch-up fallback was needed. */ fallbacks = 0; /** Trust in the player. Orders from somebody trusted are acted on sooner. */ bond = 0;
-  /** Cover taken on their own judgement while following. */ shelter: Point | null = null; private shelterLeft = 0; private shelterIn = 0; /** Who is being helped, and the seconds still needed. */ aiding: { who: SquadMember; left: number; begun: boolean } | null = null; private aside = 0; private backtrack = 0;
+  /** Cover taken on their own judgement while following. */ shelter: Point | null = null; private shelterLeft = 0; private shelterIn = 0; private toldCover = false; /** Who is being helped, and the seconds still needed. */ aiding: { who: SquadMember; left: number; begun: boolean } | null = null; private aside = 0; private backtrack = 0;
   constructor(readonly id: string, readonly who: CharacterId, readonly name: string, private readonly w: SquadWorld, readonly vitals: Vitals, at: Vec3, yaw: number) {
     this.role = SQUAD[who]; this.walk = new Walker(w.nav, w.ground, at.x, at.y, at.z, yaw); this.watch = yaw; this.heading = w.leader.yaw; this.gun = new Firearm(this.role.weapon, 1e6); this.rnd = mulberry32(who.charCodeAt(0) * 977);
   }
@@ -65,12 +65,12 @@ export class SquadMember implements Sightable {
   private inDoorway(x: number, z: number) { return this.w.doorways().some((d) => Math.hypot(d.x - x, d.z - z) < SENSE.doorway); }
   /** Under fire, somebody trained does not wait to be told: into cover while the leader is in one place, back in line when the leader moves on. */
   private seekShelter(dt: number, enemyNear: boolean) {
-    const L = this.w.leader, d = Math.hypot(L.pos.x - this.pos.x, L.pos.z - this.pos.z); this.shelterIn -= dt;
+    const L = this.w.leader, d = Math.hypot(L.pos.x - this.pos.x, L.pos.z - this.pos.z); this.shelterIn -= dt; if (!enemyNear) this.toldCover = false;
     if (this.shelter) { this.shelterLeft -= dt; if (d > SENSE.leaveShelter || (this.shelterLeft <= 0 && L.speed > 1) || !enemyNear || this.walk.lost) { this.shelter = null; this.shelterIn = 1.5; } return; }
     if (!enemyNear || this.shelterIn > 0 || L.speed > 3 || d > 12 || this.aiding) return; this.shelterIn = 1.2;
     const foe = this.w.enemies().filter((e) => e.engaged && e.active && this.walk.distanceTo(e.pos) < 70).sort((a, b) => this.walk.distanceTo(a.pos) - this.walk.distanceTo(b.pos))[0]; if (!foe) return;
     const taken = [{ x: L.pos.x, z: L.pos.z }, ...this.w.doorways()], c = findCover(this.w.nav, this.w.shots, this.w.ground, this.pos, foe.pos, { reach: SENSE.shelterReach, keepOff: 6, taken }); if (!c || Math.hypot(c.x - L.pos.x, c.z - L.pos.z) > 12 || inLine(L, c.x, c.z) < SENSE.line) return;
-    if (this.walk.go(c.x, c.z, 0.35)) { this.shelter = c; this.shelterLeft = SENSE.shelterFor; }
+    if (this.walk.go(c.x, c.z, 0.35)) { this.shelter = c; this.shelterLeft = SENSE.shelterFor; if (!this.toldCover) { this.toldCover = true; this.say('cover_own'); } }
   }
   /** Goes to a companion who is down and gets them back on their feet. */
   help(who: SquadMember) { if (this.aiding || this.down || this.job || this.pending) return false; if (!this.walk.go(who.pos.x, who.pos.z, 1)) return false; this.aiding = { who, left: SENSE.aidTime, begun: false }; this.shelter = null; return true; }
