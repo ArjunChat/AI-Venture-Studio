@@ -1,0 +1,100 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { CAMERA, PHYSICS, PLAYER } from '../../app/gameConfig';
+import { clamp, damp, dampAngle, wrapAngle } from '../../utils/math';
+import type { PhysicsManager } from '../physics/PhysicsManager';
+import type { TerrainData } from '../world/terrainData';
+import { PlayerMovement } from './PlayerMovement';
+import type { MoveIntent, MoveState } from './PlayerState';
+
+/** Kinematic capsule driven by Rapier's character controller. `pos` is the point between the feet. */
+export class PlayerController {
+  readonly pos = { x: 0, y: 0, z: 0 };
+  readonly prev = { x: 0, y: 0, z: 0 };
+  readonly move = new PlayerMovement();
+  readonly collider: RAPIER.Collider;
+  yaw = 0; pitch = 0; bodyYaw = 0;
+  health = 100;
+  grounded = false; crouched = false;
+  eye: number = PLAYER.eyeStand;
+  /** Events raised during the last update. */
+  landedAt = 0; jumped = false;
+  private airTime = 0;
+  private sinceHurt = 99;
+  private readonly body: RAPIER.RigidBody;
+  private readonly kcc: RAPIER.KinematicCharacterController;
+  private half: number = PLAYER.standHalf;
+
+  constructor(private physics: PhysicsManager, private terrain: TerrainData) {
+    const w = physics.world;
+    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    this.collider = w.createCollider(RAPIER.ColliderDesc.capsule(this.half, PLAYER.radius), this.body);
+    this.kcc = w.createCharacterController(0.02);
+    this.kcc.enableAutostep(0.42, 0.2, false);
+    this.kcc.enableSnapToGround(0.45);
+    this.kcc.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
+    this.kcc.setMinSlopeSlideAngle((54 * Math.PI) / 180);
+    this.kcc.setApplyImpulsesToDynamicBodies(false);
+  }
+
+  private get centre() { return this.half + PLAYER.radius; }
+
+  teleport(x: number, z: number, y = this.terrain.heightAt(x, z) + 0.05) {
+    this.pos.x = x; this.pos.y = y; this.pos.z = z; Object.assign(this.prev, this.pos);
+    this.move.stop(); this.airTime = 0; this.grounded = true;
+    this.body.setTranslation({ x, y: y + this.centre, z }, true); this.body.setNextKinematicTranslation({ x, y: y + this.centre, z });
+    this.physics.step();
+  }
+  look(dx: number, dy: number) { this.yaw = wrapAngle(this.yaw - dx); this.pitch = clamp(this.pitch - dy, -CAMERA.pitchLimit, CAMERA.pitchLimit); }
+
+  private canStand() {
+    const y = this.pos.y + PLAYER.standHalf + PLAYER.radius + 0.06;
+    return !this.physics.world.intersectionWithShape({ x: this.pos.x, y, z: this.pos.z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(PLAYER.standHalf, PLAYER.radius * 0.92), undefined, undefined, this.collider);
+  }
+  private setCrouch(on: boolean) {
+    if (on === this.crouched || (!on && !this.canStand())) return;
+    this.crouched = on; this.half = on ? PLAYER.crouchHalf : PLAYER.standHalf;
+    this.collider.setHalfHeight(this.half);
+    this.body.setTranslation({ x: this.pos.x, y: this.pos.y + this.centre, z: this.pos.z }, true);
+  }
+
+  /** One fixed simulation step. */
+  update(intent: MoveIntent, dt: number) {
+    Object.assign(this.prev, this.pos);
+    this.landedAt = 0;
+    this.setCrouch(intent.crouch);
+    const m = this.move;
+    this.jumped = m.update(intent, this.yaw, this.grounded, this.crouched, dt);
+    if (this.jumped) this.kcc.disableSnapToGround(); else if (m.vy <= 0) this.kcc.enableSnapToGround(0.45);
+
+    this.kcc.computeColliderMovement(this.collider, { x: m.vx * dt, y: m.vy * dt, z: m.vz * dt });
+    const d = this.kcc.computedMovement();
+    const fall = -m.vy, was = this.grounded;
+    this.grounded = this.kcc.computedGrounded() && m.vy <= 0.01;
+    this.pos.x += d.x; this.pos.y += d.y; this.pos.z += d.z;
+    if (m.vy > 0 && d.y < m.vy * dt * 0.4) m.vy = 0; // bumped a ceiling
+    // Bleed off velocity that collisions absorbed, so animation and momentum match real motion.
+    const rx = d.x / dt, rz = d.z / dt;
+    if (Math.hypot(rx, rz) < m.horizontalSpeed * 0.7) { m.vx = damp(m.vx, rx, 18, dt); m.vz = damp(m.vz, rz, 18, dt); }
+
+    if (this.grounded) {
+      if (!was && this.airTime > 0.18) {
+        this.landedAt = fall;
+        if (fall > PLAYER.safeFallSpeed) this.hurt((fall - PLAYER.safeFallSpeed) * 7);
+      }
+      this.airTime = 0;
+    } else this.airTime += dt;
+
+    // Last-resort guard: never remain below the terrain surface.
+    const ground = this.terrain.heightAt(this.pos.x, this.pos.z);
+    if (this.pos.y < ground - 0.6) { this.pos.y = ground + 0.05; m.vy = 0; }
+
+    this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + this.centre, z: this.pos.z });
+    if (m.horizontalSpeed > 0.4) this.bodyYaw = dampAngle(this.bodyYaw, Math.atan2(-m.vx, -m.vz), 11, dt);
+    this.eye = damp(this.eye, this.crouched ? PLAYER.eyeCrouch : PLAYER.eyeStand, 12, dt);
+    this.sinceHurt += dt;
+    if (this.sinceHurt > 6 && this.health < 100) this.health = Math.min(100, this.health + 6 * dt);
+  }
+  hurt(n: number) { this.health = Math.max(1, this.health - n); this.sinceHurt = 0; }
+  get state(): MoveState { return this.move.state(this.grounded || this.airTime < 0.12, this.crouched); }
+  get step() { return PHYSICS.step; }
+}

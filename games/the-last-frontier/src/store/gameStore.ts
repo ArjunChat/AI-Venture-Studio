@@ -1,0 +1,26 @@
+import { create } from 'zustand';
+import type { DialogueLine } from '../data/dialogue/mission01';
+import type { LocationId } from '../data/world/layout';
+import type { CharacterId } from '../game/characters/CharacterData';
+import type { SaveGame } from '../game/save/SaveManager';
+
+export type Phase = 'loading' | 'menu' | 'playing';
+export type MenuScreen = 'main' | 'characters' | 'settings' | 'credits' | 'exit';
+export type Overlay = null | 'intro' | 'pause' | 'settings' | 'map' | 'dialogue' | 'complete';
+export interface Toast { id: number; kind: 'objective' | 'discovery' | 'info'; title: string; text: string }
+export interface DialogueState { targetId: string; title: string; kind: 'npc' | 'object'; lines: DialogueLine[]; index: number }
+
+interface GameState {
+  phase: Phase; progress: number; loadingLabel: string; error: string | null;
+  screen: MenuScreen; startAfterSelect: boolean; overlay: Overlay;
+  characterId: CharacterId; save: SaveGame | null;
+  objectiveIndex: number; objectiveCount: [number, number] | null; finished: boolean; playSeconds: number;
+  discovered: LocationId[]; dialogue: DialogueState | null; toasts: Toast[]; savedAt: number;
+  toast(kind: Toast['kind'], title: string, text: string): void;
+}
+let nextToast = 1;
+export const useGame = create<GameState>((set) => ({
+  phase: 'loading', progress: 0, loadingLabel: 'Starting', error: null, screen: 'main', startAfterSelect: false, overlay: null,
+  characterId: 'aditya', save: null, objectiveIndex: 0, objectiveCount: null, finished: false, playSeconds: 0, discovered: [], dialogue: null, toasts: [], savedAt: 0,
+  toast(kind, title, text) { const id = nextToast++; set((s) => ({ toasts: [...s.toasts.slice(-2), { id, kind, title, text }] })); setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 5200); },
+}));

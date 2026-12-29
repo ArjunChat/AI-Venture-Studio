@@ -196,4 +196,5 @@ db/local              local-only Supabase compatibility shim
 services/agent-runtime  Python agent runtime scaffold
 scripts/              db:migrate / db:status, data:export / data:import
 tests/                unit, integration, e2e
+games/the-last-frontier  a separate browser game with its own package.json (see its README)
 ```

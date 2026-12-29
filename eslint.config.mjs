@@ -21,6 +21,8 @@ const eslintConfig = defineConfig([
     "services/**",
     "test-results/**",
     "playwright-report/**",
+    // Self-contained project with its own toolchain:
+    "games/**",
   ]),
 ]);
 

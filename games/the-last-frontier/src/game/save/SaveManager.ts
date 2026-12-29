@@ -1,0 +1,60 @@
+import { openDB, type IDBPDatabase } from 'idb';
+import type { LocationId } from '../../data/world/layout';
+import { LOCATIONS, WORLD } from '../../data/world/layout';
+import { isCharacterId, type CharacterId, type Customization } from '../characters/CharacterData';
+import type { MissionProgress } from '../missions/types';
+import type { PlayerSnapshot } from '../player/PlayerState';
+
+export const SAVE_VERSION = 1;
+export interface SaveGame {
+  version: number; savedAt: number; playSeconds: number;
+  characterId: CharacterId; customization: Customization;
+  player: PlayerSnapshot; mission: MissionProgress; discovered: LocationId[]; flags: string[];
+}
+
+const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
+/** Accepts only structurally sound saves. Anything else is treated as missing rather than crashing the game. */
+export function parseSave(raw: unknown): SaveGame | null {
+  if (!obj(raw) || raw.version !== SAVE_VERSION || !isCharacterId(raw.characterId)) return null;
+  const { player: p, mission: m } = raw;
+  if (!obj(p) || !num(p.x, -WORLD.limit, WORLD.limit) || !num(p.z, -WORLD.limit, WORLD.limit) || !num(p.y, -50, 500) || !num(p.yaw, -10, 10) || !num(p.pitch, -2, 2) || !num(p.health, 0, 100) || !num(p.stamina, 0, 100)) return null;
+  if (!obj(m) || typeof m.missionId !== 'string' || !num(m.index, 0, 99) || typeof m.finished !== 'boolean') return null;
+  if (!strings(raw.discovered) || !strings(raw.flags) || !num(raw.savedAt, 0, 1e15) || !num(raw.playSeconds, 0, 1e9)) return null;
+  return {
+    version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
+    customization: obj(raw.customization) && typeof raw.customization.uniform === 'string' ? { uniform: raw.customization.uniform } : { uniform: 'highland' },
+    player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, health: Math.max(1, p.health), stamina: p.stamina, cameraMode: p.cameraMode === 'fps' ? 'fps' : 'tps' },
+    mission: { missionId: m.missionId, index: m.index, finished: m.finished },
+    discovered: raw.discovered.filter((d): d is LocationId => LOCATIONS.some((l) => l.id === d)), flags: raw.flags,
+  };
+}
+
+/** IndexedDB key/value store with an in-memory fallback (private browsing, blocked storage). */
+export class SaveManager {
+  private db: Promise<IDBPDatabase | null>;
+  private memory = new Map<string, unknown>();
+  persistent = true;
+  constructor(name = 'the-last-frontier') {
+    this.db = (async () => openDB(name, 1, { upgrade: (d) => { d.createObjectStore('kv'); } }))().catch(() => { this.persistent = false; return null; });
+  }
+  private async put(key: string, value: unknown) {
+    this.memory.set(key, structuredClone(value));
+    const db = await this.db;
+    if (!db) return false;
+    try { await db.put('kv', value, key); return true; } catch { this.persistent = false; return false; }
+  }
+  private async get(key: string): Promise<unknown> {
+    const db = await this.db;
+    try { if (db) return await db.get('kv', key); } catch { /* fall through to memory */ }
+    return this.memory.get(key);
+  }
+  saveGame(s: SaveGame) { return this.put('save', s); }
+  async loadGame() { return parseSave(await this.get('save')); }
+  async clearGame() { this.memory.delete('save'); const db = await this.db; try { await db?.delete('kv', 'save'); } catch { /* nothing stored */ } }
+  saveSettings(s: unknown) { return this.put('settings', s); }
+  loadSettings() { return this.get('settings'); }
+}
+export const saveManager = new SaveManager();

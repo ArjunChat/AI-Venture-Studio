@@ -1,0 +1,32 @@
+export const GAME = {
+  title: 'THE LAST FRONTIER',
+  subtitle: 'SOME BORDERS ARE DRAWN ON MAPS. OTHERS ARE TESTED BY PEOPLE.',
+  version: '0.1.0',
+  stage: 'STAGE 1 FOUNDATION BUILD',
+};
+
+export const PHYSICS = { gravity: -18, step: 1 / 60, maxFrame: 0.25 };
+
+export const PLAYER = {
+  radius: 0.34,
+  standHalf: 0.56, // capsule cylinder half-heights; total height = 2 * (half + radius)
+  crouchHalf: 0.26,
+  walk: 3.0,
+  sprint: 5.8,
+  crouch: 1.5,
+  accel: 11,
+  decel: 13,
+  airControl: 2.2,
+  jumpSpeed: 6.1,
+  staminaMax: 100,
+  staminaDrain: 11,
+  staminaRegen: 16,
+  staminaResume: 18,
+  eyeStand: 1.67,
+  eyeCrouch: 1.08,
+  safeFallSpeed: 11,
+};
+
+export const CAMERA = { near: 0.08, far: 4200, tpsDistance: 2.7, tpsShoulder: 0.52, tpsHeight: 1.6, pitchLimit: 1.38 };
+
+export const INTERACT = { range: 2.8, facing: 0.25 };
