@@ -11,7 +11,7 @@ const o = (...x: [string, string][]): Option[] => x.map(([id, label]) => ({ id, 
 const YES = o(['none', 'Off'], ['on', 'On']);
 
 export const SLOTS: { slot: Slot; label: string; group: 'Kit' | 'Uniform' | 'Appearance'; options: Option[] }[] = [
-  { slot: 'uniform', label: 'Uniform', group: 'Uniform', options: o(['highland', 'Highland'], ['forest', 'Deodar'], ['arid', 'Scree'], ['slate', 'Slate'], ['olive', 'Plain olive']) },
+  { slot: 'uniform', label: 'Uniform', group: 'Uniform', options: o(['highland', 'Highland'], ['forest', 'Deodar'], ['arid', 'Scree'], ['slate', 'Slate'], ['olive', 'Plain olive'], ['night', 'Night']) },
   { slot: 'boots', label: 'Boots', group: 'Uniform', options: o(['brown', 'Brown'], ['black', 'Black'], ['tan', 'Tan']) },
   { slot: 'gloves', label: 'Gloves', group: 'Uniform', options: o(['none', 'None'], ['half', 'Fingerless'], ['full', 'Full']) },
   { slot: 'scarf', label: 'Scarf', group: 'Uniform', options: YES },

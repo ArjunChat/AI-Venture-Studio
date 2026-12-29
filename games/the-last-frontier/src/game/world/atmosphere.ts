@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 
-/** Late golden hour: sun low in the west-south-west. */
+/** Late afternoon under high cloud: a pale sun in the west-south-west that still gives things a lit side. */
 export const SUN_DIR = new THREE.Vector3(-0.76, 0.44, 0.5).normalize();
-export const SUN_COLOR = new THREE.Color(1, 0.79, 0.56);
-export const FOG_COLOR = new THREE.Color(0.56, 0.6, 0.68);
+export const SUN_COLOR = new THREE.Color(1, 0.93, 0.84);
+export const FOG_COLOR = new THREE.Color(0.6, 0.66, 0.72);
 /** One place for the light balance of the valley; Lighting, Environment and SceneManager all read from here. */
 export const LIGHTING = {
-  sun: 8.2, skyFill: { sky: 0xa9c0e0, ground: 0x7a6248, intensity: 0.42 }, environment: 0.55, exposure: 1.12, portrait: 5, torch: 60,
-  haze: { ground: 0.0015, uniform: 0.00042, falloff: 0.026, cool: [0.25, 0.335, 0.47], warm: [1.1, 0.72, 0.44] },
+  sun: 4.6, skyFill: { sky: 0xb4c4d6, ground: 0x6a6658, intensity: 1.15 }, environment: 0.62, exposure: 1.1, portrait: 5, torch: 60,
+  haze: { ground: 0.0021, uniform: 0.00056, falloff: 0.03, cool: [0.36, 0.435, 0.51], warm: [0.74, 0.7, 0.64] },
 } as const;
 export const SHARED = { time: { value: 0 }, wind: { value: 1 } };
 

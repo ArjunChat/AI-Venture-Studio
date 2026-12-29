@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadHDR } from '../core/assets';
 import { LIGHTING, SHARED, SUN_DIR } from './atmosphere';
 
-/** Procedural golden-hour sky with drifting cloud layers. */
+/** Procedural overcast sky: two drifting cloud layers with a brighter patch where the sun stands behind them. */
 export function createSky(octaves: number) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: octaves },
@@ -15,15 +15,15 @@ export function createSky(octaves: number) {
       float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.1; a *= 0.5; } return s; }
       void main(){
         vec3 d = normalize(vD); float y = max(d.y, 0.0), sd = max(dot(d, sun), 0.0);
-        vec3 col = mix(vec3(0.62, 0.60, 0.60), vec3(0.085, 0.17, 0.36), pow(y, 0.42));
-        col = mix(col, vec3(1.25, 0.66, 0.32), exp(-y * 5.5) * (0.22 + 0.78 * pow(sd, 3.0)));
-        col += vec3(1.3, 0.72, 0.34) * (pow(sd, 22.0) * 0.32 + pow(sd, 320.0) * 1.6) + vec3(26.0, 17.0, 9.0) * smoothstep(0.99965, 0.9998, sd);
+        vec3 col = mix(vec3(0.52, 0.58, 0.64), vec3(0.15, 0.23, 0.34), pow(y, 0.5));
+        col = mix(col, vec3(0.86, 0.8, 0.72), exp(-y * 5.5) * (0.1 + 0.6 * pow(sd, 3.0)));
+        col += vec3(1.0, 0.92, 0.8) * (pow(sd, 14.0) * 0.34 + pow(sd, 240.0) * 1.3);
         if (d.y > 0.015) {
           vec2 uv = d.xz / (d.y + 0.16); float t = uTime * 0.006;
           float c = fbm(uv * 1.25 + vec2(t, t * 0.35)), wisp = fbm(uv * vec2(0.7, 2.3) - vec2(t * 1.7, 0.0) + 20.0);
-          float den = smoothstep(0.50, 0.80, c), lit = fbm(uv * 1.25 + vec2(t, t * 0.35) + sun.xz * 0.16);
-          vec3 cc = mix(vec3(1.18, 0.80, 0.55), vec3(0.34, 0.34, 0.42), clamp((c - lit) * 2.2 + 0.42 + den * 0.25, 0.0, 1.0)); cc += vec3(1.0, 0.55, 0.25) * pow(sd, 7.0) * 0.8;
-          float fade = smoothstep(0.015, 0.2, d.y); col = mix(col, cc, den * 0.88 * fade); col = mix(col, vec3(1.05, 0.8, 0.66), smoothstep(0.52, 0.86, wisp) * 0.35 * fade);
+          float den = smoothstep(0.30, 0.66, c), lit = fbm(uv * 1.25 + vec2(t, t * 0.35) + sun.xz * 0.16);
+          vec3 cc = mix(vec3(0.80, 0.82, 0.84), vec3(0.27, 0.31, 0.37), clamp((c - lit) * 2.2 + 0.42 + den * 0.25, 0.0, 1.0)); cc += vec3(0.9, 0.82, 0.7) * pow(sd, 7.0) * 0.55;
+          float fade = smoothstep(0.015, 0.2, d.y); col = mix(col, cc, den * 0.88 * fade); col = mix(col, vec3(0.72, 0.75, 0.78), smoothstep(0.52, 0.86, wisp) * 0.35 * fade);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>

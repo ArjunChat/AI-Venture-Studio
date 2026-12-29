@@ -6,6 +6,7 @@ const lin = (hex: number) => new THREE.Color(hex);
 const UNIFORM: Record<string, { camo?: string; tint: number; web: number; wool: number }> = {
   highland: { camo: 'camo_highland', tint: 0xffffff, web: 0x6f6547, wool: 0x5b6042 }, forest: { camo: 'camo_forest', tint: 0xffffff, web: 0x4d5238, wool: 0x3f4a35 },
   arid: { camo: 'camo_arid', tint: 0xffffff, web: 0x8d7a57, wool: 0x86724f }, slate: { camo: 'camo_slate', tint: 0xffffff, web: 0x4b5152, wool: 0x474d52 },
+  night: { tint: 0x33383d, web: 0x24282b, wool: 0x272b2f },
   olive: { tint: 0x5e6040, web: 0x5f5a3f, wool: 0x4a4f36 }, homespun: { tint: 0x8a7a63, web: 0x4a3b2c, wool: 0x6b4038 },
 };
 const BOOTS: Record<string, number> = { brown: 0x5a3b26, black: 0x26231f, tan: 0x9a774d };
