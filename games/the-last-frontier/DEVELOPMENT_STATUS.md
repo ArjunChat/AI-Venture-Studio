@@ -80,7 +80,7 @@ These stay flat during five seconds of firing. Tracers, cases, marks and voices 
 - Faces use one shared set of expressions, not performances captured for each line.
 - No voices are recorded. Mouth movement is estimated from the text.
 - There is no captured jump or crouch-walk clip. Those poses are made in code from the standing, crouching and walking motion.
-- Path finding uses a grid over walkable ground. Characters cannot climb, vault or open doors.
+- Path finding uses a grid over walkable ground. Characters cannot climb or vault. Companions and villagers push doors open on their way; opponents have none in their area.
 - A tree directly behind the player pulls the third-person camera in close.
 - There is one encounter, with four opponents. They do not search buildings or use vehicles.
 - If a companion is following, far behind and has no route at all, they are placed behind the player. This is the only teleport.

@@ -4,7 +4,7 @@
 
 A browser-based 3D military thriller set in 2026 on a fictional Himalayan frontier. An Indian task force enters the Silent Valley to find out why a settlement was evacuated, why a relay station went quiet and where a four-person reconnaissance team has gone.
 
-This is **Stage 3**: one complete mission with weapons, hostile people who see and hear, and a squad that takes orders. Every fight can be avoided. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what is finished, approximate or missing.
+The whole game is played in **first person**: walking, fighting, reading, opening doors and talking to people. One complete mission is playable, with weapons, hostile people who see and hear, and a squad that takes orders. Every fight can be avoided. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what is finished, approximate or missing.
 
 All people, units, places and events are invented. The game depicts no real operation, border position or serving soldier.
 
@@ -40,7 +40,8 @@ Every key below except movement, sprint and pause can be changed in **Settings >
 | W A S D or arrows, Shift | Move, sprint (uses stamina) |
 | Mouse | Look (click the game once to capture the mouse) |
 | Space, C | Jump, crouch (hold, or toggle in Settings) |
-| E | Interact, continue dialogue |
+| E | Interact, open or close a door, continue dialogue |
+| N | Torch |
 | 1 to 3 | Choose a dialogue reply |
 | 1, 2, X | Rifle, sidearm, sling the weapon. The mouse wheel switches |
 | Left mouse or J | Fire |
@@ -49,7 +50,7 @@ Every key below except movement, sprint and pause can be changed in **Settings >
 | Q, then 1 to 6 | Order menu |
 | F, H, G | Squad: follow me, hold position, regroup |
 | T, B, Y | Squad: move where I am looking, take cover, handle that objective |
-| V | First-person or third-person camera |
+| V | Look over the weapon, or your hands when they are empty |
 | M | Map: drag to pan, scroll to zoom |
 | Esc | Pause |
 
@@ -61,11 +62,12 @@ The mouse fires only while the game holds the pointer, so dragging to look aroun
 - **Squad.** Two of the other three characters join after you speak with them. They follow, hold, take cover, shoot back once a fight has started, and can be helped up when hurt.
 - **Hostile people** notice you by sight and sound. The arcs around the crosshair point to whoever is noticing you, and a full arc means they are certain. Crouch, keep to the trees, stay out of view and walk slowly. **Settings > Staying unseen** gives the exact distances.
 - **Being hurt.** Health returns after a quiet spell. If you go down, restart from the last checkpoint or from the start of the mission.
+- **Torch.** It helps in the bunker and the houses, and makes you easier to notice from outside.
 - **Difficulty:** Recruit, Regular or Veteran, chosen before the mission and changeable at any time.
 
 ## Characters
 
-**Character Selection** in the main menu shows each person in 3D. Drag or use the left and right arrow keys to turn them. Switch between full, kit and face views, see them stand, walk, run or crouch, and try eight expressions. **Uniform and kit** changes clothing, equipment and appearance. Outfits are remembered, appear in the mission and never touch your saved progress.
+**Character Selection** in the main menu shows each person in 3D. Drag or use the left and right arrow keys to turn them. Switch between full, kit, face and first-person views, see them stand, walk, run or crouch, and try eight expressions. **Uniform and kit** changes clothing, equipment and appearance. **Equipment** lists what the person adds to the squad and the weapons. The first-person view shows the sleeves, gloves and weapon you will see during play. The full figure appears only in this menu. Outfits are remembered, appear in the mission and never touch your saved progress.
 
 ## Performance
 
@@ -92,6 +94,7 @@ The game saves in IndexedDB after each objective, every 30 seconds, when you pau
 - [docs/ASSETS.md](docs/ASSETS.md): every third-party asset and its licence
 - [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md): how characters, trees and props are made
 - [docs/VOICE_PIPELINE.md](docs/VOICE_PIPELINE.md): adding recorded voices and lip sync
+- [docs/FPS_MIGRATION.md](docs/FPS_MIGRATION.md): why and how the game became first person only
 - [docs/STAGE3_PLAN.md](docs/STAGE3_PLAN.md): the Stage 3 audit and plan
 - [docs/STAGE2_PLAN.md](docs/STAGE2_PLAN.md): the Stage 2 audit and plan
 - [ROADMAP.md](ROADMAP.md): Stages 1 to 9

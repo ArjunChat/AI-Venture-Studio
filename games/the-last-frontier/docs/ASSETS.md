@@ -19,7 +19,7 @@ MakeHuman packs offered under CC-BY were looked at and not downloaded.
 
 ## Original to this project
 
-Camouflage patterns, equipment (vests, pouches, packs, headgear, headsets, belts), the unit patch and flag, all buildings, wire, nets and signs, terrain shape, sky, interface, sound, story and dialogue. Also, from Stage 3: the three weapons (Varuna R5, Shikhar L2, Nila P3; shapes and names are invented and copy no real product), face wraps, range plates, the junction's equipment, and every weapon sound, which is synthesised in the browser. Stage 3 added no third-party files. The unit, its emblem and rank marks are fictional and are not based on any real formation.
+Camouflage patterns, equipment (vests, pouches, packs, headgear, headsets, belts), the unit patch and flag, all buildings, wire, nets and signs, terrain shape, sky, interface, sound, story and dialogue. Also, from Stage 3: the three weapons (Varuna R5, Shikhar L2, Nila P3; shapes and names are invented and copy no real product), face wraps, range plates, the junction's equipment, and every weapon sound, which is synthesised in the browser. Stage 3 added no third-party files. The first-person build added none either: the gloves, clipboard, radio handset, binoculars in hand, doors and torch are original, and the portraits in `portraits/` are pictures of the game's own characters. The unit, its emblem and rank marks are fictional and are not based on any real formation.
 
 ## Rules for adding assets
 
