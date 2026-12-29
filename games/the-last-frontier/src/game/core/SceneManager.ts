@@ -6,7 +6,9 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { CAMERA } from '../../app/gameConfig';
 import type { SettingsQuality } from '../../store/settingsStore';
-import { FOG_COLOR, installAtmosphere } from '../world/atmosphere';
+import { FOG_COLOR, installAtmosphere, LIGHTING } from '../world/atmosphere';
+import { QUALITY, type QualityProfile } from '../world/quality';
+import { AmbientOcclusionPass } from './AmbientOcclusionPass';
 
 const Grade = {
   uniforms: { tDiffuse: { value: null } },
@@ -22,22 +24,33 @@ export class SceneManager {
   readonly camera = new THREE.PerspectiveCamera(60, 1, CAMERA.near, CAMERA.far);
   readonly renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
-  private readonly ro: ResizeObserver; private resolution = 1;
-  constructor(readonly canvas: HTMLCanvasElement, private quality: SettingsQuality, shadows: boolean) {
+  private readonly ro: ResizeObserver; private resolution = 1; private readonly Q: QualityProfile;
+  /** Extra scale applied while the machine cannot hold 45 frames per second. */
+  private adaptive = 1; private slow = 0; private fast = 0;
+  constructor(readonly canvas: HTMLCanvasElement, quality: SettingsQuality, shadows: boolean) {
+    const Q = (this.Q = QUALITY[quality]);
     installAtmosphere();
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low', powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.12;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa === 0, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = LIGHTING.exposure;
     this.renderer.shadowMap.enabled = shadows; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.fog = new THREE.FogExp2(FOG_COLOR, 0.001); this.scene.add(this.camera);
-    if (quality !== 'low') {
-      const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality === 'high' ? 4 : 2 });
+    if (Q.msaa) {
+      const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.msaa }); if (Q.ao) target.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
       this.composer = new EffectComposer(this.renderer, target);
-      this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.7, 1.05)); this.composer.addPass(new OutputPass()); this.composer.addPass(new ShaderPass(Grade));
+      this.composer.addPass(new RenderPass(this.scene, this.camera)); if (Q.ao) this.composer.addPass(new AmbientOcclusionPass(this.camera, Q.ao === 2 ? 20 : 11)); this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.7, 1.1)); this.composer.addPass(new OutputPass()); this.composer.addPass(new ShaderPass(Grade));
     }
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(canvas.parentElement ?? canvas);
   }
   setResolution(r: number) { if (r === this.resolution) return; this.resolution = r; this.resize(); }
-  get pixelRatio() { return Math.min(devicePixelRatio, this.quality === 'high' ? 1.75 : this.quality === 'medium' ? 1.25 : 1) * this.resolution; }
+  get pixelRatio() { return Math.min(devicePixelRatio, this.Q.pixelRatio) * this.Q.renderScale * this.resolution * this.adaptive; }
+  /** Adaptive resolution: steps down after two slow seconds and creeps back up after eight comfortable ones. */
+  adapt(dt: number, enabled: boolean) {
+    if (!enabled) { if (this.adaptive !== 1) { this.adaptive = 1; this.resize(); } return; }
+    if (dt <= 0 || dt > 0.5) return; // tab switches and loading hitches say nothing about speed
+    this.slow = dt > 1 / 45 ? this.slow + dt : Math.max(0, this.slow - dt * 2); this.fast = dt < 1 / 57 ? this.fast + dt : 0;
+    const next = this.slow > 2 ? Math.max(0.6, this.adaptive - 0.1) : this.fast > 8 ? Math.min(1, this.adaptive + 0.1) : this.adaptive;
+    if (this.slow > 2) this.slow = 0; if (this.fast > 8) this.fast = 0; if (next !== this.adaptive) { this.adaptive = next; this.resize(); }
+  }
   /** Screen height in device pixels over 2 tan(fov/2): converts metres to point-sprite pixels. */
   get pointScale() { return (this.renderer.domElement.height / 2) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)); }
   resize() {

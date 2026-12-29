@@ -1,20 +1,20 @@
 import { create } from 'zustand';
 import { saveManager } from '../game/save/SaveManager';
 
-export type SettingsQuality = 'low' | 'medium' | 'high';
+export type SettingsQuality = 'low' | 'medium' | 'high' | 'ultra';
 export interface Settings {
   quality: SettingsQuality; shadows: boolean; resolution: number; fov: number;
   sensitivity: number; invertY: boolean; cameraSway: number; crouchToggle: boolean;
-  master: number; ambience: number; effects: number; music: number; subtitlesLarge: boolean; showFps: boolean;
+  master: number; ambience: number; effects: number; music: number; subtitlesLarge: boolean; showFps: boolean; adaptive: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { quality: 'high', shadows: true, resolution: 1, fov: 75, sensitivity: 1, invertY: false, cameraSway: 1, crouchToggle: false, master: 0.8, ambience: 0.8, effects: 0.8, music: 0.55, subtitlesLarge: false, showFps: false };
+export const DEFAULT_SETTINGS: Settings = { quality: 'high', shadows: true, resolution: 1, fov: 75, sensitivity: 1, invertY: false, cameraSway: 1, crouchToggle: false, master: 0.8, ambience: 0.8, effects: 0.8, music: 0.55, subtitlesLarge: false, showFps: false, adaptive: true };
 
 /** Keeps only known keys whose stored type matches, so old or damaged settings can never break start-up. */
 export function sanitizeSettings(raw: unknown): Settings {
   const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
   if (typeof raw === 'object' && raw) for (const [k, d] of Object.entries(DEFAULT_SETTINGS)) { const v = (raw as Record<string, unknown>)[k]; if (typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v))) out[k] = v; }
   const s = out as unknown as Settings, c = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-  if (!['low', 'medium', 'high'].includes(s.quality)) s.quality = DEFAULT_SETTINGS.quality;
+  if (!['low', 'medium', 'high', 'ultra'].includes(s.quality)) s.quality = DEFAULT_SETTINGS.quality;
   s.fov = c(s.fov, 60, 100); s.sensitivity = c(s.sensitivity, 0.2, 3); s.resolution = c(s.resolution, 0.5, 1); s.cameraSway = c(s.cameraSway, 0, 1);
   for (const k of ['master', 'ambience', 'effects', 'music'] as const) s[k] = c(s[k], 0, 1);
   return s;

@@ -3,6 +3,7 @@ import type { SettingsQuality } from '../../store/settingsStore';
 import { loadGLTF, setAnisotropy } from '../core/assets';
 import { applyEnvironment, createSky } from './Environment';
 import { Lighting } from './Lighting';
+import { QUALITY, type QualityProfile } from './quality';
 import { createStructureMaterials, signTexture } from './materials';
 import type { WorldLayout } from './structures';
 import { createTerrainMaterial, createTerrainMeshes } from './Terrain';
@@ -16,30 +17,32 @@ export class WorldManager {
   readonly group = new THREE.Group();
   readonly vegetation = new Vegetation();
   readonly lighting: Lighting; readonly weather: Weather; readonly sky: THREE.Mesh;
-  private flag!: THREE.Mesh; private brazier!: THREE.PointLight;
+  private readonly profile: QualityProfile; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag!: THREE.Mesh; private brazier!: THREE.PointLight;
 
-  constructor(private terrain: TerrainData, private layout: WorldLayout, private quality: SettingsQuality, shadows: boolean) {
-    setAnisotropy(quality === 'high' ? 8 : quality === 'medium' ? 4 : 1);
-    this.lighting = new Lighting(quality, shadows); this.weather = new Weather(terrain, quality === 'low' ? 0.25 : 1); this.sky = createSky(quality === 'low');
+  constructor(private terrain: TerrainData, private layout: WorldLayout, quality: SettingsQuality, shadows: boolean) {
+    const Q = (this.profile = QUALITY[quality]); setAnisotropy(Q.anisotropy);
+    this.lighting = new Lighting(Q, shadows); this.weather = new Weather(terrain, Q.particles); this.sky = createSky(Q.shaderPrecisionClouds);
     this.group.add(this.sky, this.lighting.group, this.weather.group, this.vegetation.group);
   }
   async load(renderer: THREE.WebGLRenderer, scene: THREE.Scene, progress: (f: number, label: string) => void) {
     progress(0.12, 'Reading sky and light'); await applyEnvironment(renderer, scene, this.sky);
-    progress(0.24, 'Raising the mountains'); this.group.add(createTerrainMeshes(this.terrain, await createTerrainMaterial(this.quality)));
+    progress(0.24, 'Raising the mountains'); this.group.add(createTerrainMeshes(this.terrain, await createTerrainMaterial(this.profile)));
     progress(0.45, 'Building the outpost'); await this.buildStructures();
     progress(0.6, 'Placing equipment'); await this.buildProps();
-    progress(0.74, 'Planting the deodar forest'); await this.vegetation.build(this.terrain, this.layout.trees, this.quality, renderer);
+    progress(0.74, 'Planting the deodar forest'); await this.vegetation.build(this.terrain, this.layout.trees, this.profile);
   }
   private async buildStructures() {
     const mats = await createStructureMaterials(), map = new THREE.CanvasTexture(renderMapCanvas(this.terrain, this.layout, 768)); map.colorSpace = THREE.SRGBColorSpace; mats.mapboard.map = map;
     for (const { cluster, mat, geometry } of this.layout.builder.geometries()) {
-      const m = new THREE.Mesh(geometry, mats[mat]); m.name = `${cluster}:${mat}`; m.receiveShadow = true; m.castShadow = mat !== 'glass' && mat !== 'lamp' && mat !== 'rope'; m.matrixAutoUpdate = false; this.group.add(m);
+      const m = new THREE.Mesh(geometry, mats[mat]); m.name = `${cluster}:${mat}`; m.receiveShadow = true; m.castShadow = mat !== 'glass' && mat !== 'lamp' && mat !== 'rope' && mat !== 'solar'; m.matrixAutoUpdate = false; this.group.add(m); const s = geometry.boundingSphere!; this.cull(m, s.center, s.radius, Math.max(2, s.radius));
     }
     await document.fonts?.ready;
     for (const s of this.layout.builder.signs) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), s.style === 'terminal' ? new THREE.MeshBasicMaterial({ map: signTexture(s.text, s.style, s.w, s.h) }) : new THREE.MeshStandardMaterial({ map: signTexture(s.text, s.style, s.w, s.h), roughness: 0.85 })); m.applyMatrix4(s.matrix); m.receiveShadow = true; this.group.add(m); }
     const pts: number[] = []; // cables, fence strands and guy lines
     for (const w of this.layout.wires) { const n = Math.max(2, Math.min(14, Math.ceil(w.a.distanceTo(w.b) / 3))); let p = w.a; for (let i = 1; i <= n; i++) { const f = i / n, q = w.a.clone().lerp(w.b, f); q.y -= Math.sin(f * Math.PI) * w.sag; pts.push(p.x, p.y, p.z, q.x, q.y, q.z); p = q; } }
     this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color: 0x23211f })));
+    const cv = new Float32Array(this.layout.coils.reduce((a, c) => a + (c.p.length - 1) * 6, 0)); let ci = 0; for (const { p } of this.layout.coils) for (let i = 1; i < p.length; i++) { p[i - 1].toArray(cv, ci); p[i].toArray(cv, ci + 3); ci += 6; }
+    this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(cv, 3)), new THREE.LineBasicMaterial({ color: 0x6d6a63, transparent: true, opacity: 0.75 })));
     const t = this.terrain, L = this.lighting, y = (x: number, z: number) => t.heightAt(x, z);
     L.addLamp(-20, y(-20, 62) + 2.7, 62, 0xffd9a8, 16, 11); L.addLamp(111, y(111, -106) + 2.7, -105.4, 0xcfe4ff, 26, 13); this.brazier = L.addLamp(this.weather.brazier.x, this.weather.brazier.y + 0.5, this.weather.brazier.z, 0xff8a3c, 14, 12); L.addLamp(-44.6, y(-45, -43) + 1.1, -44.6, 0xff9a50, 5, 7);
     this.buildFlag(y(-7.5, 50));
@@ -57,10 +60,14 @@ export class WorldManager {
     for (const r of this.layout.rocks) add(region(r), new THREE.Matrix4().compose(new THREE.Vector3(r.x, r.y - 0.02 * r.s, r.z), q.setFromEuler(e.set(r.tilt, r.yaw, 0, 'YXZ')), new THREE.Vector3().setScalar(r.s)));
     await Promise.all([...byModel].map(async ([model, list]) => {
       const { scene } = await loadGLTF(`models/${model.split('@')[0]}.glb`); scene.updateMatrixWorld(true);
-      scene.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); list.forEach((m, i) => im.setMatrixAt(i, m.clone().multiply(o.matrixWorld))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.name = model; this.group.add(im); });
+      scene.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); list.forEach((m, i) => im.setMatrixAt(i, m.clone().multiply(o.matrixWorld))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.name = model; this.group.add(im); o.geometry.computeBoundingSphere();
+        const size = Math.max(...list.map((m) => m.getMaxScaleOnAxis())) * o.geometry.boundingSphere!.radius * o.matrixWorld.getMaxScaleOnAxis(); this.cull(im, im.boundingSphere!.center, im.boundingSphere!.radius, size); });
     }));
   }
+  /** Registers a static mesh for size-based distance culling. */
+  private cull(o: THREE.Object3D, c: THREE.Vector3, spread: number, size: number) { this.culled.push({ o, x: c.x, z: c.z, range: spread + size * this.profile.objectRange }); }
   update(dt: number, cam: THREE.Vector3, focus: THREE.Vector3) {
+    if ((this.cullIn -= dt) <= 0) { this.cullIn = 0.25; for (const c of this.culled) c.o.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < c.range; }
     this.weather.update(dt, cam, cam); this.vegetation.update(cam, dt); this.lighting.update(focus);
     const T = performance.now() / 1000; if (this.brazier) this.brazier.intensity = 12 + Math.sin(T * 11) * 2 + Math.sin(T * 23.7) * 2;
     if (this.flag) { const p = this.flag.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.6 - T * 5) * 0.13 * x); } p.needsUpdate = true; this.flag.geometry.computeVertexNormals(); this.flag.rotation.y = -0.35 + Math.sin(T * 0.3) * 0.15; }

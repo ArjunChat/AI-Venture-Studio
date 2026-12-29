@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../utils/math';
 import { loadLayerStrip } from '../core/assets';
+import type { QualityProfile } from './quality';
 import { naturalHeight, terrainMesh, type TerrainData } from './terrainData';
 
 // Value noise read from a small lookup texture: far cheaper per pixel than hashing.
@@ -14,11 +15,11 @@ function noiseTexture() {
 }
 
 /** Six PBR layers blended by slope, altitude, painted masks and noise. Layer order: grass, forest, rock, snow, gravel, dirt. */
-export async function createTerrainMaterial(quality: 'low' | 'medium' | 'high') {
-  const size = quality === 'low' ? 512 : 1024;
+export async function createTerrainMaterial(quality: QualityProfile) {
+  const size = quality.terrainTexture;
   const [alb, nr] = await Promise.all([loadLayerStrip('terrain_albedo.webp', 6, size, true), loadLayerStrip('terrain_nr.webp', 6, size, false)]);
   const noise = noiseTexture(), m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.8 });
-  m.defines = { ...m.defines, ...(quality === 'low' ? { TERRAIN_LOW: 1 } : {}) };
+  m.defines = { ...m.defines, ...(quality.terrainSimple ? { TERRAIN_LOW: 1 } : {}) };
   m.onBeforeCompile = (s) => {
     s.uniforms.tAlb = { value: alb }; s.uniforms.tNR = { value: nr }; s.uniforms.tNoise = { value: noise };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSplat; varying vec3 vSplat, vWP, vWN;')
@@ -57,7 +58,7 @@ export async function createTerrainMaterial(quality: 'low' | 'medium' | 'high') 
           vec3 bw = pow(abs(N), vec3(5.0)); bw /= bw.x + bw.y + bw.z; float lod = smoothstep(45.0, 200.0, dist); vec3 rc = vec3(0.0), rn = vec3(0.0); // two fixed scales cross-fade; scaling uv by distance would smear
           if (lod < 0.99) { float a = 1.0 - lod; lay(vWP.zy * 0.16, 2.0, bw.x * a, rc, rn); lay(vWP.xz * 0.16, 2.0, bw.y * a, rc, rn); lay(vWP.xy * 0.16, 2.0, bw.z * a, rc, rn); }
           if (lod > 0.01) { lay(vWP.zy * 0.031, 2.0, bw.x * lod, rc, rn); lay(vWP.xz * 0.031, 2.0, bw.y * lod, rc, rn); lay(vWP.xy * 0.031, 2.0, bw.z * lod, rc, rn); }
-          rc = mix(rc, vec3(dot(rc, vec3(0.33))) * vec3(0.98, 0.97, 1.0), 0.55) * (0.75 + 0.6 * n3);
+          rc = mix(rc, vec3(dot(rc, vec3(0.33))) * vec3(1.02, 0.99, 0.95), 0.5) * (0.85 + 0.55 * n3);
           float band = tn(vec2(vWP.y * 0.13 + n1 * 5.0 + n3 * 9.0, 3.0)), crag = tf(vec2(vWP.x + vWP.z, vWP.y * 0.45) * 0.055); // strata and weathering break up tiling
           rc *= mix(0.62, 1.28, band) * mix(0.62, 1.35, crag); rc = mix(rc, rc * vec3(1.12, 0.99, 0.84), band * 0.7); col += rc * w2; nrm += rn * w2;
         }
@@ -67,7 +68,17 @@ export async function createTerrainMaterial(quality: 'low' | 'medium' | 'high') 
         col = mix(col, vec3(0.035, 0.052, 0.026) * (0.6 + 0.9 * tn(vWP.xz * 0.16)), canopy * 0.85); // unresolvable distant forest
         col *= mix(0.72, 1.2, n1) * mix(0.9, 1.1, n3);
         diffuseColor.rgb = col; gRough = clamp(nrm.z, 0.35, 1.0);
-        vec2 nn = (nrm.xy * 2.0 - 1.0) * mix(1.15, 0.7, far); gWN = normalize(vec3(N.x + nn.x, N.y, N.z - nn.y));`)
+        vec2 nn = (nrm.xy * 2.0 - 1.0) * mix(1.25, 0.8, far); gWN = normalize(vec3(N.x + nn.x, N.y, N.z - nn.y));
+        #ifndef TERRAIN_LOW
+        { // gullies, ribs and ledges the coarse distant mesh cannot hold, fading in where the close-up textures stop reading
+          float amt = smoothstep(45.0, 180.0, dist) * (0.35 + 0.65 * w2 / ws) * (1.0 - 0.6 * w3 / ws);
+          if (amt > 0.01) {
+            #define RELIEF(p) (abs(tf((p).xz * 0.021 + (p).y * 0.004) - 0.5) * 26.0 + abs(tn((p).xz * 0.085 + (p).y * 0.03) - 0.5) * 4.5)
+            float e0 = RELIEF(vWP), ex = RELIEF(vWP + vec3(2.5, 0.0, 0.0)), ez = RELIEF(vWP + vec3(0.0, 0.0, 2.5)); vec2 gr = clamp(vec2(ex - e0, ez - e0) / 2.5, -1.4, 1.4) * amt;
+            gWN = normalize(gWN - vec3(gr.x, 0.0, gr.y) * 0.85); diffuseColor.rgb *= mix(1.0, clamp(0.72 + e0 * 0.055, 0.6, 1.25), amt * 0.8);
+          }
+        }
+        #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(gRough, 0.6, 0.0);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gWN, 0.0)).xyz);');
   };
@@ -107,7 +118,7 @@ export function createTerrainMeshes(t: TerrainData, material: THREE.Material) {
   add(idx.slice((t.n - 1) ** 2 * 6), false);
 
   // Mountain ranges outside the playable square: progressively coarser grid with a hole in the middle.
-  const axis: number[] = []; for (let a = 0; a <= 200; a += 10) axis.push(a); for (let a = 200, s = 11; a < 3400; s = Math.min(s * 1.085, 62)) axis.push((a += s));
+  const axis: number[] = []; for (let a = 0; a <= 200; a += 10) axis.push(a); for (let a = 200, s = 9; a < 3400; s = Math.min(s * 1.05, 52)) axis.push((a += s));
   const full1 = [...axis.slice(1).reverse().map((a) => -a), ...axis], M = full1.length, fp = new Float32Array(M * M * 3), fi: number[] = [];
   full1.forEach((z, j) => full1.forEach((x, i) => { fp.set([x, naturalHeight(x, z) - (Math.max(Math.abs(x), Math.abs(z)) < 195 ? 9 : 0), z], (j * M + i) * 3); }));
   for (let j = 0; j < M - 1; j++) for (let i = 0; i < M - 1; i++) {

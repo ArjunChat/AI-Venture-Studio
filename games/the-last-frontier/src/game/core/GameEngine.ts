@@ -17,6 +17,7 @@ import { NPCManager } from '../npcs/NPCManager';
 import { NO_INTENT } from '../player/PlayerState';
 import { saveManager, type SaveGame } from '../save/SaveManager';
 import { getTerrain } from '../world/terrainData';
+import { QUALITY } from '../world/quality';
 import { WorldManager } from '../world/WorldManager';
 import { GameLoop } from './GameLoop';
 import { InputManager, type Action } from './InputManager';
@@ -58,7 +59,7 @@ export class GameEngine {
   }
 
   async start(characterId: CharacterId, save?: SaveGame) {
-    await useWardrobe.getState().hydrate(); const wardrobe = useWardrobe.getState().outfits, detail = useSettings.getState().quality === 'low' ? 'low' as const : 'full' as const;
+    await useWardrobe.getState().hydrate(); const wardrobe = useWardrobe.getState().outfits, detail = QUALITY[useSettings.getState().quality].characterDetail;
     this.input.lock(); useGame.setState({ phase: 'loading', progress: 0.3, loadingLabel: `Deploying ${getCharacter(characterId).name}` }); this.endSession();
     try {
       const st = useGame.getState;
@@ -159,13 +160,13 @@ export class GameEngine {
       const v = p.move.horizontalSpeed, yaw = s.body.root.rotation.y, turnRate = wdt > 0 ? clamp(wrapAngle(yaw - s.lastYaw) / wdt, -6, 6) : 0; s.lastYaw = yaw;
       if (npc) s.body.lookAt(this.gaze.set(npc.x, npc.y + 1.6, npc.z)); else if (v < 3.5) s.body.lookAt(this.gaze.set(base.x - Math.sin(p.yaw) * 9, base.y + p.eye + Math.tan(p.pitch) * 9, base.z - Math.cos(p.yaw) * 9)); else s.body.lookAt(null);
       s.stage?.update(wdt); s.body.setDistance(cam.position.distanceTo(base)); s.body.update({ state: p.state, speed: v, heading: wrapAngle(Math.atan2(-p.move.vx, -p.move.vz) - yaw), turnRate, vy: p.move.vy, landed: s.landed }, wdt); if (wdt > 0) s.landed = 0;
-      s.npcs.update(wdt, s.sim.people, base, p.eye, cam.position, npc?.id ?? null, set.quality === 'low' ? 1.6 : 1);
+      s.npcs.update(wdt, s.sim.people, base, p.eye, cam.position, npc?.id ?? null, QUALITY[set.quality].characterLod);
       if ((this.publishIn -= dt) < 0) { this.publishIn = 0.1; this.publish(); }
     } else if (g.phase !== 'loading') { this.menuCamera(dt); this.focus.set(0, getTerrain().heightAt(0, 86), 86); } else return;
     cam.updateMatrixWorld(); this.world.weather.soft.scale.value = this.world.weather.glow.scale.value = this.sm.pointScale; this.world.update(wdt, cam.position, this.focus);
     const c = cam.position, d = (x: number, z: number) => Math.hypot(c.x - x, c.z - z);
     audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(-28.9, 57.4), relay: d(113.4, -108.5), fire: d(6.6, 92.4) }, true);
-    if (!(g.phase === 'menu' && g.screen === 'characters')) this.sm.render(dt); // the character preview covers the scene
+    if (!(g.phase === 'menu' && g.screen === 'characters')) { this.sm.adapt(dt, set.adaptive); this.sm.render(dt); } // the character preview covers the scene
   }
   private syncMission() { const m = this.session?.sim.mission; if (m) useGame.setState({ objectiveIndex: m.index, objectiveCount: m.count, finished: m.finished, discovered: [...m.discovered], playSeconds: this.session!.sim.playSeconds }); }
   private publish() {

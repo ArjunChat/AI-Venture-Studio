@@ -3,19 +3,19 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
-const BASE = `${import.meta.env.BASE_URL}assets/`;
+export const ASSET_BASE = `${import.meta.env.BASE_URL}assets/`;
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const texLoader = new THREE.TextureLoader();
 const gltfs = new Map<string, Promise<GLTF>>(), textures = new Map<string, Promise<THREE.Texture>>();
 
-export const loadGLTF = (path: string) => { let p = gltfs.get(path); if (!p) { p = gltfLoader.loadAsync(BASE + path); p.catch(() => gltfs.delete(path)); gltfs.set(path, p); } return p; };
+export const loadGLTF = (path: string) => { let p = gltfs.get(path); if (!p) { p = gltfLoader.loadAsync(ASSET_BASE + path); p.catch(() => gltfs.delete(path)); gltfs.set(path, p); } return p; };
 export const loadTexture = (path: string, srgb = false) => loadAssetTexture(`textures/${path}`, srgb);
 export function loadAssetTexture(path: string, srgb = false) {
   let p = textures.get(path);
-  if (!p) { p = texLoader.loadAsync(BASE + path).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }); textures.set(path, p); p.catch(() => textures.delete(path)); }
+  if (!p) { p = texLoader.loadAsync(ASSET_BASE + path).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }); textures.set(path, p); p.catch(() => textures.delete(path)); }
   return p;
 }
-export const loadHDR = (path: string) => new HDRLoader().loadAsync(`${BASE}env/${path}`);
+export const loadHDR = (path: string) => new HDRLoader().loadAsync(`${ASSET_BASE}env/${path}`);
 
 /** Anisotropic filtering level for surfaces; the Low tier turns it off. Set before loading. */
 let anisotropy = 8;
@@ -23,7 +23,7 @@ export const setAnisotropy = (n: number) => { anisotropy = n; textures.forEach((
 
 /** Vertically stacked layer strip -> array texture. */
 export async function loadLayerStrip(path: string, layers: number, size: number, srgb: boolean) {
-  const img = await new THREE.ImageLoader().loadAsync(`${BASE}textures/${path}`);
+  const img = await new THREE.ImageLoader().loadAsync(`${ASSET_BASE}textures/${path}`);
   const c = document.createElement('canvas'); c.width = size; c.height = size * layers;
   const g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, size, size * layers);
   const t = new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, size, size * layers).data.buffer), size, size, layers);

@@ -1,132 +1,117 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../../utils/math';
-import { loadTexture } from '../core/assets';
+import { ASSET_BASE, loadAssetTexture } from '../core/assets';
 import { SHARED } from './atmosphere';
+import type { QualityProfile } from './quality';
 import type { TreeInst } from './structures';
 import { naturalHeight, type TerrainData } from './terrainData';
+import { crossedQuads, treeGeometry, type TreeData } from './treeGeometry';
 
-/** Conifer built from a tapered trunk and drooping branch cards. Group 0 = bark, group 1 = foliage. */
-function conifer(seed: number, whorls: number, perWhorl: number, spread: number, height: number, segs: number) {
-  const rnd = mulberry32(seed), trunk = new THREE.CylinderGeometry(0.03, 0.24, height, segs, 3).translate(0, height / 2, 0), cards: THREE.BufferGeometry[] = [];
-  { const uv = trunk.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.5, uv.getY(i) * height * 0.8); }
-  for (let w = 0; w < whorls; w++) {
-    const f = w / (whorls - 1), y = height * (0.13 + 0.83 * f), len = spread * Math.pow(1 - f * 0.93, 0.85) * (0.85 + rnd() * 0.3), n = Math.max(3, Math.round(perWhorl * (1 - f * 0.4)));
-    for (let i = 0; i < n; i++) {
-      const L = len * (0.8 + rnd() * 0.35), g = new THREE.PlaneGeometry(L * 0.92, L, 2, segs > 5 ? 2 : 1), p = g.getAttribute('position');
-      g.rotateX(-Math.PI / 2).translate(0, 0, -L / 2 + 0.05); // tip points to -Z
-      for (let k = 0; k < p.count; k++) { const d = -p.getZ(k) / L, x = p.getX(k) / L; p.setY(k, p.getY(k) - d * d * L * 0.3 - Math.abs(x) * L * 0.28); }
-      g.rotateZ((i % 2 ? 1 : -1) * (0.25 + rnd() * 0.5)).rotateX(0.2 - f * 0.3 + (rnd() - 0.5) * 0.24).rotateY((i / n) * Math.PI * 2 + w * 1.9 + rnd() * 0.6).translate(0, y, 0);
-      const nr = g.getAttribute('normal'); // normals follow the crown volume, which reads far softer than flat cards
-      for (let k = 0; k < p.count; k++) { const nx = p.getX(k), ny = (p.getY(k) - y) * 0.6 + spread * 0.42, nz = p.getZ(k), l = Math.hypot(nx, ny, nz); nr.setXYZ(k, nx / l, ny / l, nz / l); }
-      cards.push(g);
-    }
-  }
-  const foliage = mergeGeometries(cards)!, t = trunk;
-  const out = mergeGeometries([t, foliage], true)!; cards.forEach((c) => c.dispose()); return out;
+const loadPlant = async (name: string, srgb: boolean) => { const t = await loadAssetTexture(`vegetation/${name}.webp`, srgb); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+
+interface FoliageOptions { /** Cells of the atlas; plants pick theirs per instance through `aCell`. */ grid?: [number, number]; billboard?: boolean; sway: string; fade?: number; detail: number; alpha: number; size: [number, number]; mip?: number }
+/** Shared foliage shading: atlas lookup per instance, wind, needle-level normals, light shining through, crisp alpha at distance. */
+function foliage(map: THREE.Texture, normals: THREE.Texture, o: FoliageOptions) {
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest: o.alpha, side: THREE.DoubleSide, roughness: 0.82, envMapIntensity: 0.75, alphaToCoverage: true }), G = o.grid ?? [1, 1];
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTime = SHARED.time; s.uniforms.tNeedle = { value: normals };
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime; varying float vShade; attribute float aShade; ${o.grid ? 'attribute float aCell;' : ''}`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n${o.grid ? `vMapUv = (vec2(mod(aCell, ${G[0]}.0), ${G[1] - 1}.0 - floor(aCell / ${G[0]}.0)) + vec2(0.004) + uv * 0.992) / vec2(${G[0]}.0, ${G[1]}.0);` : ''}`)
+      .replace('#include <beginnormal_vertex>', o.billboard ? `vec3 iw = instanceMatrix[3].xyz, toCam = normalize(vec3(cameraPosition.x - iw.x, 0.0, cameraPosition.z - iw.z)), rgt = vec3(toCam.z, 0.0, -toCam.x); vec3 objectNormal = normalize(toCam * 0.6 + rgt * position.x * 1.3 + vec3(0.0, 0.45, 0.0));` : '#include <beginnormal_vertex>')
+      .replace('#include <begin_vertex>', `${o.billboard ? 'vec3 transformed = rgt * position.x + vec3(0.0, position.y, 0.0);' : '#include <begin_vertex>'}
+        vShade = aShade; vec3 ip = instanceMatrix[3].xyz; float ph = ip.x * 0.13 + ip.z * 0.17;
+        float g = sin(uTime * 0.9 + ph) * 0.6 + sin(uTime * 2.3 + ph * 2.0 + position.y) * 0.4 + sin(uTime * 0.21 + ip.x * 0.02) * 0.5;
+        transformed.x += g * ${o.sway}; transformed.z += cos(uTime * 1.1 + ph) * ${o.sway} * 0.6;
+        ${o.fade ? `transformed *= 1.0 - smoothstep(${(o.fade * 0.72).toFixed(1)}, ${o.fade.toFixed(1)}, distance(ip.xz, cameraPosition.xz));` : ''}`);
+    if (o.billboard) s.vertexShader = s.vertexShader.replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = (viewMatrix * vec4(objectNormal, 0.0)).xyz;').replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(iw + transformed * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[0].xyz)), 1.0); gl_Position = projectionMatrix * mvPosition;')
+      .replace('#include <worldpos_vertex>', '#if defined(USE_SHADOWMAP) || defined(USE_ENVMAP)\nvec4 worldPosition = vec4(iw + transformed * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[0].xyz)), 1.0);\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade; uniform sampler2D tNeedle;')
+      .replace('#include <map_fragment>', `#include <map_fragment>\n{ vec2 t = vMapUv * vec2(${o.size[0]}.0, ${o.size[1]}.0); float mip = max(0.0, 0.5 * log2(max(dot(dFdx(t), dFdx(t)), dot(dFdy(t), dFdy(t))))); diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + mip * ${o.mip ?? 0.16})); }\ndiffuseColor.rgb *= vShade;`)
+      .replace('#include <normal_fragment_begin>', `float faceDirection = 1.0; vec3 normal = normalize(vNormal); { vec3 nt = texture2D(tNeedle, vMapUv).xyz * 2.0 - 1.0; normal = normalize(normal + vec3(nt.xy, 0.0) * ${o.detail.toFixed(2)}); } vec3 nonPerturbedNormal = normal;`)
+      // Thin foliage lit from behind glows; the shadow term of the front light already covers self-shadowed crowns.
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.3; reflectedLight.indirectDiffuse *= vec3(0.92, 0.96, 0.72);\n#if NUM_DIR_LIGHTS > 0\n{ float back = pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.0), 4.0); reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(0.95, 1.0, 0.45) * back * 0.10 * vShade; }\n#endif`);
+  };
+  m.customProgramCacheKey = () => JSON.stringify(o); return m;
 }
 
-const SWAY = (amp: string) => `#include <begin_vertex>
-  #ifdef USE_INSTANCING
-    vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]); float ph = ip.x * 0.13 + ip.z * 0.17;
-    float g = sin(uTime * 0.9 + ph) * 0.6 + sin(uTime * 2.3 + ph * 2.0 + position.y) * 0.4;
-    transformed.x += g * ${amp}; transformed.z += cos(uTime * 1.1 + ph) * ${amp} * 0.6;
-  #endif`;
+/** Shadow pass for plants that share an atlas: without this every bush would cast the shadow of the whole sheet. */
+function plantShadow(map: THREE.Texture) {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.4, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = (vec2(mod(aCell, 8.0), 1.0 - floor(aCell / 8.0)) + uv) / vec2(8.0, 2.0);'); };
+  return m;
+}
 
 export class Vegetation {
   readonly group = new THREE.Group();
-  private cells: { near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; c: THREE.Vector3 }[] = [];
-  private grass: { mesh: THREE.InstancedMesh; c: THREE.Vector3 }[] = [];
-  private timer = 0;
+  private cells: { near: THREE.Object3D[]; far: THREE.Object3D; x: number; z: number }[] = [];
+  private patches: { mesh: THREE.Mesh; x: number; z: number; range: number }[] = [];
+  private timer = 0; private near = 60;
 
-  async build(t: TerrainData, trees: TreeInst[], quality: 'low' | 'medium' | 'high', renderer: THREE.WebGLRenderer) {
-    const [branch, bd, bn] = await Promise.all([loadTexture('conifer_branch.webp', true), loadTexture('pine_bark_diff.webp', true), loadTexture('pine_bark_nor.webp')]);
-    branch.wrapS = branch.wrapT = THREE.ClampToEdgeWrapping;
-    const bark = new THREE.MeshStandardMaterial({ map: bd, normalMap: bn, roughness: 0.95, color: 0xa89a8e });
-    const leaf = new THREE.MeshStandardMaterial({ map: branch, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.86, color: 0xc2cba4, envMapIntensity: 0.7 });
-    leaf.onBeforeCompile = (s) => {
-      s.uniforms.uTime = SHARED.time;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vCrown;').replace('#include <begin_vertex>', `${SWAY('0.012 * position.y')}\nvCrown = clamp(length(position.xz) / 2.2, 0.0, 1.0);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 t = vMapUv * 512.0; float mip = max(0.0, 0.5 * log2(max(dot(dFdx(t), dFdx(t)), dot(dFdy(t), dFdy(t))))); diffuseColor.a *= 1.0 + mip * 0.42; }\ndiffuseColor.rgb *= 0.34 + 0.86 * vCrown;'); // interior of the crown is self-shadowed
+  async build(t: TerrainData, trees: TreeInst[], Q: QualityProfile) {
+    this.near = Q.treeNear; this.group.name = 'vegetation';
+    const [data, br, brN, imp, impN, pl, plN] = await Promise.all([fetch(`${ASSET_BASE}vegetation/trees.json`).then((r) => r.json() as Promise<TreeData>), loadPlant('branches', true), loadPlant('branches_n', false), loadPlant('impostors', true), loadPlant('impostors_n', false), loadPlant('plants', true), loadPlant('plants_n', false)]);
+    const geos = data.kinds.map((_, k) => treeGeometry(data, k, Q.treeNear > 40)), mat = foliage(br, brN, { sway: '0.0045 * position.y', detail: 0.42, alpha: 0.4, size: [2048, 1024] }); mat.color.setRGB(0.95, 0.86, 0.56);
+    const farMat = foliage(imp, impN, { grid: [8, 1], billboard: true, sway: '0.003 * position.y', detail: 0.6, alpha: 0.42, size: [2048, 512] }); farMat.color.copy(mat.color).multiplyScalar(0.95);
+    const quad = crossedQuads([{ yaw: 0 }]); { const s = quad.getAttribute('aShade'); for (let i = 0; i < 4; i++) s.setX(i, 0.95); }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), S = new THREE.Vector3(), P = new THREE.Vector3();
+    const tint = (tr: TreeInst) => { const v = 0.84 + ((tr.yaw * 13.7) % 1) * 0.34, dry = (tr.yaw * 5.3) % 1; return col.setRGB(v * (0.94 + dry * 0.2), v, v * (0.96 - dry * 0.14)); }, stretch = (tr: TreeInst) => 0.93 + ((tr.yaw * 3.1) % 1) * 0.16;
+    const nearMesh = (kind: number, list: TreeInst[]) => {
+      const im = new THREE.InstancedMesh(geos[kind], mat, list.length); im.castShadow = im.receiveShadow = true;
+      list.forEach((tr, i) => { im.setMatrixAt(i, m4.compose(P.set(tr.x, tr.y, tr.z), q.setFromAxisAngle(Y, tr.yaw), S.set(tr.s, tr.s * stretch(tr), tr.s))); im.setColorAt(i, tint(tr)); });
+      im.computeBoundingSphere(); im.visible = false; this.group.add(im); return im;
     };
-    const mats = [bark, leaf];
-    const near = [conifer(1, 20, 7, 2.5, 11, 6), conifer(2, 24, 6, 1.95, 13, 6), conifer(3, 17, 7, 2.9, 9.5, 6)], imp = this.bakeImpostors(renderer, near, mats);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    const S = new THREE.Vector3(), P = new THREE.Vector3();
-    const inst = (kind: number, list: TreeInst[], isNear: boolean) => {
-      const im = new THREE.InstancedMesh(isNear ? near[kind] : imp.geo[kind], isNear ? mats : imp.mat, list.length); im.castShadow = im.receiveShadow = isNear;
-      list.forEach((tr, i) => { im.setMatrixAt(i, m4.compose(P.set(tr.x, tr.y, tr.z), isNear ? q.setFromAxisAngle(Y, tr.yaw) : q.identity(), S.set(tr.s, tr.s * (0.92 + ((i * 7) % 5) * 0.05), tr.s))); const v = 0.78 + ((i * 13) % 11) * 0.035; im.setColorAt(i, col.setRGB(v * 1.02, v, v * 0.9)); });
-      im.computeBoundingSphere(); im.boundingSphere!.radius += 6; this.group.add(im); return im;
+    const farMesh = (list: TreeInst[]) => {
+      const g = quad.clone(), cell = new Float32Array(list.length), im = new THREE.InstancedMesh(g, farMat, list.length);
+      list.forEach((tr, i) => { const K = data.kinds[tr.kind], h = K.height * K.scale * tr.s * stretch(tr), w = K.width * K.scale * tr.s; cell[i] = tr.kind * 2 + (Math.floor(tr.yaw * 7) & 1); im.setMatrixAt(i, m4.compose(P.set(tr.x, tr.y, tr.z), q.identity(), S.set(w, h, w))); im.setColorAt(i, tint(tr)); });
+      g.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 1)); im.computeBoundingSphere(); this.group.add(im); return im;
     };
-    const CELL = 50, cells = new Map<string, TreeInst[]>();
+    const CELL = 34, cells = new Map<string, TreeInst[]>();
     for (const tr of trees) { const k = `${Math.floor(tr.x / CELL)},${Math.floor(tr.z / CELL)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(tr); }
-    for (const list of cells.values()) {
-      const c = new THREE.Vector3(); list.forEach((l) => c.add(new THREE.Vector3(l.x, l.y, l.z))); c.divideScalar(list.length);
-      const by = [0, 1, 2].map((k) => list.filter((l) => l.kind === k)).filter((l) => l.length);
-      this.cells.push({ c, near: by.map((l) => inst(l[0].kind, l, true)), far: by.map((l) => inst(l[0].kind, l, false)) });
+    for (const list of cells.values()) this.cells.push({ x: list.reduce((a, l) => a + l.x, 0) / list.length, z: list.reduce((a, l) => a + l.z, 0) / list.length, near: data.kinds.map((_, k) => list.filter((l) => l.kind === k)).filter((l) => l.length).map((l) => nearMesh(l[0].kind, l)), far: farMesh(list) });
+
+    // Forested slopes beyond the playable area: clustered stands that thin out towards the tree line and on cliffs.
+    const rnd = mulberry32(99), outer = new Map<string, TreeInst[]>(); let n = 0;
+    for (let i = 0; i < 90000 && n < Q.outerTrees; i++) {
+      const a = rnd() * Math.PI * 2, r = 205 + rnd() ** 1.35 * 560, x = Math.cos(a) * r, z = Math.sin(a) * r, s = rnd(), d = rnd(); if (Math.abs(x) < 198 && Math.abs(z) < 198) continue;
+      const y = naturalHeight(x, z), e = 4, sl = Math.hypot(naturalHeight(x + e, z) - y, naturalHeight(x, z + e) - y) / e, stand = 0.5 + 0.5 * Math.sin(x * 0.021 + 1 + Math.sin(z * 0.013) * 1.7) * Math.cos(z * 0.019 + Math.sin(x * 0.009) * 2);
+      if (y > 235 || sl > 1.25 || d > (0.12 + stand * 1.1) * (1 - Math.max(0, (y - 120) / 125)) * (1.25 - sl * 0.75)) continue;
+      const k = `${Math.floor(x / 190)},${Math.floor(z / 190)}`; (outer.get(k) ?? outer.set(k, []).get(k)!).push({ x, y: y - 0.4, z, s: 0.8 + s * 0.75, yaw: a * 40, kind: Math.floor(d * 97) % 4 }); n++;
     }
-    // Forested slopes beyond the playable area
-    const rnd = mulberry32(99), outer: TreeInst[] = [], target = quality === 'low' ? 2600 : 5200;
-    for (let i = 0; i < 60000 && outer.length < target; i++) {
-      const a = rnd() * Math.PI * 2, r = 215 + rnd() ** 1.5 * 430, x = Math.cos(a) * r, z = Math.sin(a) * r, s = rnd(); if (Math.abs(x) < 204 && Math.abs(z) < 204) continue;
-      const y = naturalHeight(x, z), e = 3, sl = Math.hypot(naturalHeight(x + e, z) - y, naturalHeight(x, z + e) - y) / e; if (y > 190 || sl > 1.15 || Math.sin(x * 0.021 + 1) * Math.cos(z * 0.017) < -0.25) continue;
-      outer.push({ x, y: y - 0.4, z, s: 0.95 + s * 0.8, yaw: a * 40, kind: i % 3 });
-    }
-    for (const qx of [-1, 1]) for (const qz of [-1, 1]) for (const k of [0, 1, 2]) { const l = outer.filter((o) => (o.x < 0 ? -1 : 1) === qx && (o.z < 0 ? -1 : 1) === qz && o.kind === k); if (l.length) inst(k, l, false); }
-    this.buildGrass(t, quality === 'low' ? 7000 : quality === 'medium' ? 22000 : 40000);
+    for (const l of outer.values()) farMesh(l);
+    this.undergrowth(t, data, pl, plN, Q);
   }
 
-  /** Distant trees: each species is rendered once into an atlas, then drawn as a camera-facing quad with volumetric normals. */
-  private bakeImpostors(renderer: THREE.WebGLRenderer, geos: THREE.BufferGeometry[], [bark, leaf]: THREE.MeshStandardMaterial[]) {
-    const W = 6.8, H = 13.6, rt = new THREE.WebGLRenderTarget(768, 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, samples: 4 });
-    const flatBark = new THREE.MeshBasicMaterial({ map: bark.map, color: bark.color }), flatLeaf = new THREE.MeshBasicMaterial({ map: leaf.map, color: leaf.color, alphaTest: 0.3, side: THREE.DoubleSide });
-    flatLeaf.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrown = clamp(length(position.xz) / 2.2, 0.0, 1.0);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 0.34 + 0.86 * vCrown;'); };
-    const cam = new THREE.OrthographicCamera(-W / 2, W / 2, H, 0, 0, 40), scene = new THREE.Scene(), old = { color: renderer.getClearColor(new THREE.Color()), a: renderer.getClearAlpha(), auto: renderer.autoClear }; cam.position.z = 20;
-    renderer.setRenderTarget(rt); renderer.setClearColor(0x1c2712, 0); renderer.autoClear = false; renderer.clear(); rt.scissorTest = true;
-    geos.forEach((g, i) => { const m = new THREE.Mesh(g, [flatBark, flatLeaf]); scene.add(m); rt.viewport.set(i * 256, 0, 256, 512); rt.scissor.copy(rt.viewport); renderer.setRenderTarget(rt); renderer.render(scene, cam); scene.remove(m); });
-    rt.scissorTest = false; rt.viewport.set(0, 0, 768, 512); renderer.setRenderTarget(null); renderer.setClearColor(old.color, old.a); renderer.autoClear = old.auto; flatBark.dispose(); flatLeaf.dispose();
-    const mat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.4, roughness: 0.9, envMapIntensity: 0.7, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `vec3 iw = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vec3 toCam = normalize(vec3(cameraPosition.x - iw.x, 0.0, cameraPosition.z - iw.z)); vec3 rgt = vec3(toCam.z, 0.0, -toCam.x);
-        vec3 objectNormal = normalize(toCam * 0.55 + rgt * position.x * 0.42 + vec3(0.0, 0.4, 0.0));`).replace('#include <begin_vertex>', 'vec3 transformed = rgt * position.x + vec3(0.0, position.y, 0.0);');
-      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 t = vMapUv * vec2(768.0, 512.0); float mip = max(0.0, 0.5 * log2(max(dot(dFdx(t), dFdx(t)), dot(dFdy(t), dFdy(t))))); diffuseColor.a *= 1.0 + mip * 0.3; }').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+  /** Bushes, ferns and grass tufts, denser at forest edges and gullies, absent from roads, yards and steep rock. */
+  private undergrowth(t: TerrainData, data: TreeData, map: THREE.Texture, normals: THREE.Texture, Q: QualityProfile) {
+    const rnd = mulberry32(5), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), c = new THREE.Color();
+    const at = (a: Float32Array, x: number, z: number) => a[Math.round((z + t.half) / t.cell) * t.n + Math.round((x + t.half) / t.cell)];
+    const patchy = (x: number, z: number) => 0.5 + 0.25 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) + 0.25 * Math.cos(z * 0.13 + Math.sin(x * 0.05) * 2.4);
+    interface Plant { x: number; z: number; cell: number; w: number; h: number; yaw: number; c: number[] }
+    const place = (list: Plant[], geo: THREE.BufferGeometry, mat: THREE.Material, CELL: number, range: number, shadow: boolean, sink: number) => {
+      const cells = new Map<string, Plant[]>(); for (const p of list) { const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(p); }
+      for (const l of cells.values()) {
+        const g = geo.clone(), cell = new Float32Array(l.length), im = new THREE.InstancedMesh(g, mat, l.length); im.receiveShadow = true; im.castShadow = shadow; if (shadow) im.customDepthMaterial = depth;
+        l.forEach((p, i) => { cell[i] = p.cell; im.setMatrixAt(i, m4.compose(P.set(p.x, t.heightAt(p.x, p.z) - sink * p.h, p.z), q.setFromAxisAngle(Y, p.yaw), S.set(p.w, p.h, p.w))); im.setColorAt(i, c.setRGB(p.c[0], p.c[1], p.c[2])); });
+        g.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 1)); im.computeBoundingSphere(); im.visible = false; this.group.add(im); this.patches.push({ mesh: im, x: im.boundingSphere!.center.x, z: im.boundingSphere!.center.z, range: range + CELL * 0.5 });
+      }
     };
-    const geo = geos.map((_, i) => { const g = new THREE.PlaneGeometry(W, H, 2, 1).translate(0, H / 2, 0), uv = g.getAttribute('uv'); for (let k = 0; k < uv.count; k++) uv.setX(k, (i + 0.01 + uv.getX(k) * 0.98) / 3); return g; });
-    return { geo, mat };
-  }
-
-  private buildGrass(t: TerrainData, count: number) {
-    const blades: number[] = [], nor: number[] = [], tip: number[] = [], rnd = mulberry32(5);
-    for (let i = 0; i < 9; i++) {
-      const a = rnd() * 6.28, r = rnd() * 0.24, h = 0.2 + rnd() * 0.3, w = 0.013 + rnd() * 0.012, bx = Math.cos(a) * r, bz = Math.sin(a) * r, l = rnd() * 6.28, lean = 0.08 + rnd() * 0.17, cx = Math.cos(l), cz = Math.sin(l), mx = bx + cx * lean * 0.35, mz = bz + cz * lean * 0.35;
-      const A = [bx - cz * w, 0, bz + cx * w], B = [bx + cz * w, 0, bz - cx * w], C = [mx - cz * w * 0.7, h * 0.6, mz + cx * w * 0.7], D = [mx + cz * w * 0.7, h * 0.6, mz - cx * w * 0.7], E = [bx + cx * lean, h, bz + cz * lean];
-      blades.push(...A, ...B, ...C, ...B, ...D, ...C, ...C, ...D, ...E); tip.push(0, 0, 0.6, 0, 0.6, 0.6, 0.6, 0.6, 1); for (let k = 0; k < 9; k++) nor.push(cx * 0.25, 0.95, cz * 0.25);
+    const depth = plantShadow(map), dim = (i: number) => data.plants[i], bushes: Plant[] = [], grass: Plant[] = [], L = 188;
+    for (let i = 0; i < Q.bushes * 14 && bushes.length < Q.bushes; i++) {
+      const x = (rnd() * 2 - 1) * L, z = (rnd() * 2 - 1) * L, r = rnd(), s = rnd(), y = rnd() * 6.28, f = at(t.forest, x, z); if (at(t.dirt, x, z) > 0.3 || t.roadDistance(x, z) < 3.6 || t.padWeight(x, z) > 0.1 || t.normalAt(x, z)[1] < 0.72 || r > 0.1 + patchy(x, z) ** 2 * 0.75 + f * 0.5) continue;
+      const k = f > 0.45 && s < 0.6 ? 4 + (i % 2) : s > 0.86 ? 6 + (i % 2) : i % 4, D = dim(k), z0 = (k < 4 ? 0.5 + s * 0.62 : 0.8 + s * 0.6), v = 0.5 + r * 0.45; bushes.push({ x, z, cell: k, w: D.w * z0, h: D.h * z0, yaw: y, c: k < 4 ? [v * (0.95 + s * 0.3), v, v * 0.8] : k < 6 ? [v * 0.95, v * 0.8, v * 0.7] : [v * 1.1, v, v * 0.85] });
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('aTip', new THREE.Float32BufferAttribute(tip, 1));
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide, envMapIntensity: 0.6 });
-    mat.onBeforeCompile = (s) => {
-      s.uniforms.uTime = SHARED.time;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip; varying float vTip; uniform float uTime;').replace('#include <begin_vertex>', `${SWAY('0.055 * aTip * aTip')}\nvTip = aTip;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTip;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.45, 1.25, vTip);').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
-    };
-    const CELL = 25, cells = new Map<string, number[][]>();
-    for (let i = 0, n = 0; i < count * 4 && n < count; i++) {
-      const x = (rnd() * 2 - 1) * 185, z = (rnd() * 2 - 1) * 185, r = rnd(), s = rnd();
-      const k = Math.round((z + t.half) / t.cell) * t.n + Math.round((x + t.half) / t.cell); if (t.road[k] > 0.1 || t.dirt[k] > 0.25 + r * 0.5 || t.forest[k] > r * 1.4 || t.normalAt(x, z)[1] < 0.84) continue;
-      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; (cells.get(key) ?? cells.set(key, []).get(key)!).push([x, z, r, s]); n++;
+    for (let i = 0; i < Q.grass * 5 && grass.length < Q.grass; i++) {
+      const x = (rnd() * 2 - 1) * L, z = (rnd() * 2 - 1) * L, r = rnd(), s = rnd(), y = rnd() * 6.28, p = patchy(x, z); if (at(t.road, x, z) > 0.12 + r * 0.2 || at(t.dirt, x, z) > 0.2 + r * 0.6 || at(t.forest, x, z) > r * 1.5 || r > 0.35 + p * 0.9 || t.normalAt(x, z)[1] < 0.8) continue;
+      const dry = s < 0.34 + p * 0.3, k = dry ? 8 + (i % 4) : 12 + (i % 4), D = dim(k), z0 = 1.25 + r * 0.95; grass.push({ x, z, cell: k, w: D.w * z0 * 1.35, h: D.h * z0 * (dry ? 1 : 1.35), yaw: y, c: dry ? [0.8 + s * 0.5, 0.68 + s * 0.4, 0.46] : [0.85 + r * 0.4, 0.8 + r * 0.2, 0.5] });
     }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-    for (const l of cells.values()) {
-      const im = new THREE.InstancedMesh(geo, mat, l.length); im.receiveShadow = true;
-      l.forEach(([x, z, r, s], i) => { const k = 0.75 + s * 0.9; im.setMatrixAt(i, m.compose(new THREE.Vector3(x, t.heightAt(x, z) - 0.03, z), q.setFromAxisAngle(Y, r * 90), new THREE.Vector3(k, k * (0.8 + r * 0.5), k))); im.setColorAt(i, r > 0.5 ? c.setRGB(0.3 + s * 0.12, 0.25 + s * 0.09, 0.1) : c.setRGB(0.15 + s * 0.09, 0.18 + s * 0.09, 0.055)); });
-      im.computeBoundingSphere(); im.visible = false; this.group.add(im); this.grass.push({ mesh: im, c: im.boundingSphere!.center.clone() });
-    }
+    const big = foliage(map, normals, { grid: [8, 2], sway: '0.035 * uv.y * uv.y', detail: 0.5, alpha: 0.36, size: [2048, 1024], fade: Q.bushRange }), small = foliage(map, normals, { grid: [8, 2], sway: '0.16 * uv.y * uv.y', detail: 0.25, alpha: 0.28, mip: 0.3, size: [2048, 1024], fade: Q.grassRange }); small.alphaToCoverage = true;
+    place(bushes, crossedQuads([{ yaw: 0 }, { yaw: 1.05 }, { yaw: 2.09 }]), big, 40, Q.bushRange, Q.msaa > 0, 0.04);
+    place(grass, crossedQuads([{ yaw: 0.2, lean: 0.12 }, { yaw: 1.7, lean: -0.1 }, { yaw: 0.9, x: 1.1, z: 0.5, k: 0.85, lean: 0.2 }, { yaw: 2.4, x: 0.95, z: 0.6, k: 0.8 }, { yaw: 2.0, x: -0.6, z: 1.15, k: 0.9, lean: 0.15 }, { yaw: 0.5, x: -0.7, z: 1.0, k: 0.95, lean: -0.1 }, { yaw: 1.2, x: 0.2, z: -1.2, k: 0.7, lean: 0.1 }]), small, 22, Q.grassRange, false, 0.06);
   }
 
   update(cam: THREE.Vector3, dt: number, force = false) {
-    this.timer -= dt; if (this.timer > 0 && !force) return; this.timer = 0.25;
-    for (const c of this.cells) { const near = Math.hypot(c.c.x - cam.x, c.c.z - cam.z) < 80; c.near.forEach((m) => { m.visible = near; }); c.far.forEach((m) => { m.visible = !near; }); }
-    for (const g of this.grass) g.mesh.visible = Math.hypot(g.c.x - cam.x, g.c.z - cam.z) < 62;
+    this.timer -= dt; if (this.timer > 0 && !force) return; this.timer = 0.2;
+    for (const c of this.cells) { const near = Math.hypot(c.x - cam.x, c.z - cam.z) < this.near; if (near === c.far.visible) { c.far.visible = !near; for (const m of c.near) m.visible = near; } }
+    for (const p of this.patches) p.mesh.visible = Math.hypot(p.x - cam.x, p.z - cam.z) < p.range;
   }
 }

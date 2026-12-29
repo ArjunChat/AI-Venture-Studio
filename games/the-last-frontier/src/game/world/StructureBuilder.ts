@@ -2,13 +2,14 @@ import * as THREE from 'three';
 
 export type MatName =
   | 'concrete' | 'plaster' | 'floor' | 'olive' | 'steel' | 'corrugated' | 'stone' | 'planks' | 'slate' | 'canvas' | 'hesco'
-  | 'sandbag' | 'bark' | 'rubber' | 'glass' | 'dark' | 'lamp' | 'redlamp' | 'white' | 'screen' | 'cloth_red' | 'cloth_blue' | 'cloth_yellow' | 'cloth_white' | 'cloth_green' | 'rope' | 'mapboard';
+  | 'sandbag' | 'bark' | 'rubber' | 'glass' | 'dark' | 'lamp' | 'redlamp' | 'white' | 'screen' | 'cloth_red' | 'cloth_blue' | 'cloth_yellow' | 'cloth_white' | 'cloth_green' | 'rope' | 'mapboard'
+  | 'net' | 'whitewash' | 'limewash' | 'fieldgreen' | 'solar' | 'hay' | 'clay' | 'painted_wood' | 'weatherboard';
 
 /** Metres covered by one texture tile. */
-const TILE: Partial<Record<MatName, number>> = { concrete: 3, plaster: 2.6, floor: 3, olive: 2.2, steel: 1.4, corrugated: 2, stone: 2, planks: 1.8, slate: 2.2, canvas: 0.9, hesco: 0.7, sandbag: 0.35, bark: 1.2 };
+const TILE: Partial<Record<MatName, number>> = { concrete: 3, plaster: 2.6, floor: 3, olive: 2.2, steel: 1.4, corrugated: 2, stone: 2, planks: 1.8, slate: 2.2, canvas: 0.9, hesco: 0.7, sandbag: 0.35, bark: 1.2, net: 3.4, limewash: 2.6, fieldgreen: 2.6, painted_wood: 1.5, weatherboard: 1.6 };
 
 export interface ColliderDef { half: [number, number, number]; pos: [number, number, number]; quat: [number, number, number, number]; tag?: string }
-export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' }
+export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' | 'stone' }
 export interface Opening { x: number; w: number; y?: number; h: number; kind: 'door' | 'window' | 'open' }
 
 type V3 = [number, number, number];
@@ -129,6 +130,18 @@ export class StructureBuilder {
       const g = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false });
       this.geo(gableMat, g, [s * (w / 2 - 0.08) - 0.06, y, 0], { r: [0, Math.PI / 2, 0] }); g.dispose();
     }
+  }
+  /** Cloth-like sheet over a grid of heights, for nets and tarpaulins. `h(u, v)` gives the height for u, v in 0..1. */
+  sheet(mat: MatName, w: number, d: number, h: (u: number, v: number) => number, nx = 12, nz = 10) {
+    const g = new THREE.PlaneGeometry(w, d, nx, nz).rotateX(-Math.PI / 2), p = g.getAttribute('position'), t = TILE[mat] ?? 2, uv = g.getAttribute('uv');
+    for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w + 0.5, v = p.getZ(i) / d + 0.5; p.setY(i, h(u, v)); uv.setXY(i, p.getX(i) / t, p.getZ(i) / t); }
+    g.computeVertexNormals(); this.geo(mat, g, [0, 0, 0], {}, false); g.dispose();
+  }
+  /** Concertina wire: a helix resting at height y between two local points. */
+  coil(out: { p: THREE.Vector3[] }[], a: V3, c: V3, r = 0.34) {
+    const A = new THREE.Vector3(...a).applyMatrix4(this.top), B = new THREE.Vector3(...c).applyMatrix4(this.top), len = A.distanceTo(B), turns = Math.round(len / 0.42), d = B.clone().sub(A).normalize(), s = new THREE.Vector3(-d.z, 0, d.x), pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= turns * 9; i++) { const f = i / (turns * 9), an = (i / 9) * Math.PI * 2, k = r * (1 + 0.12 * Math.sin(i * 1.7)); pts.push(A.clone().lerp(B, f).addScaledVector(s, Math.cos(an) * k).add(new THREE.Vector3(0, r + Math.sin(an) * k, 0))); }
+    out.push({ p: pts });
   }
   sandbags(len: number, rows: number, p: V3, yaw = 0) {
     this.at(p[0], p[1], p[2], yaw, () => {

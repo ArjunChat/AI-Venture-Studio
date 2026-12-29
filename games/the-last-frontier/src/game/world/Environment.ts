@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { loadHDR } from '../core/assets';
-import { SHARED, SUN_DIR } from './atmosphere';
+import { LIGHTING, SHARED, SUN_DIR } from './atmosphere';
 
 /** Procedural golden-hour sky with drifting cloud layers. */
-export function createSky(low: boolean) {
+export function createSky(octaves: number) {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: low ? 3 : 5 },
+    side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: octaves },
     uniforms: { uTime: SHARED.time, sun: { value: SUN_DIR } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */ `
@@ -38,5 +38,5 @@ export async function applyEnvironment(renderer: THREE.WebGLRenderer, scene: THR
   const pm = new THREE.PMREMGenerator(renderer);
   try { const hdr = await loadHDR('klippad_sunrise_1_1k.hdr'); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose(); }
   catch { const s = new THREE.Scene(), c = sky.clone(); s.add(c); scene.environment = pm.fromScene(s, 0, 0.1, 100).texture; }
-  scene.environmentIntensity = 0.55; scene.environmentRotation.y = 1.9; pm.dispose();
+  scene.environmentIntensity = LIGHTING.environment; scene.environmentRotation.y = 1.9; pm.dispose();
 }

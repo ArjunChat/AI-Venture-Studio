@@ -19,6 +19,9 @@ export const PROPS: PropDef[] = [
   { model: 'old_military_crate', x: 14.6, z: 40, yaw: 1.5, half: [0.6, 0.15, 0.3] }, { model: 'wooden_military_crate', x: 13.8, z: 41.6, yaw: 1.7, half: [0.62, 0.23, 0.26] },
   { model: 'wooden_crate_02', x: 15.2, z: 66.6, yaw: 0.1, half: [0.26, 0.22, 0.58] }, { model: 'wooden_crate_02', x: 15.15, z: 66.6, y: 0.45, yaw: 0.3, half: [0.26, 0.22, 0.58] },
   { model: 'Barrel_01', x: 6.6, z: 92.4, half: BARREL }, { model: 'Barrel_01', x: 7.3, z: 92.2, yaw: 2, half: BARREL },
+  { model: 'old_military_compressor', x: -26.4, z: 39.2, yaw: 2.2, half: [0.3, 0.6, 0.75] }, { model: 'tool_cart', x: -25.4, z: 36.6, yaw: 1.5, half: [0.6, 0.45, 0.35] }, { model: 'metal_toolbox', x: -13.0, z: 38.8, yaw: 0.7 },
+  { model: 'hand_truck', x: 32.2, z: 51.2, yaw: -1.2, half: [0.28, 0.6, 0.25] }, { model: 'utility_box_01', x: -27.6, z: 59.4, yaw: -1.57, half: [0.26, 0.56, 0.22] }, { model: 'barrel_stove', x: -21, z: 75.6, half: [0.3, 0.43, 0.3] },
+  { model: 'wooden_ladder', x: 31.6, z: 41.2, yaw: 0.4, half: [0.4, 0.6, 0.3] }, { model: 'plastic_crate_02', x: 32.6, z: 58.9, yaw: 0.2 }, { model: 'plastic_crate_02', x: 32.65, z: 58.9, y: 0.25, yaw: 0.35 }, { model: 'wooden_military_crate', x: 32.4, z: 44.4, yaw: 1.5, half: [0.62, 0.23, 0.26] },
   // Command block interior
   { model: 'metal_office_desk', x: -24.3, z: 59.3, yaw: 0, half: [1, 0.4, 0.47] }, { model: 'classic_laptop', x: -24.2, z: 59.3, y: 0.79, yaw: 0.1, scale: 0.75 },
   { model: 'metal_stool_01', x: -24.1, z: 60.4, scale: 0.75 }, { model: 'steel_frame_shelves_01', x: -24.9, z: 65.4, yaw: 0, scale: 0.1, half: [5.4, 10.7, 2.5] },
@@ -34,6 +37,8 @@ export const PROPS: PropDef[] = [
   // Recon cache in the forest clearing
   { model: 'wooden_military_crate', x: -123.6, z: 57.2, yaw: 0.7, half: [0.62, 0.23, 0.26] }, { model: 'metal_jerrycan_green', x: -122.4, z: 58.4, yaw: 0.3, y: 0.1, tilt: Math.PI / 2 },
   { model: 'old_military_crate', x: -124.6, z: 54.8, yaw: 2.1, half: [0.6, 0.15, 0.3] },
+  { model: 'tree_stump_01', x: -112.5, z: 41.5, yaw: 1, half: [0.5, 0.3, 0.5] }, { model: 'dead_tree_trunk', x: -108.4, z: 57.6, yaw: 0.8, half: [1.5, 0.2, 0.2] }, { model: 'tree_stump_01', x: -97.6, z: 31.4, yaw: 3, half: [0.5, 0.3, 0.5] }, { model: 'dead_tree_trunk', x: -88.6, z: 17.4, yaw: 2.6, half: [1.5, 0.2, 0.2] }, { model: 'dead_tree_trunk', x: 73.2, z: -26.4, yaw: 0.3, half: [1.5, 0.2, 0.2] },
   // Settlement
+  { model: 'wooden_ladder', x: -70.6, z: -34.4, yaw: 2.4, half: [0.4, 0.6, 0.3] }, { model: 'metal_toolbox', x: -65.9, z: -35.9, yaw: 1 }, { model: 'plastic_crate_02', x: -53.2, z: -51.4, yaw: 0.9 }, { model: 'worn_metal_rack', x: 113.9, z: -103.1, yaw: Math.PI, half: [0.46, 0.95, 0.3] },
   { model: 'wooden_crate_02', x: -52.6, z: -52.3, yaw: 0.5, half: [0.26, 0.22, 0.58] }, { model: 'Barrel_01', x: -66.8, z: -35.4, half: BARREL }, { model: 'metal_stool_01', x: -47.2, z: -36.2, scale: 0.6 },
 ];

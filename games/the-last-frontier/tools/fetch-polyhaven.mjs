@@ -7,7 +7,7 @@ import os from 'node:os';
 import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, weld, simplify, textureCompress, meshopt, join as joinPrims, flatten } from '@gltf-transform/functions';
+import { dedup, prune, weld, simplify, textureCompress, meshopt, join as joinPrims, flatten, center } from '@gltf-transform/functions';
 import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer';
 
 const OUT = path.resolve(import.meta.dirname, '../public/assets');
@@ -31,7 +31,9 @@ const TERRAIN = ['aerial_grass_rock', 'forest_ground_04', 'rock_face_04', 'snow_
 const MODELS = { old_military_crate: 1, wooden_military_crate: 0.5, portable_generator: 0.35, vintage_radio_transceiver: 0.3, covered_car: 0.8,
   concrete_road_barrier_02: 0.05, rock_07: 0.12, rock_09: 0.12, rock_face_01: 0.2, namaqualand_boulder_04: 0.03,
   Barrel_01: 1, metal_jerrycan_green: 0.5, metal_office_desk: 0.6, classic_laptop: 0.4, vintage_binocular: 0.4, old_tyre: 1,
-  steel_frame_shelves_01: 1, wooden_crate_02: 1, metal_stool_01: 0.4 };
+  steel_frame_shelves_01: 1, wooden_crate_02: 1, metal_stool_01: 0.4,
+  old_military_compressor: 0.05, metal_toolbox: 0.15, utility_box_01: 0.5, barrel_stove: 0.15, hand_truck: 0.2, wooden_ladder: 0.3, worn_metal_rack: 0.5,
+  tool_cart: 0.1, plastic_crate_02: 0.6, tree_stump_01: 0.06, dead_tree_trunk: 0.02 };
 
 const maps = async (id) => {
   const f = await json(`https://api.polyhaven.com/files/${id}`);
@@ -85,6 +87,7 @@ async function model(id, ratio) {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
   const doc = await io.read(`${dir}/m.gltf`);
   const steps = [dedup(), flatten(), joinPrims(), weld()];
+  if (id === 'old_military_compressor') steps.push(center({ pivot: 'below' })); // modelled away from its origin
   if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.02 }));
   steps.push(prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 82 }), meshopt({ encoder: MeshoptEncoder }));
   await doc.transform(...steps);

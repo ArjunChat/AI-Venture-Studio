@@ -3,6 +3,7 @@ import { PROPS, type PropDef } from '../../data/world/props';
 import { mulberry32 } from '../../utils/math';
 import * as THREE from 'three';
 import { StructureBuilder, type ColliderDef, type MatName } from './StructureBuilder';
+import { commsDetails, fobDetails, houseDetails, observationDetails, roadDetails, villageDetails, type Coil } from './details';
 import type { TerrainData } from './terrainData';
 
 export interface TreeInst { x: number; y: number; z: number; s: number; yaw: number; kind: number }
@@ -12,7 +13,7 @@ export interface Wire { a: THREE.Vector3; b: THREE.Vector3; sag: number }
 export interface Footprint { x: number; z: number; w: number; d: number; yaw: number; kind: 'military' | 'civil' }
 
 export interface WorldLayout {
-  builder: StructureBuilder; colliders: ColliderDef[]; trees: TreeInst[]; rocks: RockInst[]; props: PlacedProp[]; wires: Wire[]; footprints: Footprint[];
+  builder: StructureBuilder; colliders: ColliderDef[]; trees: TreeInst[]; rocks: RockInst[]; props: PlacedProp[]; wires: Wire[]; coils: Coil[]; footprints: Footprint[];
 }
 
 const PI = Math.PI;
@@ -81,12 +82,12 @@ function house(b: StructureBuilder, w: number, d: number, floors: number, seed: 
   const h1 = 2.5, wallH = floors * 2.5;
   b.box('stone', [w + 0.5, 1.1, d + 0.5], [0, -0.85, 0]);
   b.box('stone', [w, h1, d], [0, 0.2, 0]);
-  if (floors > 1) { b.box('plaster', [w - 0.1, 2.5, d - 0.1], [0, h1 + 0.2, 0]); b.box('planks', [w + 0.1, 0.16, d + 0.1], [0, h1 + 0.12, 0], { solid: false });
+  if (floors > 1) { b.box(seed % 2 ? 'limewash' : 'weatherboard', [w - 0.1, 2.5, d - 0.1], [0, h1 + 0.2, 0]); b.box('planks', [w + 0.1, 0.16, d + 0.1], [0, h1 + 0.12, 0], { solid: false });
     b.box('planks', [w, 0.1, 1.15], [0, h1 + 0.16, d / 2 + 0.55]); // balcony
     for (let i = 0; i <= 6; i++) b.box('planks', [0.07, 0.9, 0.07], [-w / 2 + (i * w) / 6, h1 + 0.26, d / 2 + 1.06], { solid: false });
     b.box('planks', [w, 0.08, 0.1], [0, h1 + 1.12, d / 2 + 1.06], { solid: false }); for (const s of [-1, 1]) b.box('planks', [0.16, h1 + 0.5, 0.16], [(s * w) / 2.05, -0.3, d / 2 + 1.03]); }
   const door = (x: number, y: number, z: number) => { b.box('planks', [1.15, 2.05, 0.12], [x, y, z], { solid: false }); b.box('dark', [0.95, 1.92, 0.14], [x, y, z], { solid: false }); b.box('planks', [0.86, 1.86, 0.17], [x, y, z], { solid: false }); b.box('steel', [0.05, 0.14, 0.24], [x + 0.32, y + 0.95, z], { solid: false }); };
-  const win = (x: number, y: number, z: number, yaw = 0) => b.at(x, y, z, yaw, () => { b.box('planks', [1.0, 1.05, 0.12], [0, 0, 0], { solid: false }); b.box('glass', [0.8, 0.85, 0.15], [0, 0.1, 0], { solid: false }); b.box('planks', [0.05, 0.85, 0.18], [0, 0.1, 0], { solid: false }); if (seed % 2) for (const s of [-1, 1]) b.box('planks', [0.48, 0.95, 0.05], [s * 0.76, 0.05, 0.05], { solid: false, r: [0, s * -0.25, 0] }); });
+  const win = (x: number, y: number, z: number, yaw = 0) => b.at(x, y, z, yaw, () => { b.box('painted_wood', [1.0, 1.05, 0.12], [0, 0, 0], { solid: false }); b.box('glass', [0.8, 0.85, 0.15], [0, 0.1, 0], { solid: false }); b.box('planks', [0.05, 0.85, 0.18], [0, 0.1, 0], { solid: false }); if (seed % 2) for (const s of [-1, 1]) b.box('painted_wood', [0.48, 0.95, 0.05], [s * 0.76, 0.05, 0.05], { solid: false, r: [0, s * -0.25, 0] }); });
   door(((seed % 3) - 1) * w * 0.22, 0.2, d / 2); win(w * 0.33 * (seed % 3 === 2 ? -1 : 1), 1.05, d / 2); win(0, 1.05, -d / 2);
   if (floors > 1) { win(-w / 4, h1 + 0.95, d / 2 - 0.03); win(w / 4, h1 + 0.95, d / 2 - 0.03); }
   win(w / 2, floors > 1 ? h1 + 0.95 : 1.05, 0, PI / 2); win(-w / 2, 1.05, 0, PI / 2);
@@ -136,7 +137,7 @@ function buildFob(b: StructureBuilder, t: TerrainData, wires: Wire[], fp: Footpr
   b.group('fob_command', -20, y, 62, 0, () => {
     b.box('floor', [12.6, 0.16, 9.6], [0, 0, 0]);
     b.at(0, 0.16, 0, 0, () => {
-      b.room('concrete', 12, 9, 3.1, 0.3, {
+      b.room('limewash', 12, 9, 3.1, 0.3, {
         e: [{ x: 0, w: 1.5, h: 2.25, kind: 'door' }, { x: -2.8, w: 1.4, y: 1, h: 1.1, kind: 'window' }, { x: 2.8, w: 1.4, y: 1, h: 1.1, kind: 'window' }],
         s: [{ x: -3, w: 1.4, y: 1, h: 1.1, kind: 'window' }, { x: 2.5, w: 1.4, y: 1, h: 1.1, kind: 'window' }], n: [{ x: 3, w: 1.4, y: 1, h: 1.1, kind: 'window' }],
       }, 'olive');
@@ -177,7 +178,7 @@ function buildVillage(b: StructureBuilder, t: TerrainData, fp: Footprint[], wire
   const H = [[-46, -58, 7, 5.6, 2, 0.35], [-62, -60, 6.4, 5.4, 1, 0.1], [-76, -52, 7.4, 5.8, 2, 0.85], [-76, -36, 6, 5.2, 1, 1.5], [-56, -26, 6.6, 5.4, 2, 2.7]] as const;
   H.forEach(([x, z, w, d, f, yaw], i) => {
     const gy = Math.min(...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([a, c]) => t.heightAt(x + (a * w) / 2.4, z + (c * d) / 2.4)));
-    b.group(`village_h${i}`, x, gy + 0.15, z, yaw, () => house(b, w, d, f, i + 1)); fp.push({ x, z, w, d, yaw, kind: 'civil' });
+    b.group(`village_h${i}`, x, gy + 0.15, z, yaw, () => { house(b, w, d, f, i + 1); houseDetails(b, w, d, f, i + 1); }); fp.push({ x, z, w, d, yaw, kind: 'civil' });
   });
   // Open house: hearth room that can be entered
   const oy = t.heightAt(-45, -43); fp.push({ x: -45, z: -43, w: 6.4, d: 5.6, yaw: -1.2, kind: 'civil' });
@@ -211,7 +212,7 @@ function buildComms(b: StructureBuilder, t: TerrainData, wires: Wire[], fp: Foot
   b.group('comms_block', 111, y, -106, 0, () => {
     b.box('floor', [10.6, 0.16, 8.6], [0, 0, 0]);
     b.at(0, 0.16, 0, 0, () => {
-      b.room('concrete', 10, 8, 3.2, 0.35, { w: [{ x: 1, w: 1.5, h: 2.25, kind: 'door' }, { x: -2.2, w: 1.1, y: 1.4, h: 0.7, kind: 'window' }], s: [{ x: -2.4, w: 1.4, y: 1.3, h: 0.8, kind: 'window' }, { x: 2.2, w: 1.4, y: 1.3, h: 0.8, kind: 'window' }] }, 'steel');
+      b.room('limewash', 10, 8, 3.2, 0.35, { w: [{ x: 1, w: 1.5, h: 2.25, kind: 'door' }, { x: -2.2, w: 1.1, y: 1.4, h: 0.7, kind: 'window' }], s: [{ x: -2.4, w: 1.4, y: 1.3, h: 0.8, kind: 'window' }, { x: 2.2, w: 1.4, y: 1.3, h: 0.8, kind: 'window' }] }, 'steel');
       b.box('concrete', [10.8, 0.32, 8.8], [0, 3.2, 0]); b.box('concrete', [1.3, 0.14, 2.4], [-5.7, 2.62, 1], { solid: false });
       for (let i = 0; i < 4; i++) { b.box('dark', [0.75, 2.05, 0.7], [4.2, 0, -2.4 + i * 1.1]); for (let k = 0; k < 7; k++) { b.box('steel', [0.03, 0.16, 0.6], [3.81, 0.25 + k * 0.25, -2.4 + i * 1.1], { solid: false }); if ((k + i) % 3 === 0) b.box(k % 2 ? 'redlamp' : 'screen', [0.02, 0.03, 0.03], [3.79, 0.32 + k * 0.25, -2.2 + i * 1.1], { solid: false }); } }
       b.box('steel', [9, 0.12, 0.35], [0, 2.85, -3.2], { solid: false }); b.box('lamp', [1.2, 0.06, 0.2], [0, 3.1, 0.6], { solid: false });
@@ -280,22 +281,25 @@ function scatter(t: TerrainData) {
     const key = `${Math.round(x / 3.1)},${Math.round(z / 3.1)}`; if (cells.has(key)) continue;
     const y = t.heightAt(x, z), n = t.normalAt(x, z);
     if (n[1] < 0.72 || y > 105 || t.padWeight(x, z) > 0.25 || t.roadDistance(x, z) < 4.8 || Math.hypot(x + 60, z + 44) < 38) continue;
-    cells.add(key); trees.push({ x, y: y - 0.12, z, s: 0.62 + s * 0.75, yaw: r * 80, kind: i % 3 });
+    cells.add(key); trees.push({ x, y: y - 0.12, z, s: 0.62 + s * 0.75, yaw: r * 80 + s * 3, kind: i % 4 });
   }
   const models: RockInst['model'][] = ['rock_07', 'rock_09', 'namaqualand_boulder_04'];
   for (let i = 0; i < 2600 && rocks.length < 250; i++) {
     const x = (rnd() * 2 - 1) * L, z = (rnd() * 2 - 1) * L, q = rnd(), n = t.normalAt(x, z);
     if (n[1] < 0.62 || t.padWeight(x, z) > 0.1 || t.roadDistance(x, z) < 4.4 || q > 0.18 + (1 - n[1]) * 1.6) continue;
     const model = models[i % 3], big = rnd() ** 2;
-    rocks.push({ x, y: t.heightAt(x, z), z, model, yaw: rnd() * 6.28, tilt: (rnd() - 0.5) * 0.5, s: model === 'namaqualand_boulder_04' ? 0.4 + big * 1.5 : model === 'rock_07' ? 4 + big * 13 : 8 + big * 20 });
+    const s = model === 'namaqualand_boulder_04' ? 0.4 + big * 1.5 : model === 'rock_07' ? 4 + big * 13 : 8 + big * 20, e = s * (model === 'namaqualand_boulder_04' ? 0.8 : model === 'rock_07' ? 0.09 : 0.045);
+    const low = Math.min(t.heightAt(x + e, z), t.heightAt(x - e, z), t.heightAt(x, z + e), t.heightAt(x, z - e)); // bed the rock into the slope instead of letting its downhill edge hover
+    rocks.push({ x, y: (low + t.heightAt(x, z)) / 2 - e * 0.18, z, model, yaw: rnd() * 6.28, tilt: (rnd() - 0.5) * 0.5, s });
   }
   for (const [x, z, yaw, s] of [[-88, 74, 1.2, 1.9], [90, 52, -1.3, 2.2], [98, -62, -1.0, 1.8], [-96, -30, 1.4, 1.7], [148, 40, -1.6, 2]]) rocks.push({ x, y: t.heightAt(x, z) - 1, z, model: 'rock_face_01', yaw, tilt: 0, s });
   return { trees, rocks };
 }
 
 export function buildWorldLayout(t: TerrainData): WorldLayout {
-  const b = new StructureBuilder(), wires: Wire[] = [], footprints: Footprint[] = [];
+  const b = new StructureBuilder(), wires: Wire[] = [], coils: Coil[] = [], footprints: Footprint[] = [];
   buildFob(b, t, wires, footprints); buildVillage(b, t, footprints, wires); buildComms(b, t, wires, footprints); buildObservation(b, t, footprints); buildClearing(b, t); buildPowerLine(b, t, wires);
+  fobDetails(b, t, t.heightAt(0, 61), coils, wires, footprints); villageDetails(b, t); commsDetails(b, t.heightAt(104, -104), wires); observationDetails(b, t.heightAt(130, 22)); roadDetails(b, t);
   const { trees, rocks } = scatter(t), colliders = b.colliders;
   const floorAt = (x: number, z: number) => t.heightAt(x, z) + (Math.abs(x + 20) < 6 && Math.abs(z - 62) < 4.5 ? 0.32 : Math.abs(x - 111) < 5 && Math.abs(z + 106) < 4 ? 0.32 : 0);
   const props = PROPS.map((p) => ({ ...p, gy: floorAt(p.x, p.z) + (p.y ?? 0) }));
@@ -304,5 +308,5 @@ export function buildWorldLayout(t: TerrainData): WorldLayout {
   for (const tr of trees) colliders.push({ half: [0.26 * tr.s, 3, 0.26 * tr.s], pos: [tr.x, tr.y + 3, tr.z], quat: [0, 0, 0, 1], tag: 'tree' });
   const R = { rock_07: [0.07, 0.065, 0.14], rock_09: [0.034, 0.014, 0.062], namaqualand_boulder_04: [0.98, 0.8, 0.95], rock_face_01: [2.2, 1.6, 1.4] } as const;
   for (const r of rocks) { const [x, y, z] = R[r.model]; q.setFromAxisAngle(Y, r.yaw); const off = new THREE.Vector3(0, y * r.s, r.model === 'rock_face_01' ? -1.6 * r.s : 0).applyQuaternion(q); colliders.push({ half: [x * r.s, y * r.s, z * r.s], pos: [r.x + off.x, r.y + off.y, r.z + off.z], quat: [q.x, q.y, q.z, q.w], tag: 'rock' }); }
-  return { builder: b, colliders, trees, rocks, props, wires, footprints };
+  return { builder: b, colliders, trees, rocks, props, wires, coils, footprints };
 }
