@@ -6,11 +6,11 @@ import { saveManager } from '../game/save/SaveManager';
 export type SettingsQuality = 'low' | 'medium' | 'high' | 'ultra';
 export interface Settings {
   quality: SettingsQuality; shadows: boolean; resolution: number; fov: number;
-  sensitivity: number; invertY: boolean; cameraSway: number; crouchToggle: boolean;
+  sensitivity: number; invertY: boolean; cameraSway: number; /** Lean in and narrow the view a little during conversations. */ closeFraming: boolean; crouchToggle: boolean;
   master: number; ambience: number; effects: number; music: number; subtitlesLarge: boolean; showFps: boolean; adaptive: boolean;
   difficulty: DifficultyId; aimToggle: boolean; crosshair: boolean; awarenessHints: boolean; squadPanel: boolean; hudScale: number; hudOpacity: number; bindings: Bindings;
 }
-export const DEFAULT_SETTINGS: Settings = { quality: 'high', shadows: true, resolution: 1, fov: 75, sensitivity: 1, invertY: false, cameraSway: 1, crouchToggle: false, master: 0.8, ambience: 0.8, effects: 0.8, music: 0.55, subtitlesLarge: false, showFps: false, adaptive: true,
+export const DEFAULT_SETTINGS: Settings = { quality: 'high', shadows: true, resolution: 1, fov: 75, sensitivity: 1, invertY: false, cameraSway: 1, closeFraming: true, crouchToggle: false, master: 0.8, ambience: 0.8, effects: 0.8, music: 0.55, subtitlesLarge: false, showFps: false, adaptive: true,
   difficulty: 'regular', aimToggle: false, crosshair: true, awarenessHints: true, squadPanel: true, hudScale: 1, hudOpacity: 1, bindings: DEFAULT_BINDINGS };
 
 /** Keeps only known keys whose stored type matches, so old or damaged settings can never break start-up. */

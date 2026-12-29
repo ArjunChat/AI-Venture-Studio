@@ -20,9 +20,9 @@ function Awareness({ contacts }: { contacts: Contact[] }) {
   return <g data-testid="awareness">{contacts.filter((c) => c.state !== 'calm').map((c) => { const bearing = Math.atan2(c.x - x, -(c.z - z)) + yaw, deg = (bearing * 180) / Math.PI, hostile = c.state === 'hostile', k = hostile ? 1 : c.awareness; return <g key={c.id} transform={`rotate(${deg})`}><path d={arc(132, 0.17)} fill="none" stroke="#0b0e0f" strokeOpacity=".5" strokeWidth="7" /><path d={arc(132, 0.17)} fill="none" stroke="#ece5d5" strokeOpacity=".35" strokeWidth="3.5" /><path d={arc(132, 0.17 * Math.max(0.08, k))} fill="none" stroke={hostile ? '#cf5a3a' : '#dca04c'} strokeWidth="3.5" /></g>; })}</g>;
 }
 function Reticle() {
-  const c = useCombat(), { yaw, cameraMode } = usePlayer(), s = useSettings(), overlay = useGame((g) => g.overlay), now = performance.now(), hit = c.hit && now - c.hit.at < 260 ? c.hit : null, hurts = c.hurts.filter((h) => now - h.at < 1500);
+  const c = useCombat(), { yaw } = usePlayer(), s = useSettings(), overlay = useGame((g) => g.overlay), now = performance.now(), hit = c.hit && now - c.hit.at < 260 ? c.hit : null, hurts = c.hurts.filter((h) => now - h.at < 1500);
   useFade(!!hit || hurts.length > 0); if (overlay || c.down) return null;
-  const gap = Math.max(5, c.gap * innerHeight), bare = cameraMode === 'fps' && c.aim > 0.5, show = s.crosshair && c.weapon && !c.scoped && !bare && c.weapon.reload === 0, colour = c.hold === 'none' ? '#ece5d5' : '#cf5a3a';
+  const gap = Math.max(5, c.gap * innerHeight), bare = c.aim > 0.5, show = s.crosshair && c.weapon && !c.scoped && !bare && c.weapon.reload === 0, colour = c.hold === 'none' ? '#ece5d5' : '#cf5a3a';
   return (
     <svg className="absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 overflow-visible" viewBox="-160 -160 320 320" aria-hidden>
       {show && <g data-testid="crosshair" stroke={colour} strokeWidth="1.8" style={{ filter: 'drop-shadow(0 0 1.5px #000)' }}>{[0, 90, 180, 270].map((r) => <path key={r} d={`M0 ${-gap}v-8`} transform={`rotate(${r})`} />)}<circle r="1" fill={colour} stroke="none" /></g>}

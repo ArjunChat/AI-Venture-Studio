@@ -12,6 +12,7 @@ import { CombatSystem } from '../combat/CombatSystem';
 import type { Body } from '../combat/Ballistics';
 import { displayName, getCharacter, type CharacterId } from '../characters/CharacterData';
 import { DEFAULT_OUTFITS, sanitizeOutfit, type Customization } from '../characters/Customization';
+import { Doors } from '../interaction/Doors';
 import { InteractionManager, type InteractTarget } from '../interaction/InteractionManager';
 import { MissionManager } from '../missions/MissionManager';
 import { EncounterDirector } from '../missions/EncounterDirector';
@@ -21,7 +22,7 @@ import { NPCMotion } from '../npcs/Patrol';
 import { CollisionManager } from '../physics/CollisionManager';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { PlayerController } from '../player/PlayerController';
-import type { CameraMode, MoveIntent } from '../player/PlayerState';
+import type { MoveIntent } from '../player/PlayerState';
 import { SAVE_VERSION, type SaveGame } from '../save/SaveManager';
 import { buildWorldLayout, type WorldLayout } from '../world/structures';
 import { getTerrain, type TerrainData } from '../world/terrainData';
@@ -46,7 +47,7 @@ export class Simulation {
   readonly mission: MissionManager;
   readonly narrative: NarrativeManager;
   readonly interaction = new InteractionManager();
-  readonly combat: CombatSystem; readonly encounter: EncounterDirector;
+  readonly doors: Doors; readonly combat: CombatSystem; readonly encounter: EncounterDirector;
   /** Where everyone in the valley is right now. */
   readonly people = new Map<string, NPCMotion>();
   location: WorldLocation | null = null;
@@ -58,14 +59,14 @@ export class Simulation {
   private constructor(readonly physics: PhysicsManager, readonly characterId: CharacterId, private events: SimulationEvents, difficulty: DifficultyId) {
     this.outfit = { ...DEFAULT_OUTFITS[characterId] };
     const c = new CollisionManager(physics);
-    c.addTerrain(this.terrain); c.addStatic(this.layout.colliders); c.addBounds();
+    c.addTerrain(this.terrain); c.addStatic(this.layout.colliders); c.addBounds(); this.doors = new Doors(this.layout.builder.doors, physics, c.surfaces); for (const d of this.doors.list) this.interaction.add(d.target);
     this.narrative = new NarrativeManager(characterId);
     this.mission = new MissionManager(MISSION_01, { onObjectiveComplete: (a, b) => this.events.onObjectiveComplete?.(a, b), onMissionComplete: (m) => this.events.onMissionComplete?.(m), onOptional: (o, st) => this.events.onOptional?.(o, st) });
     for (const n of NPCS) {
-      const y = this.terrain.heightAt(n.x, n.z), collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z };
+      const y = this.terrain.heightAt(n.x, n.z), collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z, height: 1.55 };
       this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, target, collider, this.terrain.heightAt));
     }
-    for (const o of INTERACTABLES) this.interaction.add({ ...o, kind: o.action ? 'action' : 'object', y: this.terrain.heightAt(o.x, o.z) });
+    for (const o of INTERACTABLES) this.interaction.add({ ...o, kind: o.action ? 'action' : 'object', y: this.terrain.heightAt(o.x, o.z), height: o.y });
     physics.step();
     this.player = new PlayerController(physics, this.terrain);
     this.player.teleport(SPAWN.x, SPAWN.z); this.player.yaw = this.player.bodyYaw = SPAWN.yaw;
@@ -86,9 +87,17 @@ export class Simulation {
     const move = this.combat.control(intent, dt), near: { x: number; z: number; radius: number }[] = [];
     for (const p of this.people.values()) { if (!p.following) near.push({ x: p.x, z: p.z, radius: 0.55 }); p.update(dt, x, z, goal?.type === 'talk' && goal.npc === p.def.id); }
     this.player.update(move, dt); this.physics.step(); this.combat.update(dt, near);
+    this.doors.update(dt, this.player.pos, [...[...this.people.values()].filter((p) => !p.following), ...this.combat.squad.members.map((m) => ({ x: m.pos.x, z: m.pos.z, speed: m.speed }))]);
     this.trackLocation();
-    this.encounter.update(dt); this.interaction.update(this.player.pos, this.player.yaw);
+    const p = this.player; this.encounter.update(dt); this.interaction.update({ x: p.pos.x, y: p.pos.y, z: p.pos.z, eye: p.eye, yaw: p.yaw, pitch: p.pitch }, this.inSight);
   }
+  /** Nothing solid between the player's eye and a thing within reach. The thing itself, and what it stands on, do not count. */
+  private readonly inSight = (t: InteractTarget) => {
+    const p = this.player, o = { x: p.pos.x, y: p.pos.y + p.eye, z: p.pos.z }, d = { x: t.x - o.x, y: t.y + (t.height ?? 1) - o.y, z: t.z - o.z }, far = Math.hypot(d.x, d.y, d.z), free = far - (t.kind === 'door' ? 0.25 : 0.9); if (free <= 0) return true;
+    const own = this.doors.get(t.id)?.collider.handle; return !this.physics.world.castRay(new RAPIER.Ray(o, { x: d.x / far, y: d.y / far, z: d.z / far }), free, true, undefined, undefined, p.collider, undefined, (c) => !this.bodies.has(c.handle) && c.handle !== own);
+  };
+  /** Pushes or pulls a door. */
+  useDoor(target: InteractTarget) { return this.doors.get(target.id)?.toggle(this.player.pos) ?? null; }
   /** Saving in the middle of a fight, or after losing one, would trap the player there. */
   get canSave() { return !this.combat.contact && !this.player.down; }
   /** Height of the walkable surface under a point, close to a known height. Ignores people. */
@@ -108,7 +117,7 @@ export class Simulation {
   /** Begins the conversation or inspection under the crosshair. Mission credit is given when it ends. */
   beginInteraction(): { target: InteractTarget; lines: DialogueLine[] } | null {
     const target = this.interaction.current;
-    if (!target || target.id.startsWith('revive_') || this.combat.contact) return null;
+    if (!target || target.kind === 'door' || target.id.startsWith('revive_') || this.combat.contact) return null;
     const lines = this.narrative.script(target.id, this.mission.current?.id ?? null);
     return lines.length ? { target, lines } : null;
   }
@@ -117,12 +126,12 @@ export class Simulation {
     this.mission.handle(target.kind === 'npc' ? { type: 'talk', npc: target.id } : { type: 'inspect', object: target.id });
   }
 
-  serialize(cameraMode: CameraMode): SaveGame {
+  serialize(): SaveGame {
     const p = this.player;
     return {
       version: SAVE_VERSION, savedAt: Date.now(), playSeconds: this.playSeconds, characterId: this.characterId, customization: { ...this.outfit },
-      player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.move.stamina, cameraMode },
-      mission: this.mission.serialize(), discovered: [...this.mission.discovered], flags: [...this.narrative.flags], combat: this.encounter.serialize(),
+      player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.move.stamina },
+      mission: this.mission.serialize(), discovered: [...this.mission.discovered], flags: [...this.narrative.flags], doors: this.doors.serialize(), combat: this.encounter.serialize(),
     };
   }
   private restore(s: SaveGame) {
@@ -130,7 +139,7 @@ export class Simulation {
     const p = this.player;
     p.teleport(s.player.x, s.player.z, Math.max(s.player.y, this.terrain.heightAt(s.player.x, s.player.z)) + 0.03);
     p.yaw = p.bodyYaw = s.player.yaw; p.pitch = s.player.pitch; p.health = s.player.health; p.move.stamina = s.player.stamina;
-    this.mission.restore(s.mission, s.discovered); s.flags.forEach((f) => this.narrative.flags.add(f)); this.playSeconds = s.playSeconds; this.encounter.restore(s.combat);
+    this.mission.restore(s.mission, s.discovered); s.flags.forEach((f) => this.narrative.flags.add(f)); this.playSeconds = s.playSeconds; this.encounter.restore(s.combat); this.doors.restore(s.doors, p.pos);
   }
   dispose() { this.physics.dispose(); }
 }

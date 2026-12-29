@@ -53,7 +53,7 @@ describe('outfits', () => {
   it('repairs unknown values and keeps valid ones', () => { expect(sanitizeOutfit('rohan', { uniform: 'nope', vest: 7 })).toEqual(DEFAULT_OUTFITS.rohan); expect(sanitizeOutfit('rohan', { uniform: 'arid' }).uniform).toBe('arid'); expect(sanitizeOutfit('rohan', null)).toEqual(DEFAULT_OUTFITS.rohan); });
   it('gives the four people four different silhouettes', () => { const kit = CHARACTERS.map((c) => { const o = DEFAULT_OUTFITS[c.id]; return [o.vest, o.pack, o.headgear, o.comms, o.scarf, o.facialHair].join(); }); expect(new Set(kit).size).toBe(4); });
   it('reads Stage 1 saves, and round-trips an outfit', async () => {
-    const s = await makeSim('vikram'); s.outfit = sanitizeOutfit('vikram', { ...DEFAULT_OUTFITS.vikram, uniform: 'slate' }); const g = s.serialize('tps'); expect(parseSave(JSON.parse(JSON.stringify(g)))?.customization.uniform).toBe('slate');
+    const s = await makeSim('vikram'); s.outfit = sanitizeOutfit('vikram', { ...DEFAULT_OUTFITS.vikram, uniform: 'slate' }); const g = s.serialize(); expect(parseSave(JSON.parse(JSON.stringify(g)))?.customization.uniform).toBe('slate');
     expect(parseSave({ ...g, customization: { uniform: 'highland' } })?.customization).toEqual({ ...DEFAULT_OUTFITS.vikram, uniform: 'highland' }); s.dispose();
   });
 });

@@ -65,7 +65,7 @@ export class AudioManager {
   stopVoice() { this.voiceToken++; this.voiceSource?.stop(); this.voiceSource = null; }
   /** Radio-style blip for lines without a recorded voice. */
   dialogue() { if (!this.ctx) return; this.burst(1700, 4, 0.05, 0.3); this.burst(1500, 5, 0.04, 0.2, 0.07); }
-  camera() { if (this.ctx) this.burst(3000, 2, 0.03, 0.16); }
+  torch() { if (this.ctx) this.burst(3000, 2, 0.03, 0.16); }
   objective() { if (this.ctx) [293.7, 440, 587.3].forEach((f, i) => this.tone(f, 0.9, 0.055, 'triangle', this.buses.effects, i * 0.13)); }
   missionComplete() { if (this.ctx) [146.8, 220, 293.7, 349.2, 440].forEach((f, i) => this.tone(f, 3.2, 0.06, 'triangle', this.buses.music, i * 0.24)); }
   suspend() { void this.ctx?.suspend(); } resume() { void this.ctx?.resume(); }

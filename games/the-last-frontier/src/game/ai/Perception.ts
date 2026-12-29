@@ -13,6 +13,7 @@ export const SENSES = {
   /** Awareness per second for a walking person in plain view, up close. */ rate: 3,
   posture: { crouched: 0.5, standing: 1 }, motion: { still: 0.6, walking: 1, sprinting: 1.5 }, /** Share hidden by thick forest. */ forest: 0.5,
   steps: { crouched: 2.5, walking: 8, sprinting: 17 }, /** Walls and rocks soften sound. */ muffled: 0.6,
+  /** How much easier somebody with a lit torch is to notice. */ torch: 1.6,
   suspicious: 0.35, investigate: 0.65, alert: 1, fade: 0.11,
 };
 

@@ -10,7 +10,9 @@ const TILE: Partial<Record<MatName, number>> = { concrete: 3, plaster: 2.6, floo
 
 export interface ColliderDef { half: [number, number, number]; pos: [number, number, number]; quat: [number, number, number, number]; tag?: string; mat?: MatName }
 export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' | 'stone' }
-export interface Opening { x: number; w: number; y?: number; h: number; kind: 'door' | 'window' | 'open' }
+export interface Opening { x: number; w: number; y?: number; h: number; kind: 'door' | 'window' | 'open'; /** Hangs a working leaf in the doorway. */ leaf?: { id: string; label: string; open: boolean; mat: 'planks' | 'steel' } }
+/** A leaf in a doorway. `yaw` is the direction of the closed leaf, away from the hinge. */
+export interface DoorDef { id: string; label: string; open: boolean; mat: 'planks' | 'steel'; w: number; h: number; hinge: [number, number, number]; yaw: number; /** Middle of the doorway. */ x: number; z: number; /** Direction it stands open in at the start. */ side: 1 | -1 }
 
 type V3 = [number, number, number];
 interface Opts { r?: V3; solid?: boolean; s?: V3 }
@@ -24,6 +26,7 @@ export class StructureBuilder {
   readonly buckets = new Map<string, Map<MatName, Bucket>>();
   readonly colliders: ColliderDef[] = [];
   readonly signs: SignDef[] = [];
+  readonly doors: DoorDef[] = [];
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private cluster = 'misc';
   private groundY = 0;
@@ -100,6 +103,10 @@ export class StructureBuilder {
         const f = 0.07, d = t + 0.06;
         this.box(frame, [f, o.h, d], [l + f / 2, y, 0], { solid: false }); this.box(frame, [f, o.h, d], [r - f / 2, y, 0], { solid: false });
         this.box(frame, [o.w, f, d], [o.x, y + o.h - f, 0], { solid: false });
+      }
+      if (o.leaf) { // hangs between the frame posts, hinged on the left as seen from outside
+        const f = 0.07, w = o.w - f * 2, p = new THREE.Vector3(l + f, y + 0.01, 0).applyMatrix4(this.top), c = new THREE.Vector3(o.x, y, 0).applyMatrix4(this.top), x = new THREE.Vector3(1, 0, 0).transformDirection(this.top);
+        this.doors.push({ ...o.leaf, w, h: o.h - f - 0.02, hinge: [p.x, p.y, p.z], yaw: Math.atan2(-x.z, x.x), x: c.x, z: c.z, side: 1 });
       }
       if (o.kind === 'window') {
         this.box(frame, [o.w + 0.12, 0.06, t + 0.16], [o.x, y - 0.03, 0], { solid: false });

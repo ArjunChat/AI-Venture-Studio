@@ -5,6 +5,7 @@ import { applyEnvironment, createSky } from './Environment';
 import { Lighting } from './Lighting';
 import { QUALITY, type QualityProfile } from './quality';
 import { createStructureMaterials, signTexture } from './materials';
+import { StructureBuilder, type DoorDef } from './StructureBuilder';
 import type { WorldLayout } from './structures';
 import { createTerrainMaterial, createTerrainMeshes } from './Terrain';
 import type { TerrainData } from './terrainData';
@@ -17,7 +18,7 @@ export class WorldManager {
   readonly group = new THREE.Group();
   readonly vegetation = new Vegetation();
   readonly lighting: Lighting; readonly weather: Weather; readonly sky: THREE.Mesh;
-  private readonly profile: QualityProfile; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag!: THREE.Mesh; private brazier!: THREE.PointLight;
+  private readonly profile: QualityProfile; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag!: THREE.Mesh; private brazier!: THREE.PointLight; private readonly leaves = new Map<string, THREE.Group>();
 
   constructor(private terrain: TerrainData, private layout: WorldLayout, quality: SettingsQuality, shadows: boolean) {
     const Q = (this.profile = QUALITY[quality]); setAnisotropy(Q.anisotropy);
@@ -36,6 +37,7 @@ export class WorldManager {
     for (const { cluster, mat, geometry } of this.layout.builder.geometries()) {
       const m = new THREE.Mesh(geometry, mats[mat]); m.name = `${cluster}:${mat}`; m.receiveShadow = true; m.castShadow = mat !== 'glass' && mat !== 'lamp' && mat !== 'rope' && mat !== 'solar'; m.matrixAutoUpdate = false; this.group.add(m); const s = geometry.boundingSphere!; this.cull(m, s.center, s.radius, Math.max(2, s.radius));
     }
+    for (const d of this.layout.builder.doors) this.hang(d, mats);
     await document.fonts?.ready;
     for (const s of this.layout.builder.signs) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), s.style === 'terminal' ? new THREE.MeshBasicMaterial({ map: signTexture(s.text, s.style, s.w, s.h) }) : new THREE.MeshStandardMaterial({ map: signTexture(s.text, s.style, s.w, s.h), roughness: 0.85 })); m.applyMatrix4(s.matrix); m.receiveShadow = true; this.group.add(m); }
     const pts: number[] = []; // cables, fence strands and guy lines
@@ -47,6 +49,20 @@ export class WorldManager {
     L.addLamp(-20, y(-20, 62) + 2.7, 62, 0xffd9a8, 16, 11); L.addLamp(111, y(111, -106) + 2.7, -105.4, 0xcfe4ff, 26, 13); this.brazier = L.addLamp(this.weather.brazier.x, this.weather.brazier.y + 0.5, this.weather.brazier.z, 0xff8a3c, 14, 12); L.addLamp(-44.6, y(-45, -43) + 1.1, -44.6, 0xff9a50, 5, 7);
     this.buildFlag(y(-7.5, 50));
   }
+  /** A door leaf with its battens, handles and hinges, in the leaf's own space so it can swing. */
+  private hang(d: DoorDef, mats: Awaited<ReturnType<typeof createStructureMaterials>>) {
+    const b = new StructureBuilder(), steel = d.mat === 'steel', x = d.w / 2, g = new THREE.Group(), T = 0.055;
+    b.box(d.mat, [d.w - 0.02, d.h - 0.03, T], [x, 0.01, 0], { solid: false });
+    for (const s of [-1, 1]) {
+      const z = s * (T / 2 + 0.012); for (const y of steel ? [0.14, d.h - 0.3] : [0.24, d.h / 2 - 0.05, d.h - 0.36]) b.box(d.mat, [d.w - 0.1, 0.13, 0.024], [x, y, z], { solid: false });
+      if (steel) for (const k of [0.1, d.w - 0.1]) b.box('steel', [0.09, d.h - 0.3, 0.02], [k, 0.14, z], { solid: false });
+      b.box('steel', [0.05, 0.2, 0.014], [d.w - 0.1, 0.94, z + s * 0.012], { solid: false }); b.box('steel', [0.13, 0.024, 0.02], [d.w - 0.14, 1.04, z + s * 0.045], { solid: false }); b.box('steel', [0.022, 0.024, 0.05], [d.w - 0.09, 1.04, z + s * 0.028], { solid: false });
+    }
+    for (const y of [0.22, d.h - 0.4]) b.box('steel', [0.035, 0.12, 0.09], [0.012, y, 0], { solid: false });
+    for (const { mat, geometry } of b.geometries()) { const m = new THREE.Mesh(geometry, mats[mat]); m.castShadow = m.receiveShadow = true; g.add(m); }
+    g.position.set(...d.hinge); g.rotation.y = d.yaw; this.group.add(g); this.leaves.set(d.id, g);
+  }
+  setDoors(list: readonly { def: { id: string }; yaw: number }[]) { for (const d of list) { const g = this.leaves.get(d.def.id); if (g) g.rotation.y = d.yaw; } }
   private buildFlag(gy: number) { // original task-force pennant
     const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d')!; g.fillStyle = '#27343a'; g.fillRect(0, 0, 512, 320); g.fillStyle = '#c98a3a'; g.fillRect(0, 262, 512, 22);
     g.fillStyle = '#e8e0cc'; g.beginPath(); g.moveTo(120, 232); g.lineTo(226, 70); g.lineTo(276, 148); g.lineTo(308, 104); g.lineTo(392, 232); g.closePath(); g.fill(); g.fillStyle = '#27343a'; g.beginPath(); g.moveTo(226, 112); g.lineTo(196, 158); g.lineTo(224, 146); g.lineTo(236, 162); g.lineTo(250, 148); g.closePath(); g.fill();

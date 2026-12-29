@@ -27,6 +27,8 @@ export const PLAYER = {
   safeFallSpeed: 11,
 };
 
-export const CAMERA = { near: 0.08, far: 4200, tpsDistance: 2.7, tpsShoulder: 0.52, tpsHeight: 1.6, /** Metres the boom shortens while aiming. */ tpsAim: 1.15, pitchLimit: 1.38 };
+export const CAMERA = { near: 0.06, far: 4200, /** Metres from the middle of the body to the eyes. */ forward: 0.06, /** Radius kept free around the eye. */ clearance: 0.15, pitchLimit: 1.45 };
+/** Metres covered by one step, from slow to fast. Sound, head and hands all count the same steps. */
+export const STRIDE = { crouch: 0.72, walk: 1.12, sprint: 1.78 };
 
-export const INTERACT = { range: 2.8, facing: 0.25 };
+export const INTERACT = { range: 2.8, facing: 0.25, /** For things that share a wall with others. */ squarely: 0.72 };

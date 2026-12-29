@@ -16,7 +16,8 @@ export async function playMission(id: CharacterId) {
   go([0, 40], [0, 24], [-6, 0], [-24, -24], [-38, -34], [-50.2, -40]); use('elder', -51.5, -38.5);
   go([-38, -32], [-56, -14], [-84, 6], [-104, 32], [-117, 50]); expect(done).toContain('explore');
   go([-104, 32], [-84, 6], [-56, -14], [-31, -36], [-32, -48], [-26, -76], [2, -98], [40, -110], [76, -106], [92, -103]); expect(done).toContain('locate_comms');
-  go([100, -103.5], [103.4, -105], [107.5, -105], [110.8, -106.5], [113.2, -106.9]); use('relay_console', 113.4, -108.5);
+  go([100, -103.5], [103.4, -105], [104.2, -105]); expect(walkTo(s, 104.8, -105, 0.2)).toBe(true); run(s, 0.4); face(s, 106.2, -105); const door = s.interaction.current!; expect([door?.id, door?.verb]).toEqual(['door_relay', 'Open']); expect(s.useDoor(door)).toBe(true); run(s, 1.2); // the bunker is shut
+  go([107.5, -105], [110.8, -106.5], [113.2, -106.9]); use('relay_console', 113.4, -108.5);
   expect(done).toEqual(['enter_fob', 'speak_officer', 'visit_briefing', 'speak_squad', 'explore', 'locate_comms', 'complete']);
   expect(completed).toBe(true); const secs = s.playSeconds; s.dispose(); return secs;
 }

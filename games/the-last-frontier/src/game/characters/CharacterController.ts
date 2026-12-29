@@ -31,6 +31,8 @@ export class CharacterController {
     if (o.emotes) await loadGLTF(`characters/emotes_${gender}.glb`).then((g) => c.animation.add(g.animations)).catch(() => { /* the core clips are enough to keep going */ });
     return c;
   }
+  /** Between the eyes, world space, as last drawn. */
+  eyes(out: THREE.Vector3) { out.setFromMatrixPosition(this.model.bones.get('b_Head')!.matrixWorld); out.y += 0.07; return out; }
   dress(outfit: Partial<Customization>) { return this.model.dress(outfit); }
 
   /** Turns eyes, head and shoulders towards a world position. */
@@ -62,7 +64,7 @@ export class CharacterController {
   get fallen() { return this.sunk; }
   locomotion(state: MoveState, speed: number, dt: number) { this.update({ state, speed }, dt); }
   stand(clip: ClipName) { this.animation.setBase(clip); }
-  /** In first person the body stays in the world as a shadow only. */
-  setHidden(h: boolean) { this.hidden = h; this.model.setHidden(h); }
+  /** The player's own body is never drawn. It stays in the world as a cheap shadow, without a face to animate. */
+  asShadow() { this.hidden = true; this.model.setHidden(true); this.model.setLod(1); this.animation.footIK = 0; }
   dispose() { this.animation.dispose(); this.model.dispose(); this.root.removeFromParent(); }
 }

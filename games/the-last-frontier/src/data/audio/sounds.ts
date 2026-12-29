@@ -35,6 +35,8 @@ export const SOUNDS = {
   radio: { layers: [n('bandpass', 1900, 1900, 0.35, 0.06, 0, 3), n('bandpass', 1500, 1500, 0.22, 0.05, 0.08, 3)], gain: 0.45, vary: 0.03, reach: 99 },
   order: { layers: [t(520, 660, 0.12, 0.09, 0, 'triangle')], gain: 0.5, vary: 0, reach: 99 },
   refused: { layers: [t(300, 220, 0.14, 0.14, 0, 'triangle')], gain: 0.5, vary: 0, reach: 99 },
+  door_steel: { layers: [click(900, 0.5), n('bandpass', 420, 260, 0.3, 0.5, 0.05, 4), t(170, 120, 0.12, 0.45, 0.06, 'triangle'), n('lowpass', 300, 90, 0.5, 0.16, 0.6), click(700, 0.5, 0.62)], gain: 0.6, vary: 0.06, reach: 14 },
+  door_wood: { layers: [click(1300, 0.35), n('bandpass', 760, 520, 0.2, 0.42, 0.05, 6), n('lowpass', 420, 140, 0.4, 0.1, 0.6)], gain: 0.55, vary: 0.08, reach: 12 },
   power_down: { layers: [t(98, 28, 0.6, 1.3, 0, 'sawtooth'), n('lowpass', 500, 90, 0.4, 0.9)], gain: 0.4, vary: 0, reach: 25 },
 } satisfies Record<string, SoundDef>;
 export type SoundId = keyof typeof SOUNDS;

@@ -2,14 +2,14 @@ import { DEFAULT_BINDINGS, type Bindings, type Control } from '../../data/contro
 import type { SlotId } from '../../data/combat/weapons';
 import type { MoveIntent } from '../player/PlayerState';
 
-export type Action = Exclude<Control, 'fire' | 'fireKey' | 'aim' | 'aimKey' | 'reload' | 'primary' | 'secondary' | 'holster'> | 'pause' | 'weapon' | `pick${number}`;
+export type Action = Exclude<Control, 'fire' | 'fireKey' | 'aim' | 'aimKey' | 'reload' | 'inspect' | 'primary' | 'secondary' | 'holster'> | 'pause' | 'weapon' | `pick${number}`;
 const WEAPON: Partial<Record<Control, SlotId | 'holster'>> = { primary: 'primary', secondary: 'secondary', holster: 'holster' };
 
 /** Keyboard and mouse state, edge-triggered actions and mouse look (pointer lock, or drag when the browser refuses it). The mouse only fires while the pointer is locked: a drag to look around must never be a shot. */
 export class InputManager {
   private readonly down = new Set<string>(); private jumpQueued = false; private dragging = false;
   private dx = 0; private dy = 0;
-  private reloadQueued = false; private selectQueued: SlotId | 'holster' | null = null; private aimToggled = false; private controls = new Map<string, Control>(); private codes: Bindings = DEFAULT_BINDINGS;
+  private reloadQueued = false; private inspectQueued = false; private selectQueued: SlotId | 'holster' | null = null; private aimToggled = false; private controls = new Map<string, Control>(); private codes: Bindings = DEFAULT_BINDINGS;
   aimToggleMode = false; /** While the order menu is open, number keys choose orders. */ menuOpen = false;
   crouchToggled = false; crouchToggleMode = false;
   /** Only while enabled do movement keys and the mouse drive the player. */
@@ -39,7 +39,7 @@ export class InputManager {
     if (code === 'Escape') return this.onAction('pause'); const digit = /^Digit([1-6])$/.exec(code); if (this.enabled && this.menuOpen && digit) return this.onAction(`pick${Number(digit[1])}`);
     const c = this.controls.get(code); if (!c) return false;
     if (c === 'fire' || c === 'fireKey') return false; if (c === 'aim' || c === 'aimKey') { if (this.enabled && this.aimToggleMode) this.aimToggled = !this.aimToggled; return false; }
-    if (c === 'reload') { if (this.enabled) this.reloadQueued = true; return this.enabled; } const w = WEAPON[c]; if (w) { if (this.enabled) this.selectQueued = w; return this.enabled; }
+    if (c === 'reload') { if (this.enabled) this.reloadQueued = true; return this.enabled; } if (c === 'inspect') { if (this.enabled) this.inspectQueued = true; return this.enabled; } const w = WEAPON[c]; if (w) { if (this.enabled) this.selectQueued = w; return this.enabled; }
     if (this.enabled && c === 'jump') this.jumpQueued = true; if (this.enabled && c === 'crouch' && this.crouchToggleMode) this.crouchToggled = !this.crouchToggled;
     return this.onAction(c as Action);
   }
@@ -49,13 +49,13 @@ export class InputManager {
   /** Fails quietly: Chrome refuses for about a second after ESC, and drag-look keeps working. */
   lock() { if (this.locked) return; try { void Promise.resolve(this.el.requestPointerLock()).catch(() => {}); } catch { /* unsupported */ } }
   unlock() { if (this.locked) document.exitPointerLock(); }
-  clear() { this.down.clear(); this.jumpQueued = this.reloadQueued = this.aimToggled = false; this.selectQueued = null; this.dragging = false; this.dx = this.dy = 0; }
+  clear() { this.down.clear(); this.jumpQueued = this.reloadQueued = this.inspectQueued = this.aimToggled = false; this.selectQueued = null; this.dragging = false; this.dx = this.dy = 0; }
   takeLook(): [number, number] { const r: [number, number] = [this.dx, this.dy]; this.dx = this.dy = 0; return r; }
   private axis(p: string[], n: string[]) { return (p.some((k) => this.down.has(k)) ? 1 : 0) - (n.some((k) => this.down.has(k)) ? 1 : 0); }
   intent(): MoveIntent {
-    const jump = this.jumpQueued, reload = this.reloadQueued, select = this.selectQueued; this.jumpQueued = this.reloadQueued = false; this.selectQueued = null;
+    const jump = this.jumpQueued, reload = this.reloadQueued, inspect = this.inspectQueued, select = this.selectQueued; this.jumpQueued = this.reloadQueued = this.inspectQueued = false; this.selectQueued = null;
     return { x: this.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']), z: this.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']), sprint: this.down.has('ShiftLeft') || this.down.has('ShiftRight'), jump, crouch: this.crouchToggleMode ? this.crouchToggled : this.held('crouch'),
-      fire: this.held('fire', 'fireKey'), aim: this.aimToggleMode ? this.aimToggled : this.held('aim', 'aimKey'), reload, select };
+      fire: this.held('fire', 'fireKey'), aim: this.aimToggleMode ? this.aimToggled : this.held('aim', 'aimKey'), reload, inspect, select };
   }
   dispose() { this.unlock(); this.off.abort(); }
 }

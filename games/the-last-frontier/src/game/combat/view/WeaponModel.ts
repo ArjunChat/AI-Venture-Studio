@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { closeUp } from '../../firstperson/closeUp';
 import type { WeaponId } from '../../../data/combat/weapons';
 
 /** Original fictional weapons, modelled in code. Space: origin in the middle of the pistol grip, -Z towards the muzzle, +Y up, metres. */
@@ -95,13 +96,17 @@ export function weaponMaterial() {
   m.customProgramCacheKey = () => 'tlf-weapon'; return m;
 }
 
+let near: THREE.MeshStandardMaterial | null = null;
+/** The same surface for the weapon in the player's own hands. */
+const viewMaterial = () => { if (near) return near; const w = weaponMaterial(), m = w.clone(); m.onBeforeCompile = w.onBeforeCompile; m.customProgramCacheKey = w.customProgramCacheKey; return (near = closeUp(m)); };
+
 let ghost: THREE.Material | null = null; const ghostMaterial = () => (ghost ??= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
 
 /** One weapon in somebody's hands. `simple` draws it in a single call, without moving parts. */
 export class WeaponModel {
   readonly root = new THREE.Group(); readonly points: WeaponPoints; private readonly mag: THREE.Mesh | null = null; private readonly bolt: THREE.Mesh | null = null; private recoil = 0;
-  constructor(readonly id: WeaponId, simple = false, shadows = true) {
-    const p = weaponParts(id); this.points = p.points; const add = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, weaponMaterial()); m.castShadow = shadows; m.receiveShadow = true; this.root.add(m); return m; };
+  constructor(readonly id: WeaponId, simple = false, /** In the player's own hands. */ own = false) {
+    const p = weaponParts(id); this.points = p.points; const add = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, own ? viewMaterial() : weaponMaterial()); m.castShadow = !own; m.receiveShadow = true; this.root.add(m); return m; };
     if (simple) add(p.whole); else { add(p.body); this.mag = add(p.mag); this.bolt = add(p.bolt); }
   }
   /** Draws only the shadow, for a body that the first-person camera sits inside. */

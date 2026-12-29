@@ -7,6 +7,12 @@ export interface Handling { /** Left hand target. */ left: THREE.Vector3; /** 0 
 const h: Handling = { left: new THREE.Vector3(), pinch: 0, mag: new THREE.Vector3(), pull: 0, pitch: 0, roll: 0, drop: 0 };
 const off = new THREE.Vector3(), pouch = new THREE.Vector3(), magHand = new THREE.Vector3(), S = (a: number, b: number, x: number) => smoothstep(a, b, clamp(x, Math.min(a, b), Math.max(a, b)));
 
+/** Looking the weapon over: its right side, then the left while the action is drawn back far enough to see the chamber. The mark at 0.62 is the one the rules use for the sound. */
+export function inspection(p: WeaponPoints, t: number) {
+  const right = S(0.05, 0.16, t) * (1 - S(0.36, 0.46, t)), leftSide = S(0.4, 0.52, t) * (1 - S(0.88, 1, t)), hand = S(0.5, 0.58, t) * (1 - S(0.72, 0.82, t)), pull = S(0.6, 0.64, t) * (1 - S(0.68, 0.71, t)) * 0.55;
+  h.left.copy(p.support).lerp(p.bolt, hand); h.left.z += pull * p.travel * hand; h.pinch = hand; h.pull = pull; h.mag = off.set(0, 0, 0);
+  h.pitch = h.roll = h.drop = 0; return { h, yaw: right * -0.62 + leftSide * 0.72, pitch: right * 0.42 + leftSide * 0.3, roll: right * -0.5 + leftSide * 0.42, x: right * -0.03 + leftSide * 0.03, y: (right + leftSide) * 0.055, z: (right + leftSide) * -0.05 };
+}
 /** Reload choreography, written in code because the motion library has no weapon clips. The marks at 0.22, 0.68 and 0.88 are the moments the rules use, so sound, rounds and hands agree. */
 export function handling(p: WeaponPoints, reload: number, dry: boolean): Handling {
   h.left.copy(p.support); h.pinch = 0; h.pull = 0; h.pitch = 0; h.roll = 0; h.drop = 0; h.mag = off.set(0, 0, 0); if (reload <= 0) return h;

@@ -13,7 +13,7 @@ export interface SaveGame {
   version: number; savedAt: number; playSeconds: number;
   characterId: CharacterId; customization: Customization;
   player: PlayerSnapshot; mission: MissionProgress; discovered: LocationId[]; flags: string[];
-  /** Added in Stage 3. Older saves do not have it and load without it. */ combat?: CombatSave;
+  /** Added in Stage 3. Older saves do not have it and load without it. */ combat?: CombatSave; /** Doors standing open. Added with the first-person build. */ doors?: string[];
 }
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -29,9 +29,9 @@ export function parseSave(raw: unknown): SaveGame | null {
   if (!strings(raw.discovered) || !strings(raw.flags) || !num(raw.savedAt, 0, 1e15) || !num(raw.playSeconds, 0, 1e9)) return null;
   const combat = parseCombat(raw.combat);
   return {
-    ...(combat ? { combat } : {}), version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
+    ...(combat ? { combat } : {}), ...(strings(raw.doors) ? { doors: raw.doors } : {}), version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
     customization: sanitizeOutfit(raw.characterId, raw.customization),
-    player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, health: Math.max(1, p.health), stamina: p.stamina, cameraMode: p.cameraMode === 'fps' ? 'fps' : 'tps' },
+    player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, health: Math.max(1, p.health), stamina: p.stamina } /* saves from before 0.4 also name a camera, which no longer means anything */,
     mission: { missionId: m.missionId, index: m.index, finished: m.finished },
     discovered: raw.discovered.filter((d): d is LocationId => LOCATIONS.some((l) => l.id === d)), flags: raw.flags,
   };

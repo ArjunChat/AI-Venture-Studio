@@ -3,11 +3,11 @@ import { ORDERS, type OrderId } from '../../../data/combat/squad';
 import { CREW_LOOKS } from '../../../data/world/crewLooks';
 import { useCombat, EMPTY_COMBAT, type Contact, type OptionalView } from '../../../store/combatStore';
 import { useGame } from '../../../store/gameStore';
-import { clamp, damp, dampAngle, wrapAngle } from '../../../utils/math';
+import { clamp, damp, dampAngle, smoothstep, wrapAngle } from '../../../utils/math';
 import type { EnemyBrain } from '../../ai/EnemyBrain';
 import { audio } from '../../audio/AudioManager';
 import { sounds } from '../../audio/SoundBank';
-import type { CameraController } from '../../camera/CameraController';
+import type { PlayerCamera } from '../../camera/PlayerCamera';
 import { CharacterController } from '../../characters/CharacterController';
 import type { Simulation } from '../../core/Simulation';
 import type { NPCManager } from '../../npcs/NPCManager';
@@ -17,11 +17,11 @@ import type { SoundId } from '../../../data/audio/sounds';
 import { ArmedBody, type ArmedState } from './ArmedBody';
 import { CombatEffects } from './CombatEffects';
 import { wrapFace } from './disguise';
-import { ViewModel } from './ViewModel';
+import { STILL, ViewModel, type ViewState } from '../../firstperson/ViewModel';
 import { WeaponModel } from './WeaponModel';
 
 interface Foe { brain: EnemyBrain; body: CharacterController; arms: ArmedBody; yaw: number; unwrap: () => void }
-export interface PresenterDeps { sim: Simulation; cameras: CameraController; camera: THREE.PerspectiveCamera; scene: THREE.Scene; body: CharacterController; npcs: NPCManager; soft: ParticleSystem; glow: ParticleSystem; detail: 'low' | 'full' }
+export interface PresenterDeps { sim: Simulation; view: PlayerCamera; camera: THREE.PerspectiveCamera; scene: THREE.Scene; body: CharacterController; npcs: NPCManager; soft: ParticleSystem; glow: ParticleSystem; detail: 'low' | 'full' }
 const HIT: Record<SurfaceKind, SoundId | null> = { earth: 'hit_earth', stone: 'hit_stone', concrete: 'hit_stone', wood: 'hit_wood', metal: 'hit_metal', cloth: 'hit_cloth', person: 'hit_cloth', none: null };
 const CUE: Record<WeaponCue, SoundId | null> = { draw: 'draw', holster: 'holster', dry: 'dry', magOut: 'mag_out', magIn: 'mag_in', action: 'action', reloaded: null, aim: 'aim', blocked: 'blocked' };
 const SHOT = { rifle: 'shot_rifle', marksman: 'shot_marksman', sidearm: 'shot_sidearm' } as const;
@@ -30,11 +30,11 @@ let hurtId = 1;
 
 /** Turns the combat rules into pictures and sound: weapons in hands, enemies, effects, cues and the numbers on the HUD. It reads the simulation and never changes it. */
 export class CombatPresenter {
-  private readonly player: ArmedBody; private readonly squad = new Map<string, ArmedBody>(); private readonly foes: Foe[] = []; private loading = false; private disposed = false; private readonly fx: CombatEffects; private stow = 0; private primary = '';
+  /** Weapons in the player's shadow. */ private readonly shadow: ArmedBody; private readonly squad = new Map<string, ArmedBody>(); private readonly foes: Foe[] = []; private loading = false; private disposed = false; private readonly fx: CombatEffects; private stow = 0; private primary = '';
   private readonly plates: { id: string; mesh: THREE.Mesh; swing: number; v: number }[] = []; private readonly spare = new Map<string, WeaponModel>(); private readonly ring: THREE.Mesh; private ringLeft = 0;
-  private readonly seen = new Map<string, { x: number; z: number; now: boolean }>(); private lookIn = 0; private readonly state: ArmedState = { weapon: null, raised: 0, aim: 0, dir: new THREE.Vector3(), reload: 0, dry: false, empty: false, sprint: 0, flinch: 0 }; private worry = 0; private lookX = 0; private lookY = 0; private hurtShake = 0;
-  private constructor(private readonly d: PresenterDeps, private readonly hands: ViewModel) {
-    this.player = new ArmedBody(d.body, false); this.fx = new CombatEffects(d.soft, d.glow, (at) => sounds.play('case_drop', at)); d.scene.add(this.fx.group, hands.holder);
+  private readonly seen = new Map<string, { x: number; z: number; now: boolean }>(); private lookIn = 0; private readonly seenAs: ViewState = { ...STILL }; private readonly state: ArmedState = { weapon: null, raised: 0, aim: 0, dir: new THREE.Vector3(), reload: 0, dry: false, empty: false, sprint: 0, flinch: 0 }; private worry = 0; private lookX = 0; private lookY = 0; private hurtShake = 0;
+  private constructor(private readonly d: PresenterDeps, readonly hands: ViewModel) {
+    this.shadow = new ArmedBody(d.body, true); this.shadow.setGhost(true); this.fx = new CombatEffects(d.soft, d.glow, (at) => sounds.play('case_drop', at)); d.scene.add(this.fx.group, hands.holder);
     const steel = new THREE.MeshStandardMaterial({ color: 0xc9c2ae, roughness: 0.6, metalness: 0.35 }); for (const p of d.sim.combat.plates) { const g = new THREE.CylinderGeometry(p.radius, p.radius, 0.018, 28); g.rotateZ(Math.PI / 2); g.translate(0, -p.radius, 0); const m = new THREE.Mesh(g, steel); m.position.set(p.x, p.y + p.radius, p.z); m.castShadow = m.receiveShadow = true; this.fx.group.add(m); this.plates.push({ id: p.id, mesh: m, swing: 0, v: 0 }); }
     const T = d.sim.terrain; for (const [id, x] of [['rifle', 11.3], ['marksman', 11.95]] as const) { const w = new WeaponModel(id, true); w.root.position.set(x, T.heightAt(11.6, 65.4) + 0.5, 65.44); w.root.rotation.set(1.42, 0, 0); this.fx.group.add(w.root); this.spare.set(id, w); }
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xdca04c, transparent: true, depthWrite: false, opacity: 0 })); this.ring.visible = false; this.fx.group.add(this.ring);
@@ -51,14 +51,14 @@ export class CombatPresenter {
 
   // --- after each step of the rules -----------------------------------------
   step() { for (const e of this.d.sim.combat.events) this.on(e); if (!this.foes.length && this.d.sim.combat.enemies.list.length) void this.populate(); }
-  private armed(id: string) { return id === 'player' ? this.player : this.squad.get(id) ?? this.foes.find((f) => f.brain.id === id)?.arms; }
+  private armed(id: string) { return this.squad.get(id) ?? this.foes.find((f) => f.brain.id === id)?.arms; }
   private on(e: CombatEvent) {
-    const { sim, camera, cameras } = this.d, V = useCombat.getState();
+    const { sim, camera, view } = this.d, V = useCombat.getState();
     switch (e.type) {
       case 'shot': {
-        const mine = e.by === 'player', eye = mine && cameras.eyeView, who = this.armed(e.by); if (eye) this.hands.fired(); who?.fired(); const at = (eye ? this.hands.muzzle(a) : who?.muzzle(a)) ?? a.set(e.from.x, e.from.y - 0.1, e.from.z);
-        dir.set(e.to.x - at.x, e.to.y - at.y, e.to.z - at.z).normalize(); const scoped = eye && cameras.scoped && cameras.aim > 0.8; if (!scoped) this.fx.flash(at, dir, eye ? 0.5 : e.weapon === 'sidearm' ? 0.75 : 1); sounds.play(SHOT[e.weapon], mine ? null : e.from, 1); this.fx.tracer(at, e.to); this.fx.impact(e.to, e.normal, e.surface); const h = HIT[e.surface]; if (h) sounds.play(h, e.to);
-        const p = eye ? this.hands.eject(b) : who?.eject(b); if (p && !scoped && camera.position.distanceToSquared(p) < 500) this.fx.eject(p, c.crossVectors(dir, UP).normalize(), sim.surfaceAt(p.x, p.z, sim.player.pos.y), eye ? 0.5 : 1);
+        const mine = e.by === 'player', who = mine ? this.hands : this.armed(e.by); who?.fired(); const at = who?.muzzle(a) ?? a.set(e.from.x, e.from.y - 0.1, e.from.z);
+        dir.set(e.to.x - at.x, e.to.y - at.y, e.to.z - at.z).normalize(); const scoped = mine && view.throughScope; if (!scoped) this.fx.flash(at, dir, mine ? 0.5 : e.weapon === 'sidearm' ? 0.75 : 1); sounds.play(SHOT[e.weapon], mine ? null : e.from, 1); this.fx.tracer(at, e.to); this.fx.impact(e.to, e.normal, e.surface); const h = HIT[e.surface]; if (h) sounds.play(h, e.to);
+        const p = who?.eject(b); if (p && !scoped && camera.position.distanceToSquared(p) < 500) this.fx.eject(p, c.crossVectors(dir, UP).normalize(), sim.surfaceAt(p.x, p.z, sim.player.pos.y), mine ? 0.5 : 1);
         if (!mine) { b.copy(camera.position).sub(a.set(e.from.x, e.from.y, e.from.z)); const along = b.dot(dir); if (sim.combat.enemies.get(e.by) && along > 2 && e.target !== 'player' && a.addScaledVector(dir, along).distanceTo(camera.position) < 1.6) sounds.play('near_miss', a); }
         else if (e.target && sim.combat.enemies.get(e.target)) useCombat.setState({ hit: { at: performance.now(), kind: sim.combat.enemies.get(e.target)!.vitals.down ? 'down' : 'hit' } }); break;
       }
@@ -77,13 +77,13 @@ export class CombatPresenter {
   look(x: number, y: number) { this.lookX += x; this.lookY += y; }
 
   // --- each drawn frame -------------------------------------------------------
-  /** Runs before the player's body is animated, so hands and body agree within a frame. */
-  before(dt: number, talking: boolean) {
-    const { sim, cameras, body, npcs } = this.d, k = sim.combat, w = k.arsenal.weapon, p = sim.player, busy = k.contact || k.enemies.awareness > 0.35; this.stow = damp(this.stow, talking ? 1 : 0, 6, dt); this.worry -= dt;
-    const own = k.arsenal.slots.primary.def.id; if (own !== this.primary) { this.primary = own; this.player.carry([own, 'sidearm']); for (const [id, m] of this.spare) m.root.visible = id !== own; }
+  /** Runs before anybody is animated. `occupied` puts the player's weapon away: they are talking, reading or have their hands full. */
+  before(dt: number, occupied: boolean) {
+    const { sim, view, body, npcs } = this.d, k = sim.combat, w = k.arsenal.weapon, p = sim.player, busy = k.contact || k.enemies.awareness > 0.35; this.stow = damp(this.stow, occupied ? 1 : 0, 8, dt); this.worry -= dt;
+    const own = k.arsenal.slots.primary.def.id; if (own !== this.primary) { this.primary = own; this.shadow.carry([own, 'sidearm']); for (const [id, m] of this.spare) m.root.visible = id !== own; }
     const cp = Math.cos(p.viewPitch), s = this.state; s.dir.set(-Math.sin(p.viewYaw) * cp, Math.sin(p.viewPitch), -Math.cos(p.viewYaw) * cp); s.weapon = w?.def.id ?? null; s.raised = k.arsenal.raised * (1 - this.stow); s.aim = p.squared && !p.down ? 1 : 0; s.reload = w?.reloading ?? 0; s.dry = w?.dry ?? false; s.empty = w?.empty ?? false; s.sprint = p.move.horizontalSpeed > 3.4 && !p.squared ? 1 : 0; s.flinch = 0;
-    this.player.set(s); this.player.setGhost(cameras.hideBody); body.down = p.down;
-    cameras.aim = w && !talking ? k.arsenal.aim : 0; cameras.zoom = w ? w.def.zoom : 1; cameras.scoped = w?.def.optic === 'scope';
+    this.shadow.set(s); body.down = p.down;
+    view.aim = w && !occupied ? k.arsenal.aim : 0; view.zoom = w ? w.def.zoom : 1; view.scoped = w?.def.optic === 'scope';
     for (const m of k.squad.members) {
       let arms = this.squad.get(m.id); const bodyOf = npcs.get(m.id); if (!bodyOf) continue; if (!arms) { this.squad.set(m.id, (arms = new ArmedBody(bodyOf, true))); arms.carry([m.gun.def.id]); }
       const up = busy || k.arsenal.active !== null || m.aiming > 0.2; arms.up = damp(arms.up, up && !m.down ? 1 : 0, 3.2, dt); s.weapon = m.gun.def.id; s.raised = arms.up; s.aim = m.gaze && m.aiming > 0.5 ? 1 : 0; if (m.gaze) this.towards(s.dir, m.pos, m.eye, m.gaze); else s.dir.set(-Math.sin(m.yaw), 0, -Math.cos(m.yaw)); s.reload = m.gun.reloading; s.dry = m.gun.dry; s.empty = m.gun.empty; s.sprint = m.speed > 3 ? 1 : 0; s.flinch = m.flinch; arms.set(s);
@@ -91,17 +91,19 @@ export class CombatPresenter {
   }
   private towards(out: THREE.Vector3, p: { x: number; y: number; z: number }, eye: number, t: { x: number; y: number; z: number }) { out.set(t.x - p.x, t.y - p.y - eye, t.z - p.z).normalize(); }
 
-  render(dt: number, wdt: number, talking: boolean, sway: number, lodBias: number) {
-    const { sim, cameras, camera } = this.d, k = sim.combat, w = k.arsenal.weapon, p = sim.player, L = sounds.listener; L.x = camera.position.x; L.y = camera.position.y; L.z = camera.position.z; L.yaw = p.yaw;
+  render(dt: number, wdt: number, sway: number, lodBias: number) {
+    const { sim, view, camera } = this.d, k = sim.combat, w = k.arsenal.weapon, p = sim.player, L = sounds.listener; L.x = camera.position.x; L.y = camera.position.y; L.z = camera.position.z; L.yaw = p.yaw;
     for (const f of this.foes) this.foe(f, wdt, lodBias);
     this.hurtShake = damp(this.hurtShake, 0, 6, dt); if (this.hurtShake > 0.01) { camera.rotateZ(Math.sin(performance.now() * 0.03) * 0.012 * this.hurtShake * sway); }
-    const scoped = cameras.scoped && cameras.aim > 0.86 && cameras.eyeView; camera.updateMatrixWorld(); // the scope picture replaces the weapon
-    this.hands.update(camera, { weapon: w?.def.id ?? null, raised: k.arsenal.raised * (1 - this.stow), aim: k.arsenal.aim, reload: w?.reloading ?? 0, dry: w?.dry ?? false, empty: w?.empty ?? false, sprint: p.move.sprinting && p.move.horizontalSpeed > 3.6 && !p.squared ? 1 : 0, blocked: w && !k.shots.clear({ x: p.pos.x, y: p.pos.y + p.eye, z: p.pos.z }, { x: p.pos.x - Math.sin(p.yaw) * 0.75, y: p.pos.y + p.eye - 0.12 + Math.sin(p.pitch) * 0.6, z: p.pos.z - Math.cos(p.yaw) * 0.75 }) ? 1 : 0, speed: p.grounded ? p.move.horizontalSpeed : 0, airborne: !p.grounded, lookX: wdt > 0 ? this.lookX / Math.max(wdt * 60, 0.2) : 0, lookY: wdt > 0 ? this.lookY / Math.max(wdt * 60, 0.2) : 0, sway, dt: wdt }, cameras.eyeView && !talking && !p.down && !scoped); this.lookX = this.lookY = 0;
+    camera.updateMatrixWorld(); const v = this.seenAs, cp = Math.cos(p.pitch), speed = p.grounded ? p.move.horizontalSpeed : 0, ahead = w ? sim.physics.reach({ x: p.pos.x, y: p.pos.y + p.eye - 0.08, z: p.pos.z }, { x: -Math.sin(p.yaw) * cp, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * cp }, 1, p.collider) : 1, turn = wdt > 0 ? 1 / Math.max(wdt * 60, 0.2) : 0;
+    v.weapon = w?.def.id ?? null; v.raised = k.arsenal.raised * (1 - this.stow); v.aim = k.arsenal.aim; v.reload = w?.reloading ?? 0; v.dry = w?.dry ?? false; v.empty = w?.empty ?? false; v.inspect = k.arsenal.inspecting;
+    v.sprint = p.move.sprinting && speed > 3.6 && !p.squared ? 1 : 0; v.crouch = p.crouched ? 1 : 0; v.blocked = 1 - smoothstep(0.5, 0.8, ahead); v.speed = speed; v.strafe = p.grounded ? p.move.vx * Math.cos(p.yaw) - p.move.vz * Math.sin(p.yaw) : 0; v.gait = p.gait; v.airborne = !p.grounded; v.dip = view.head.dipped; v.lookX = this.lookX * turn; v.lookY = this.lookY * turn; v.sway = sway; v.dt = wdt;
+    this.hands.update(camera, v, !p.down && !view.throughScope && !this.hands.raisedGlasses); this.lookX = this.lookY = 0; // the picture through a lens replaces the hands
     this.fx.update(wdt); for (const t of this.plates) if (t.v || t.swing) { t.v += (-t.swing * 90 - t.v * 1.5) * wdt; t.swing += t.v * wdt; if (Math.abs(t.v) + Math.abs(t.swing) < 0.01) t.v = t.swing = 0; t.mesh.rotation.z = t.swing; }
     this.ringLeft -= wdt; this.ring.visible = this.ringLeft > 0; if (this.ring.visible) { const m = this.ring.material as THREE.MeshBasicMaterial; m.opacity = clamp(this.ringLeft, 0, 1) * 0.85; this.ring.scale.setScalar(1 + Math.sin(this.ringLeft * 5) * 0.06); }
   }
   private foe(f: Foe, dt: number, lodBias: number) {
-    const { brain: e, body, arms } = f, cam = this.d.camera.position, d = Math.hypot(cam.x - e.pos.x, cam.y - e.pos.y - 1.2, cam.z - e.pos.z), k = this.d.cameras; body.root.visible = e.state !== 'gone' && d < 190; if (!body.root.visible || (d > 130 && f.yaw === e.yaw) || dt <= 0) return;
+    const { brain: e, body, arms } = f, cam = this.d.camera.position, d = Math.hypot(cam.x - e.pos.x, cam.y - e.pos.y - 1.2, cam.z - e.pos.z), k = this.d.view; body.root.visible = e.state !== 'gone' && d < 190; if (!body.root.visible || (d > 130 && f.yaw === e.yaw) || dt <= 0) return;
     const zoom = k.scoped ? 1 + (k.zoom - 1) * k.aim : 1, before = f.yaw; f.yaw = dampAngle(f.yaw, e.yaw, 12, dt); body.root.position.set(e.pos.x, e.pos.y, e.pos.z); body.root.rotation.y = f.yaw; body.setDistance(d / zoom, lodBias); body.down = e.state === 'incapacitated';
     const s = this.state, wary = e.state !== 'idle' && e.state !== 'patrol', pistol = e.gun.def.id === 'sidearm'; s.weapon = e.gun.def.id; s.raised = body.down ? 0 : pistol ? (e.engaged ? 1 : 0) : 1; s.aim = e.aiming > 0.5 ? 1 : 0; if (e.known && wary) { this.towards(s.dir, e.pos, e.eye, { x: e.known.x, y: e.known.y + 1.2, z: e.known.z }); if (Math.abs(wrapAngle(Math.atan2(-s.dir.x, -s.dir.z) - e.yaw)) > 0.8) s.dir.set(-Math.sin(e.yaw), 0, -Math.cos(e.yaw)); } else s.dir.set(-Math.sin(e.yaw), 0, -Math.cos(e.yaw)); s.reload = e.gun.reloading; s.dry = e.gun.dry; s.empty = e.gun.empty; s.sprint = e.walk.speed > 3 ? 1 : 0; s.flinch = e.flinch; arms.set(s);
     body.lookAt(e.known && wary && !body.down ? a.set(e.known.x, e.known.y + 1.4, e.known.z) : null); body.update({ state: e.crouching ? 'crouch' : 'idle', speed: e.walk.speed, heading: e.walk.speed > 0.3 ? wrapAngle(Math.atan2(-e.walk.vx, -e.walk.vz) - f.yaw) : 0, turnRate: wrapAngle(f.yaw - before) / dt }, dt);
@@ -109,13 +111,13 @@ export class CombatPresenter {
 
   // --- numbers for the HUD ------------------------------------------------------
   publish(dt: number) {
-    const { sim, camera, cameras } = this.d, k = sim.combat, w = k.arsenal.weapon, p = sim.player, S = k.arsenal.slots, moving = clamp(p.move.horizontalSpeed / 3.2, 0, 1);
+    const { sim, camera, view } = this.d, k = sim.combat, w = k.arsenal.weapon, p = sim.player, S = k.arsenal.slots, moving = clamp(p.move.horizontalSpeed / 3.2, 0, 1);
     if ((this.lookIn -= dt) <= 0) { this.lookIn = 0.2; this.observe(); }
     const contacts: Contact[] = []; for (const e of k.enemies.list) { if (!e.active) continue; const s = this.seen.get(e.id), state = e.engaged ? 'hostile' as const : e.awareness > 0.12 ? 'curious' as const : 'calm' as const; if (state === 'calm' && !s) continue; if (state === 'curious' && !s && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > 60) continue; contacts.push({ id: e.id, x: s?.x ?? e.pos.x, z: s?.z ?? e.pos.z, awareness: e.awareness, state, seen: !!s }); }
     const optional: OptionalView[] = sim.mission.def.optional?.filter((o) => sim.mission.optionalState(o.id) === 'open').map((o) => ({ id: o.id, title: o.title, hint: o.hint, count: o.goal.type === 'plates' ? [sim.mission.plates, o.goal.count] as [number, number] : null, marker: o.marker ?? null })) ?? [];
     const old = useCombat.getState().optional, same = old.length === optional.length && old.every((o, i) => o.id === optional[i].id && o.count?.[0] === optional[i].count?.[0]);
     useCombat.setState({
-      weapon: w ? { id: w.def.id, name: w.def.name, category: w.def.category, rounds: w.rounds, magazine: w.def.magazine, reserve: w.reserve, reload: w.reloading } : null, slots: { primary: { name: S.primary.def.name, rounds: S.primary.rounds, reserve: S.primary.reserve }, secondary: { name: S.secondary.def.name, rounds: S.secondary.rounds, reserve: S.secondary.reserve } }, hold: k.hold, aim: k.arsenal.aim, scoped: cameras.scoped && cameras.aim > 0.86 && cameras.eyeView && !p.down,
+      weapon: w ? { id: w.def.id, name: w.def.name, category: w.def.category, rounds: w.rounds, magazine: w.def.magazine, reserve: w.reserve, reload: w.reloading } : null, slots: { primary: { name: S.primary.def.name, rounds: S.primary.rounds, reserve: S.primary.reserve }, secondary: { name: S.secondary.def.name, rounds: S.secondary.rounds, reserve: S.secondary.reserve } }, hold: k.hold, aim: k.arsenal.aim, scoped: view.throughScope && !p.down,
       gap: w ? Math.tan((w.spread(k.arsenal.aim, moving, p.crouched) * Math.PI) / 180) / Math.tan((camera.fov * Math.PI) / 360) / 2 : 0.01, contacts, contact: k.contact, down: p.down, order: k.squad.order, ...(same ? {} : { optional }),
       squad: k.squad.members.map((m) => ({ id: m.id, name: m.name, health: m.vitals.fraction, down: m.down, order: m.order, distance: Math.round(Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z)) })),
     });
@@ -127,5 +129,5 @@ export class CombatPresenter {
   }
   get stats() { return { ...this.fx.counts, foes: this.foes.length, voices: sounds.voices }; }
   static orderLabel(id: OrderId) { return ORDERS.find((o) => o.id === id)!.label; }
-  dispose() { this.disposed = true; for (const f of this.foes) { f.unwrap(); f.arms.dispose(); f.body.dispose(); } for (const s of this.squad.values()) s.dispose(); this.player.dispose(); this.hands.dispose(); for (const p of this.plates) p.mesh.geometry.dispose(); (this.plates[0]?.mesh.material as THREE.Material | undefined)?.dispose(); this.ring.geometry.dispose(); (this.ring.material as THREE.Material).dispose(); this.fx.dispose(); useCombat.setState(EMPTY_COMBAT); }
+  dispose() { this.disposed = true; for (const f of this.foes) { f.unwrap(); f.arms.dispose(); f.body.dispose(); } for (const s of this.squad.values()) s.dispose(); this.shadow.dispose(); this.hands.dispose(); for (const p of this.plates) p.mesh.geometry.dispose(); (this.plates[0]?.mesh.material as THREE.Material | undefined)?.dispose(); this.ring.geometry.dispose(); (this.ring.material as THREE.Material).dispose(); this.fx.dispose(); useCombat.setState(EMPTY_COMBAT); }
 }

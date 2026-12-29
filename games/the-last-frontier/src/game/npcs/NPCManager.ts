@@ -28,16 +28,16 @@ export class NPCManager {
   }
   get(id: string) { return this.npcs.find((n) => n.def.id === id)?.body ?? null; }
 
-  update(dt: number, people: ReadonlyMap<string, NPCMotion>, player: THREE.Vector3, playerEye: number, camera: THREE.Vector3, talkingTo: string | null, lodBias: number, squad: (id: string) => SquadMember | undefined = () => undefined) {
+  update(dt: number, people: ReadonlyMap<string, NPCMotion>, player: THREE.Vector3, camera: THREE.Vector3, talkingTo: string | null, lodBias: number, squad: (id: string) => SquadMember | undefined = () => undefined) {
     for (const n of this.npcs) {
       const m = people.get(n.def.id)!, dx = player.x - m.x, dz = player.z - m.z, d = Math.hypot(dx, dz), lens = Math.hypot(camera.x - m.x, camera.y - m.y - 1.2, camera.z - m.z), root = n.body.root;
       root.visible = lens < 170; if (lens > 110 || dt <= 0) continue;
       root.position.set(m.x, m.y, m.z); n.body.setDistance(lens, lodBias);
-      const member = squad(n.def.id); if (member) { this.companion(n, member, dt, player, playerEye, n.def.id === talkingTo); continue; }
+      const member = squad(n.def.id); if (member) { this.companion(n, member, dt, player, camera, n.def.id === talkingTo); continue; }
       const talk = n.def.id === talkingTo, face = Math.atan2(-dx, -dz), before = n.yaw, still = m.speed < 0.1;
       n.yaw = dampAngle(n.yaw, still && (talk || d < GREET) ? face : m.yaw, still ? 3.4 : 9, dt); root.rotation.y = n.yaw;
-      // people keep their eyes on a visitor, looking away now and then
-      n.glance = (n.glance + dt) % 9; if (talk || (d < NOTICE && n.glance < 6.4)) n.body.lookAt(this.eye.set(player.x, player.y + playerEye, player.z), talk ? 1 : 0.85); else n.body.lookAt(null);
+      // people look a visitor in the eye, looking away now and then
+      n.glance = (n.glance + dt) % 9; if (talk || (d < NOTICE && n.glance < 6.4)) n.body.lookAt(camera, talk ? 1 : 0.85); else n.body.lookAt(null);
       if (!talk) {
         n.body.face.set(d < NOTICE ? 'focused' : 'neutral', 0.4); n.body.face.speak({}); n.body.stand('idle');
         if (still && (n.habitIn -= dt) < 0 && d > GREET) { n.habitIn = 9 + Math.random() * 11; n.body.animation.gesture(n.habits[Math.floor(Math.random() * n.habits.length)]); }
@@ -46,10 +46,10 @@ export class NPCManager {
     }
   }
   /** Somebody walking with the player: the squad decides where they go and what they watch. */
-  private companion(n: NPC, m: SquadMember, dt: number, player: THREE.Vector3, playerEye: number, talk: boolean) {
+  private companion(n: NPC, m: SquadMember, dt: number, player: THREE.Vector3, camera: THREE.Vector3, talk: boolean) {
     const { body } = n, dx = player.x - m.pos.x, dz = player.z - m.pos.z, d = Math.hypot(dx, dz), before = n.yaw, still = m.speed < 0.15; body.down = m.down; body.fallTo = m.id === 'squad' ? 1 : -1;
     n.yaw = dampAngle(n.yaw, still && !m.gaze && (talk || (d < 1.8 && m.order === 'follow')) ? Math.atan2(-dx, -dz) : m.yaw, still ? 4 : 11, dt); body.root.rotation.y = n.yaw;
-    if (m.down) body.lookAt(null); else if (m.gaze) body.lookAt(this.eye.set(m.gaze.x, m.gaze.y, m.gaze.z)); else if (talk || (still && d < 4 && (n.glance = (n.glance + dt) % 9) < 4)) body.lookAt(this.eye.set(player.x, player.y + playerEye, player.z), talk ? 1 : 0.7); else body.lookAt(null);
+    if (m.down) body.lookAt(null); else if (m.gaze) body.lookAt(this.eye.set(m.gaze.x, m.gaze.y, m.gaze.z)); else if (talk || (still && d < 4 && (n.glance = (n.glance + dt) % 9) < 4)) body.lookAt(camera, talk ? 1 : 0.7); else body.lookAt(null);
     if (!talk) { body.face.set('focused', m.gaze ? 0.7 : 0.35); body.face.speak({}); body.stand('idle'); }
     body.update({ state: m.crouched ? 'crouch' : 'idle', speed: m.speed, heading: m.speed > 0.3 ? wrapAngle(Math.atan2(-m.walk.vx, -m.walk.vz) - n.yaw) : 0, turnRate: wrapAngle(n.yaw - before) / dt }, dt);
   }

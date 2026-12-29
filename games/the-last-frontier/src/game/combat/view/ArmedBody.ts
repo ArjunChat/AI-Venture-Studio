@@ -3,7 +3,7 @@ import type { WeaponId } from '../../../data/combat/weapons';
 import { clamp, damp, smoothstep } from '../../../utils/math';
 import { ArmRig, makeGrip } from '../../characters/ArmRig';
 import type { CharacterController } from '../../characters/CharacterController';
-import { handling } from './handling';
+import { handling, type Handling } from './handling';
 import { WeaponModel } from './WeaponModel';
 
 /** What a person is doing with their weapon. */
@@ -13,16 +13,16 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), E = new THREE.Eul
 const right = makeGrip(RIGHT_CURL), left = makeGrip([...LEFT_CURL]), elbow = V(), eye = V(), p1 = V(), p2 = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), qRoot = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), axis = V(), one = V(1, 1, 1);
 const euler = (q: THREE.Quaternion, pitch: number, yaw: number, roll: number) => q.setFromEuler(E.set(pitch, yaw, roll));
 
-/** Closes both hands around a weapon whose world matrix is already final. Shared by the third-person body and the first-person arms. */
-export function holdWeapon(rig: ArmRig, w: WeaponModel, s: { reload: number; dry: boolean }, weight: number, leftWeight: number, down: THREE.Vector3) {
-  const M = w.root.matrixWorld, small = w.id === 'sidearm', h = handling(w.points, s.reload, s.dry), dir = (g: THREE.Vector3, x: number, y: number, z: number) => g.set(x, y, z).transformDirection(M);
+/** Closes both hands around a weapon whose world matrix is already final. Shared by the people in the valley and the player's own arms. */
+export function holdWeapon(rig: ArmRig, w: WeaponModel, s: { reload: number; dry: boolean }, weight: number, leftWeight: number, down: THREE.Vector3, how?: Handling) {
+  const M = w.root.matrixWorld, small = w.id === 'sidearm', h = how ?? handling(w.points, s.reload, s.dry), dir = (g: THREE.Vector3, x: number, y: number, z: number) => g.set(x, y, z).transformDirection(M);
   dir(right.fingers, small ? -0.1 : -0.12, -0.1, -1); dir(right.palm, -1, 0, 0.12); right.wrist.set(0.034, small ? 0.012 : 0.004, small ? 0.088 : 0.092).applyMatrix4(M); dir(elbow, 0.75, -1, 0.35); elbow.addScaledVector(down, 0.6).normalize(); rig.reach('R', right, elbow, weight);
   const k = h.pinch; if (small && k < 1) { dir(left.fingers, 0.62, 0.05, -0.75); dir(left.palm, 0.7, 0.1, 0.6); p1.set(-0.042, -0.012, 0.062); } else { dir(left.fingers, 0.62, 0.1, -0.75); dir(left.palm, 0.18, 1, 0.1); p1.set(-0.058, -0.052, 0.072); }
   if (k > 0) { dir(p2, 0.55, 0.55, -0.6); left.fingers.lerp(p2, k); dir(p2, 0.75, 0.1, 0.7); left.palm.lerp(p2, k); p1.lerp(p2.set(-0.052, -0.05, 0.06), k); } left.wrist.copy(h.left).add(p1).applyMatrix4(M); const open = small ? PISTOL_LEFT : LEFT_CURL; (left.curl as number[]).forEach((_, i) => { (left.curl as number[])[i] = open[i] + (PINCH_CURL[i] - open[i]) * k; });
   dir(elbow, -0.7, -1, 0.2); elbow.addScaledVector(down, 0.8).normalize(); rig.reach('L', left, elbow, weight * leftWeight); return h;
 }
 
-/** A character's weapons in third person: carried on the body, at the ready, aimed and reloaded, on top of whatever the legs are doing. */
+/** The weapons of somebody seen from outside: carried on the body, at the ready, aimed and reloaded, on top of whatever the legs are doing. */
 export class ArmedBody {
   private readonly rig: ArmRig; readonly held = new Map<WeaponId, WeaponModel>(); private kick = 0; private readonly s: ArmedState = { weapon: null, raised: 0, aim: 0, dir: V(0, 0, -1), reload: 0, dry: false, empty: false, sprint: 0, flinch: 0 };
   private readonly mounts = new Map<WeaponId, { bone: THREE.Object3D; m: THREE.Matrix4 }>(); private aimed = 0; private run = 0; private shown = true; /** Smoothed raise for people whose weapon has no draw timing of its own. */ up: number;

@@ -81,6 +81,7 @@ export class CharacterModel {
   /** In first person the body stays in the world as a shadow only. */
   setHidden(h: boolean) { if (h !== this.hidden) { this.hidden = h; this.applyVisibility(); } }
   get stats() { const t = (l: THREE.SkinnedMesh[]) => l.reduce((n, m) => n + m.geometry.index!.count / 3, 0); return { near: t(this.near), far: t(this.far), draws: this.near.length, farDraws: this.far.length }; }
+  get materials(): readonly THREE.Material[] { return this.mats?.all ?? []; }
   partNames() { return this.near.map((m) => m.name); }
   dispose() { this.disposed = true; this.clear(); this.skeleton.dispose(); this.scene.removeFromParent(); }
 }

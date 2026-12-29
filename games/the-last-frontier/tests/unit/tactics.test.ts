@@ -91,11 +91,11 @@ describe('the junction', () => {
 describe('saving combat', () => {
   it('restores weapons, squad, defeated enemies and optional work', async () => {
     const s = await field('rohan'); s.combat.arsenal.equip('marksman'); run(s, DT, { select: 'secondary' }); run(s, 1); s.combat.arsenal.weapon!.load(5, 9); s.mission.finishOptional('range'); s.combat.health.hurt('crew_tall', 999); crew(s, 'crew_tall').fall(); run(s, 5);
-    const save = parseSave(JSON.parse(JSON.stringify(s.serialize('fps'))))!; expect(save.combat).toEqual(s.serialize('fps').combat); const r = await Simulation.create('rohan', {}, save); run(r, DT);
+    const save = parseSave(JSON.parse(JSON.stringify(s.serialize())))!; expect(save.combat).toEqual(s.serialize().combat); const r = await Simulation.create('rohan', {}, save); run(r, DT);
     expect(r.combat.arsenal.slots.primary.def.id).toBe('marksman'); expect([r.combat.arsenal.weapon!.rounds, r.combat.arsenal.weapon!.reserve]).toEqual([5, 9]); expect(r.combat.squad.members).toHaveLength(2); expect(r.combat.enemies.active).toHaveLength(3); expect(crew(r, 'crew_tall').state).toBe('incapacitated'); expect(r.mission.optionalState('range')).toBe('done'); r.dispose();
   });
   it('loads a save made before Stage 3 and puts the squad where the story is', async () => {
-    const s = await field(); const old = JSON.parse(JSON.stringify(s.serialize('tps'))); delete old.combat; const save = parseSave(old)!; expect(save.combat).toBeUndefined(); const r = await Simulation.create('aditya', {}, save); run(r, 0.1); expect(r.combat.squad.active).toBe(true); expect(r.combat.arsenal.slots.primary.def.id).toBe('rifle'); expect(r.combat.enemies.list).toHaveLength(4); r.dispose();
+    const s = await field(); const old = JSON.parse(JSON.stringify(s.serialize())); delete old.combat; const save = parseSave(old)!; expect(save.combat).toBeUndefined(); const r = await Simulation.create('aditya', {}, save); run(r, 0.1); expect(r.combat.squad.active).toBe(true); expect(r.combat.arsenal.slots.primary.def.id).toBe('rifle'); expect(r.combat.enemies.list).toHaveLength(4); r.dispose();
     expect(parseSave({ ...old, combat: { loadout: { primary: 'laser', rounds: { primary: ['x', 1e9] } }, squad: 7, enemies: { a: 'zombie' }, optional: [3] } })!.combat).toEqual({ loadout: { primary: 'rifle', active: null, rounds: { primary: [999, 999], secondary: [999, 999] } }, squad: null, enemies: {}, optional: [], plates: [] });
   });
 });

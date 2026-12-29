@@ -123,7 +123,7 @@ function buildFob(b: StructureBuilder, t: TerrainData, wires: Wire[], fp: Footpr
   b.group('fob_gate', 0, y, 0, 0, () => {
     b.at(7.6, 0, 97.4, 0, () => {
       b.box('concrete', [2.9, 0.15, 2.9], [0, 0, 0]);
-      b.at(0, 0.15, 0, 0, () => b.room('planks', 2.6, 2.6, 2.4, 0.12, { w: [{ x: 0.5, w: 0.85, h: 2, kind: 'door' }, { x: -0.6, w: 0.8, y: 1, h: 0.9, kind: 'window' }], s: [{ x: 0, w: 1.6, y: 1, h: 0.9, kind: 'window' }], n: [{ x: 0, w: 1.4, y: 1, h: 0.9, kind: 'window' }] }));
+      b.at(0, 0.15, 0, 0, () => b.room('planks', 2.6, 2.6, 2.4, 0.12, { w: [{ x: 0.5, w: 0.85, h: 2, kind: 'door', leaf: { id: 'gate', label: 'Gate House', open: false, mat: 'planks' } }, { x: -0.6, w: 0.8, y: 1, h: 0.9, kind: 'window' }], s: [{ x: 0, w: 1.6, y: 1, h: 0.9, kind: 'window' }], n: [{ x: 0, w: 1.4, y: 1, h: 0.9, kind: 'window' }] }));
       b.box('corrugated', [3.3, 0.08, 3.3], [0, 2.56, 0], { r: [0.05, 0, 0] });
     });
     b.box('concrete', [0.5, 1, 0.5], [4.6, 0, 97]); b.bar('white', [4.6, 1.05, 97], [2.6, 7.2, 97], 0.05, 8); b.bar('redlamp', [3.9, 3.2, 97], [3.4, 4.75, 97], 0.056, 8); b.box('dark', [0.3, 0.55, 0.3], [4.95, 0.6, 97], { solid: false });
@@ -139,7 +139,7 @@ function buildFob(b: StructureBuilder, t: TerrainData, wires: Wire[], fp: Footpr
     b.box('floor', [12.6, 0.16, 9.6], [0, 0, 0]);
     b.at(0, 0.16, 0, 0, () => {
       b.room('limewash', 12, 9, 3.1, 0.3, {
-        e: [{ x: 0, w: 1.5, h: 2.25, kind: 'door' }, { x: -2.8, w: 1.4, y: 1, h: 1.1, kind: 'window' }, { x: 2.8, w: 1.4, y: 1, h: 1.1, kind: 'window' }],
+        e: [{ x: 0, w: 1.5, h: 2.25, kind: 'door', leaf: { id: 'command', label: 'Command Block', open: true, mat: 'steel' } }, { x: -2.8, w: 1.4, y: 1, h: 1.1, kind: 'window' }, { x: 2.8, w: 1.4, y: 1, h: 1.1, kind: 'window' }],
         s: [{ x: -3, w: 1.4, y: 1, h: 1.1, kind: 'window' }, { x: 2.5, w: 1.4, y: 1, h: 1.1, kind: 'window' }], n: [{ x: 3, w: 1.4, y: 1, h: 1.1, kind: 'window' }],
       }, 'olive');
       b.box('concrete', [12.7, 0.28, 9.7], [0, 3.1, 0]);
@@ -186,7 +186,7 @@ function buildVillage(b: StructureBuilder, t: TerrainData, fp: Footprint[], wire
   b.group('village_open', -45, oy + 0.1, -43, -1.2, () => {
     b.box('stone', [6.9, 1, 6.1], [0, -0.88, 0]);
     b.at(0, 0.12, 0, 0, () => {
-      b.room('stone', 6.4, 5.6, 2.6, 0.38, { s: [{ x: 0, w: 1.3, h: 2.1, kind: 'door' }, { x: 2, w: 0.9, y: 1, h: 0.9, kind: 'window' }], e: [{ x: 0, w: 1, y: 1, h: 0.9, kind: 'window' }] });
+      b.room('stone', 6.4, 5.6, 2.6, 0.38, { s: [{ x: 0, w: 1.3, h: 2.1, kind: 'door', leaf: { id: 'house', label: 'House', open: false, mat: 'planks' } }, { x: 2, w: 0.9, y: 1, h: 0.9, kind: 'window' }], e: [{ x: 0, w: 1, y: 1, h: 0.9, kind: 'window' }] });
       b.gable('slate', 6.4, 5.6, 1.7, 2.6, 0.6, 0.14); b.box('planks', [6.2, 0.08, 5.4], [0, 2.55, 0], { solid: false });
       b.box('planks', [1.5, 0.5, 0.7], [-2, 0, -1.8]); b.box('planks', [0.9, 0.42, 2], [2.2, 0, -0.9]); b.box('cloth_red', [0.92, 0.09, 1.9], [2.2, 0.42, -0.9], { solid: false });
       b.cyl('steel', 0.13, 0.16, 0.24, [-1.8, 0.5, -1.8], 12);
@@ -213,7 +213,7 @@ function buildComms(b: StructureBuilder, t: TerrainData, wires: Wire[], fp: Foot
   b.group('comms_block', 111, y, -106, 0, () => {
     b.box('floor', [10.6, 0.16, 8.6], [0, 0, 0]);
     b.at(0, 0.16, 0, 0, () => {
-      b.room('limewash', 10, 8, 3.2, 0.35, { w: [{ x: 1, w: 1.5, h: 2.25, kind: 'door' }, { x: -2.2, w: 1.1, y: 1.4, h: 0.7, kind: 'window' }], s: [{ x: -2.4, w: 1.4, y: 1.3, h: 0.8, kind: 'window' }, { x: 2.2, w: 1.4, y: 1.3, h: 0.8, kind: 'window' }] }, 'steel');
+      b.room('limewash', 10, 8, 3.2, 0.35, { w: [{ x: 1, w: 1.5, h: 2.25, kind: 'door', leaf: { id: 'relay', label: 'Relay Bunker', open: false, mat: 'steel' } }, { x: -2.2, w: 1.1, y: 1.4, h: 0.7, kind: 'window' }], s: [{ x: -2.4, w: 1.4, y: 1.3, h: 0.8, kind: 'window' }, { x: 2.2, w: 1.4, y: 1.3, h: 0.8, kind: 'window' }] }, 'steel');
       b.box('concrete', [10.8, 0.32, 8.8], [0, 3.2, 0]); b.box('concrete', [1.3, 0.14, 2.4], [-5.7, 2.62, 1], { solid: false });
       for (let i = 0; i < 4; i++) { b.box('dark', [0.75, 2.05, 0.7], [4.2, 0, -2.4 + i * 1.1]); for (let k = 0; k < 7; k++) { b.box('steel', [0.03, 0.16, 0.6], [3.81, 0.25 + k * 0.25, -2.4 + i * 1.1], { solid: false }); if ((k + i) % 3 === 0) b.box(k % 2 ? 'redlamp' : 'screen', [0.02, 0.03, 0.03], [3.79, 0.32 + k * 0.25, -2.2 + i * 1.1], { solid: false }); } }
       b.box('steel', [9, 0.12, 0.35], [0, 2.85, -3.2], { solid: false }); b.box('lamp', [1.2, 0.06, 0.2], [0, 3.1, 0.6], { solid: false });

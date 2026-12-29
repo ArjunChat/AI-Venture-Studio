@@ -1,4 +1,4 @@
-/** Inspectable world objects. `y` is an offset above the ground. NPC targets are registered by the NPCManager. */
+/** Inspectable world objects. `y` is the height of the part one looks at, above the ground. NPC targets are registered by the NPCManager. */
 export interface InteractableDef { id: string; label: string; verb: string; x: number; z: number; y: number; range?: number; /** Happens at once instead of opening a text. */ action?: boolean }
 export const INTERACTABLES: InteractableDef[] = [
   { id: 'briefing_table', label: 'Terrain Board', verb: 'Study', x: -20, z: 62, y: 1, range: 3.2 },

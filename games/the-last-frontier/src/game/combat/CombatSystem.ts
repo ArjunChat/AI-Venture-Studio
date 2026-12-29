@@ -5,7 +5,7 @@ import { clamp, mulberry32 } from '../../utils/math';
 import type { EnemyBrain } from '../ai/EnemyBrain';
 import { EnemyForce } from '../ai/EnemyForce';
 import type { NavGrid } from '../ai/NavGrid';
-import type { Noise, Sightable } from '../ai/Perception';
+import { SENSES, type Noise, type Sightable } from '../ai/Perception';
 import type { Neighbour } from '../ai/Walker';
 import type { PlayerController } from '../player/PlayerController';
 import type { MoveIntent } from '../player/PlayerState';
@@ -38,7 +38,7 @@ export class CombatSystem {
   constructor(private readonly d: CombatDeps) {
     this.rules = DIFFICULTY[d.difficulty]; const self = this as CombatSystem, p = d.player; this.shots = new Ballistics(d.world, d.surfaces, (c) => d.surfaces.has(c.handle));
     const h = this.rules.playerHealth; p.vitals = this.health.add('player', h.max, { delay: h.regenDelay, rate: h.regenRate }); p.onFall = (n) => { this.health.hurt('player', n, { floor: 1 }); };
-    this.me = { id: 'player', side: 'player', pos: p.pos, profile: 1, get eye() { return p.eye; }, get standing() { return !p.down; }, get speed() { return p.move.horizontalSpeed; }, get crouched() { return p.crouched; } };
+    this.me = { id: 'player', side: 'player', pos: p.pos, get profile() { return p.torch ? SENSES.torch : 1; }, get eye() { return p.eye; }, get standing() { return !p.down; }, get speed() { return p.move.horizontalSpeed; }, get crouched() { return p.crouched; } };
     const ground = (x: number, z: number, near: number) => (near > 500 ? d.terrain.heightAt(x, z) : d.surfaceAt(x, z, near));
     const leader: Leader = { pos: p.pos, get yaw() { return p.yaw; }, get speed() { return p.move.horizontalSpeed; }, get crouched() { return p.crouched; }, get vx() { return p.move.vx; }, get vz() { return p.move.vz; } };
     const base = { nav: d.nav, shots: this.shots, ground, emit: this.emit, get rules() { return self.rules; } };
@@ -63,16 +63,14 @@ export class CombatSystem {
     const p = this.d.player, a = this.arsenal, w = a.weapon; if (p.down) return { x: 0, z: 0, sprint: false, jump: false, crouch: true };
     const eye = { x: p.pos.x, y: p.pos.y + p.eye, z: p.pos.z }, look = direction(p.viewYaw, p.viewPitch), wants = !!intent.fire || !!intent.aim; this.hold = 'none';
     if (w && wants) { const ahead = { x: eye.x + look.x * 0.72, y: eye.y - 0.12 + look.y * 0.72, z: eye.z + look.z * 0.72 }; if (!this.shots.clear(eye, ahead)) this.hold = 'wall'; }
-    const aim = this.aimLine(eye, look, intent.aimPoint);
-    if (w && this.hold === 'none') { if (this.d.safe(p.pos.x, p.pos.z)) this.hold = wants ? 'zone' : 'none'; else if (wants && this.shots.trace(eye, aim, w.def.range, this.everyone(), 'player').target?.side.match(/squad|civilian/)) this.hold = 'friend'; }
-    const sprinting = intent.sprint && !intent.aim && !intent.fire && intent.z < 0, fired = a.update({ fire: !!intent.fire, aim: !!intent.aim, reload: !!intent.reload, select: intent.select ?? null }, { moving: clamp(p.move.horizontalSpeed / 3.2, 0, 1), sprinting: sprinting && p.move.horizontalSpeed > 3.6, crouched: p.crouched, grounded: p.grounded, blocked: this.hold === 'wall', hold: this.hold === 'zone' || this.hold === 'friend' }, dt), now = a.weapon;
-    this.sinceFired += dt; if (fired) this.playerShot(fired, eye, aim);
+    if (w && this.hold === 'none') { if (this.d.safe(p.pos.x, p.pos.z)) this.hold = wants ? 'zone' : 'none'; else if (wants && this.shots.trace(eye, look, w.def.range, this.everyone(), 'player').target?.side.match(/squad|civilian/)) this.hold = 'friend'; }
+    const sprinting = intent.sprint && !intent.aim && !intent.fire && intent.z < 0, fired = a.update({ fire: !!intent.fire, aim: !!intent.aim, reload: !!intent.reload, inspect: !!intent.inspect, select: intent.select ?? null }, { moving: clamp(p.move.horizontalSpeed / 3.2, 0, 1), sprinting: sprinting && p.move.horizontalSpeed > 3.6, crouched: p.crouched, grounded: p.grounded, blocked: this.hold === 'wall', hold: this.hold === 'zone' || this.hold === 'friend' }, dt), now = a.weapon;
+    this.sinceFired += dt; if (fired) this.playerShot(fired, eye, look);
     if (this.kick || this.kickSide) { const k = Math.min(1, dt * 7), r = this.kick * k, s = this.kickSide * k; p.pitch -= r; p.yaw -= s; this.kick -= r; this.kickSide -= s; if (this.kick < 1e-5) this.kick = this.kickSide = 0; }
     this.swayAt += dt; const held = now ? now.def.sway * a.aim * RAD * (p.crouched ? 0.5 : 1) * (1 + (1 - p.move.stamina / 100) * 1.2) : 0; p.driftYaw = Math.sin(this.swayAt * 0.83) * held + Math.sin(this.swayAt * 2.1) * held * 0.3; p.driftPitch = Math.sin(this.swayAt * 1.27 + 1) * held * 0.8;
     p.squared = !!now && (a.aim > 0.03 || a.sinceShot < 1.2 || !!intent.aim); p.move.pace = now ? now.def.mobility.carry + (now.def.mobility.aim - now.def.mobility.carry) * a.aim : 1;
     return p.squared ? { ...intent, sprint: false } : intent;
   }
-  private aimLine(eye: Vec3, look: Vec3, at: Vec3 | null | undefined): Vec3 { if (!at) return look; const x = at.x - eye.x, y = at.y - eye.y, z = at.z - eye.z, l = Math.hypot(x, y, z); return l < 1.2 || (x * look.x + y * look.y + z * look.z) / l < 0.5 ? look : { x: x / l, y: y / l, z: z / l }; }
 
   private playerShot(gun: Firearm, eye: Vec3, aim: Vec3) {
     const p = this.d.player, a = this.arsenal, r = gun.def.recoil, d = scatter(aim, gun.spread(a.aim, clamp(p.move.horizontalSpeed / 3.2, 0, 1), p.crouched), this.rnd), hit = this.shots.trace(eye, d, gun.def.range, this.everyone(), 'player'); this.sinceFired = 0;
@@ -99,8 +97,6 @@ export class CombatSystem {
     this.squad.update(dt, [...this.enemies.list.filter((e) => e.state !== 'gone').map((e) => ({ x: e.pos.x, z: e.pos.z, radius: 0.6 })), ...bystanders], this.contact, this.enemies.awareness);
     const w = this.arsenal.weapon; if (w && w.def.slot === 'primary' && w.reserve + w.rounds < w.def.magazine && this.squad.resupply(true)) w.reserve = Math.min(w.def.reserve, w.reserve + w.def.magazine * 2);
   }
-  /** Scenery under a line of sight, for orders and for the third-person crosshair. */
+  /** Scenery under a line of sight, for orders. */
   pointAt(from: Vec3, d: Vec3, max = 80): ShotHit { return this.shots.trace(from, d, max, [], 'player'); }
-  /** People under the crosshair as well, so the weapon converges on them. */
-  aimAt(from: Vec3, d: Vec3, max = 300): Vec3 { return this.shots.trace(from, d, max, this.everyone(), 'player').point; }
 }
