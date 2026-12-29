@@ -6,7 +6,7 @@ import type { SaveGame } from '../game/save/SaveManager';
 
 export type Phase = 'loading' | 'menu' | 'playing';
 export type MenuScreen = 'main' | 'characters' | 'settings' | 'credits' | 'exit';
-export type Overlay = null | 'intro' | 'pause' | 'settings' | 'map' | 'dialogue' | 'complete';
+export type Overlay = null | 'intro' | 'pause' | 'settings' | 'map' | 'dialogue' | 'complete' | 'loadout' | 'failed';
 export interface Toast { id: number; kind: 'objective' | 'discovery' | 'info'; title: string; text: string }
 export interface DialogueState { targetId: string; title: string; kind: 'npc' | 'object'; lines: DialogueLine[]; index: number }
 

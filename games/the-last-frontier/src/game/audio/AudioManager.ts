@@ -1,4 +1,5 @@
 import type { Settings } from '../../store/settingsStore';
+import { sounds } from './SoundBank';
 
 type Bus = 'ambience' | 'effects' | 'music';
 export type Surface = 'earth' | 'gravel' | 'wood' | 'concrete';
@@ -23,7 +24,7 @@ export class AudioManager {
     const loop = (type: BiquadFilterType, f: number, q: number, v: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.4; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); const g = gain(v, this.buses.ambience); fl.connect(g); s.start(); return { g, fl }; };
     ({ g: this.windGain, fl: this.windTone } = loop('lowpass', 420, 0.4, 0.3)); this.whistle = loop('bandpass', 760, 9, 0.05).g; this.statics = loop('highpass', 2400, 0.7, 0).g; this.fire = loop('bandpass', 1400, 0.6, 0).g; loop('bandpass', 5200, 14, 0.008);
     this.hum = gain(0, this.buses.ambience); for (const [f, v] of [[49, 0.5], [98.4, 0.3], [147, 0.12]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; o.connect(lp); lp.connect(gain(v, this.hum)); o.start(); }
-    this.setLevels(this.levels);
+    this.setLevels(this.levels); sounds.attach(c, this.buses.effects);
   }
   setLevels(s: Pick<Settings, 'master' | Bus>) { this.levels = s; if (!this.ctx) return; const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(s.master, t, 0.08); for (const b of ['ambience', 'effects', 'music'] as const) this.buses[b].gain.setTargetAtTime(s[b], t, 0.08); }
 

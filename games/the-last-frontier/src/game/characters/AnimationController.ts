@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, wrapAngle } from '../../utils/math';
 import type { Body, CharacterModel } from './CharacterModel';
+import { ARM_BONES } from './ArmRig';
 import { GAITS, gaitWeights, hipHeading, MotionMachine, type ClipName, type GaitTable, type MotionInput } from './motion';
 
 /** Height of the walkable surface at a point near the character. */
@@ -41,9 +42,10 @@ export class AnimationController {
   private readonly touched: { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 }[];
   /** Scales foot placement; 0 disables it. */
   footIK = 1;
+  /** Runs last on every animated frame, for arms that have to hold something. */ overlay: ((dt: number) => void) | null = null;
 
   constructor(private readonly model: CharacterModel, clips: THREE.AnimationClip[]) {
-    this.mixer = new THREE.AnimationMixer(model.scene); this.touched = ['root', 'Spine', 'Spine2', 'Neck', 'Head', 'LThigh', 'LCalf', 'LFoot', 'RThigh', 'RCalf', 'RFoot'].map((n) => { const o = model.bones.get(`b_${n}`)!; return { o, q: o.quaternion.clone(), p: o.position.clone() }; });
+    this.mixer = new THREE.AnimationMixer(model.scene); this.touched = [...['root', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LThigh', 'LCalf', 'LFoot', 'RThigh', 'RCalf', 'RFoot'].map((n) => `b_${n}`), ...ARM_BONES].map((n) => { const o = model.bones.get(n)!; return { o, q: o.quaternion.clone(), p: o.position.clone() }; });
     const head = model.bones.get('b_Head')!; model.scene.updateWorldMatrix(true, true); this.headForward.set(0, 0, 1).applyQuaternion(model.scene.getWorldQuaternion(q1)).applyQuaternion(head.getWorldQuaternion(q2).invert());
     this.add(clips);
   }
@@ -94,7 +96,7 @@ export class AnimationController {
     for (const { o, q, p } of this.touched) { o.quaternion.copy(q); o.position.copy(p); }
     this.mixer.update(dt);
     for (const { o, q, p } of this.touched) { q.copy(o.quaternion); p.copy(o.position); }
-    this.layer(i, hips, dt); if (ground && this.footIK > 0) this.plantFeet(ground, s, dt);
+    this.layer(i, hips, dt); if (ground && this.footIK > 0) this.plantFeet(ground, s, dt); this.overlay?.(dt);
   }
 
   /** Hips follow the travel direction, the torso leans into speed changes, head and neck share the look. */

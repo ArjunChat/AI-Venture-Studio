@@ -13,6 +13,15 @@ const LOOK: Record<string, { brow: string; lash: string; hair: string }> = {
 export interface Body { ankle: number; refAnkle: number; leg: number; eye: number; height: number; grey: number }
 const FAR_DROP = new Set(['brows', 'lashes', 'teeth', 'eyes', 'patch', 'mous']);
 
+/** The part of a jacket that moves with the arms. */
+const sleeveCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function sleeves(g: THREE.BufferGeometry, sk: THREE.Skeleton) {
+  let out = sleeveCache.get(g); if (out) return out; const arm = sk.bones.map((b) => /(UpperArm|Forearm|Hand|Finger)/.test(b.name)), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), idx = g.index!, keep: number[] = [];
+  const on = (v: number) => { let w = 0; for (let k = 0; k < 4; k++) if (arm[si.getComponent(v, k)]) w += sw.getComponent(v, k); return w > 0.55; };
+  for (let i = 0; i < idx.count; i += 3) { const [a, b, c] = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]; if (on(a) && on(b) && on(c)) keep.push(a, b, c); }
+  out = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) out.setAttribute(k, g.getAttribute(k)); out.setIndex(keep); sleeveCache.set(g, out); return out;
+}
+
 /** One assembled person: a shared skeleton, the parts an outfit calls for, and two levels of detail. */
 export class CharacterModel {
   readonly scene: THREE.Object3D; readonly skeleton: THREE.Skeleton; readonly body: Body;
@@ -22,7 +31,7 @@ export class CharacterModel {
   private near: THREE.SkinnedMesh[] = []; private far: THREE.SkinnedMesh[] = []; private merged: THREE.BufferGeometry[] = [];
   private mats: MaterialSet | null = null; private hidden = false; private lod = 0; private ticket = 0; private disposed = false;
 
-  private constructor(readonly model: string, root: THREE.Object3D, private detail: 'low' | 'full') {
+  private constructor(readonly model: string, root: THREE.Object3D, private detail: 'low' | 'full', private readonly armsOnly = false) {
     this.scene = root; let shared: THREE.Skeleton | null = null; const meshes: THREE.SkinnedMesh[] = [];
     this.body = root.getObjectByName('person')!.userData as Body;
     root.traverse((o) => { if (o.name.startsWith('b_')) this.bones.set(o.name, o as THREE.Bone); // the root is animated but skins nothing, so the loader leaves it a plain node
@@ -37,9 +46,14 @@ export class CharacterModel {
     const m = new CharacterModel(model, cloneSkinned((await loadGLTF(`characters/${model}.glb`)).scene), detail); await m.dress(outfit); return m;
   }
 
+  /** Sleeves, hands and gloves on the same skeleton, for the first-person view. */
+  static async loadArms(model: string, outfit: Partial<Customization>, detail: 'low' | 'full' = 'full') {
+    const m = new CharacterModel(model, cloneSkinned((await loadGLTF(`characters/${model}.glb`)).scene), detail, true); await m.dress(outfit); return m;
+  }
+
   /** Applies an outfit. Safe to call repeatedly; the newest call wins. */
   async dress(outfit: Partial<Customization>) {
-    const ticket = ++this.ticket, look = LOOK[this.model], { body, gear } = partsFor(this.model, outfit), head = this.source.get('head')!;
+    const ticket = ++this.ticket, look = LOOK[this.model], all = partsFor(this.model, outfit), body = this.armsOnly ? ['uniform', 'hands'] : all.body, gear = this.armsOnly ? all.gear.filter((n) => /^gloves/.test(n)) : all.gear, head = this.source.get('head')!;
     const mats = await createMaterials(head.material as THREE.MeshStandardMaterial, look.brow, look.lash, look.hair, this.body.grey, outfit, this.detail);
     if (ticket !== this.ticket || this.disposed) { mats.all.forEach((m) => m.dispose()); return; }
     this.clear(); this.mats = mats; this.faces.length = 0;
@@ -49,9 +63,9 @@ export class CharacterModel {
       if (src.morphTargetInfluences && geometry.morphAttributes.position) { m.morphTargetDictionary = src.morphTargetDictionary; m.morphTargetInfluences = src.morphTargetInfluences.map(() => 0); if (list === this.near) this.faces.push(m); }
       this.holder.add(m); list.push(m); return m;
     };
-    for (const n of body) { const s = this.source.get(n); if (!s) continue; add(s, this.near); if (!FAR_DROP.has(n)) add(this.source.get(`${n}_lod1`) ?? s, this.far); }
+    for (const n of body) { const s = this.source.get(n); if (!s) continue; add(s, this.near, this.armsOnly && n === 'uniform' ? sleeves(s.geometry, this.skeleton) : s.geometry); if (!this.armsOnly && !FAR_DROP.has(n)) add(this.source.get(`${n}_lod1`) ?? s, this.far); }
     for (const [suffix, list] of [['', this.near], ['_lod1', this.far]] as const) {
-      const parts = gear.map((n) => this.source.get(n + suffix)).filter((x): x is THREE.SkinnedMesh => !!x); if (!parts.length) continue;
+      const parts = gear.map((n) => this.source.get(n + suffix)).filter((x): x is THREE.SkinnedMesh => !!x); if (!parts.length || (this.armsOnly && suffix)) continue;
       const g = mergeGeometries(parts.map((p) => p.geometry)); this.merged.push(g); add(parts[0], list, g).name = `gear${suffix}`;
     }
     this.applyVisibility();

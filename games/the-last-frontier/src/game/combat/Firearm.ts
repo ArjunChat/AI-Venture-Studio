@@ -12,6 +12,7 @@ export class Firearm {
 
   get ready() { return this.cooldown < 1e-6 && this.reloading === 0; }
   get canReload() { return this.reloading === 0 && this.rounds < this.def.magazine && this.reserve > 0; }
+  /** Reloading from empty, so the action still has to be worked. */ get dry() { return this.reloading > 0 && this.reloadFor === this.def.reloadEmpty; }
   get empty() { return this.rounds === 0; }
   /** Takes one round if the weapon can fire now. */
   fire() {

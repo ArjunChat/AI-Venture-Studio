@@ -1,0 +1,9 @@
+import type { Customization } from '../../game/characters/Customization';
+
+/** What the men at the junction wear: grey uniforms without a patch, clean black boots and covered faces. The bodies are the ones already in memory; nobody is recognisable. */
+export const CREW_LOOKS: Record<string, { model: string; outfit: Partial<Customization>; wrap: number }> = {
+  crew_clerk: { model: 'elder', outfit: { uniform: 'slate', vest: 'none', belt: 'none', headgear: 'none', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'none', scarf: 'on' }, wrap: 0x4a4e55 },
+  crew_young: { model: 'aditya', outfit: { uniform: 'slate', vest: 'rig', belt: 'plain', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'half' }, wrap: 0x2f3438 },
+  crew_older: { model: 'vikram', outfit: { uniform: 'slate', vest: 'assault', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'none' }, wrap: 0x3c4334 },
+  crew_tall: { model: 'rohan', outfit: { uniform: 'slate', vest: 'rig', belt: 'kit', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'full', scarf: 'on' }, wrap: 0x2b2d31 },
+};
