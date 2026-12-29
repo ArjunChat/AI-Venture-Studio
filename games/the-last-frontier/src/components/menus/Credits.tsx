@@ -4,9 +4,10 @@ import { MenuButton } from '../ui/controls';
 
 const ROWS: [string, string][] = [
   ['Story, characters, world and code', 'Original work for The Last Frontier. Every person, unit, place and event is fictional. The game depicts no real operation, border position or serving soldier.'],
-  ['Character base meshes and motion', 'Microsoft Rocketbox avatar library, MIT licence. Uniforms were retextured with original patterns and national insignia were removed.'],
-  ['Props, surfaces and sky light', 'Poly Haven, released under CC0.'],
-  ['Terrain, buildings, trees, sky, particles and map', 'Generated in code for this project.'],
+  ['Character bodies and faces', 'Built for this game from the MakeHuman base mesh and targets, CC0. Uniforms, equipment and unit marks are original designs.'],
+  ['Character motion', 'Motion capture from the Microsoft Rocketbox library, MIT licence, retargeted and blended by the game.'],
+  ['Props, surfaces, plants and sky light', 'Poly Haven, released under CC0. Trees and bushes are baked from its scanned plants.'],
+  ['Terrain, buildings, sky, particles and map', 'Generated in code for this project.'],
   ['Sound and music', 'Synthesised live by the game. No recordings are used.'],
   ['Typefaces', 'Barlow and Barlow Condensed by Jeremy Tribby, SIL Open Font Licence.'],
   ['Technology', 'Three.js, React, React Three Fiber, Rapier, Zustand, Vite and Tailwind CSS.'],

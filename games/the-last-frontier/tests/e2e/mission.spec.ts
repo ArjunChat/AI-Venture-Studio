@@ -8,12 +8,17 @@ async function interact(page: Page, label: string) {
   await expect(d).toBeHidden();
 }
 // Travel is shortened by moving the player next to each destination. The unit playthroughs walk the whole route.
-test('Mission 01 can be completed in the browser', async ({ page, errors }) => {
-  await newGame(page, 'Nandita Rao'); const objective = page.getByTestId('objective');
+/** People walk between points now, so step up to wherever this one is standing. */
+async function meet(page: Page, id: 'officer' | 'squad') {
+  const label = await page.evaluate((id) => { const s = window.__TLF__.engine.session.sim, n = s.people.get(id), p = s.player; p.teleport(n.x + 1.6, n.z + 0.8); p.yaw = p.bodyYaw = Math.atan2(1.6, 0.8); p.pitch = 0; return s.interaction.targets.find((t: any) => t.id === id).label as string; }, id);
+  await interact(page, label);
+}
+for (const who of ['Aditya Menon', 'Nandita Rao', 'Rohan Deshmukh', 'Vikram Rawat']) test(`Mission 01 can be completed in the browser as ${who}`, async ({ page, errors }) => {
+  await newGame(page, who); const objective = page.getByTestId('objective');
   await place(page, 0, 104, 0); await hold(page, ['KeyW', 'ShiftLeft'], 1.5); await expect(objective).toContainText('Speak with the assigned officer');
-  await place(page, -9, 63, 2.36); await interact(page, 'Captain Aditya Menon'); await expect(objective).toContainText('Visit the briefing area');
+  await meet(page, 'officer'); await expect(objective).toContainText('Visit the briefing area');
   await place(page, -20, 64.6, 0); await interact(page, 'Terrain Board'); await expect(objective).toContainText('Speak with a squad member');
-  await place(page, -9.4, 43.4, 0.85); await interact(page, 'Subedar Vikram Rawat'); await expect(objective).toContainText('Explore the surrounding area');
+  await meet(page, 'squad'); await expect(objective).toContainText('Explore the surrounding area');
   await place(page, -46, -36, 0.9); await expect(objective).toContainText('1/2'); await expect(page.getByTestId('location')).toHaveText('Sonapani Settlement');
   await place(page, 128, 25, 0.5); await expect(objective).toContainText('Locate the communications building');
   await place(page, 92, -103, -1.5); await expect(objective).toContainText('Access the relay console');

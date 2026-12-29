@@ -154,13 +154,14 @@ export class GameEngine {
       const p = s.sim.player;
       if (g.overlay === null) { const [dx, dy] = this.input.takeLook(), k = 0.0021 * set.sensitivity; if (dx || dy) p.look(dx * k, dy * k * (set.invertY ? -1 : 1)); }
       const npc = s.talking?.kind === 'npc' ? s.talking : null; s.cameras.closeUp = !!npc;
-      if (npc) { p.yaw = dampAngle(p.yaw, Math.atan2(p.pos.x - npc.x, p.pos.z - npc.z), 5, dt); p.pitch = damp(p.pitch, -0.03, 5, dt); p.bodyYaw = dampAngle(p.bodyYaw, p.yaw, 6, dt); }
+      if (npc) { p.yaw = dampAngle(p.yaw, Math.atan2(p.pos.x - npc.x, p.pos.z - npc.z), 5, dt); p.pitch = damp(p.pitch, -0.15, 5, dt); p.bodyYaw = dampAngle(p.bodyYaw, p.yaw, 6, dt); }
       const base = s.cameras.update(p, frozen ? 1 : alpha, dt, set.fov, set.cameraSway); this.focus.copy(base);
       s.body.root.position.copy(base); s.body.root.rotation.y = s.cameras.mode === 'fps' && p.move.horizontalSpeed < 0.4 ? (p.bodyYaw = p.yaw) : p.bodyYaw; s.body.setHidden(s.cameras.hideBody);
       const v = p.move.horizontalSpeed, yaw = s.body.root.rotation.y, turnRate = wdt > 0 ? clamp(wrapAngle(yaw - s.lastYaw) / wdt, -6, 6) : 0; s.lastYaw = yaw;
       if (npc) s.body.lookAt(this.gaze.set(npc.x, npc.y + 1.6, npc.z)); else if (v < 3.5) s.body.lookAt(this.gaze.set(base.x - Math.sin(p.yaw) * 9, base.y + p.eye + Math.tan(p.pitch) * 9, base.z - Math.cos(p.yaw) * 9)); else s.body.lookAt(null);
       s.stage?.update(wdt); s.body.setDistance(cam.position.distanceTo(base)); s.body.update({ state: p.state, speed: v, heading: wrapAngle(Math.atan2(-p.move.vx, -p.move.vz) - yaw), turnRate, vy: p.move.vy, landed: s.landed }, wdt); if (wdt > 0) s.landed = 0;
       s.npcs.update(wdt, s.sim.people, base, p.eye, cam.position, npc?.id ?? null, QUALITY[set.quality].characterLod);
+      this.world.lighting.updatePortrait(npc ? this.gaze.set(npc.x + (cam.position.z - npc.z) * 0.6, npc.y + 2.15, npc.z - (cam.position.x - npc.x) * 0.6).lerp(cam.position, 0.55) : null, dt);
       if ((this.publishIn -= dt) < 0) { this.publishIn = 0.1; this.publish(); }
     } else if (g.phase !== 'loading') { this.menuCamera(dt); this.focus.set(0, getTerrain().heightAt(0, 86), 86); } else return;
     cam.updateMatrixWorld(); this.world.weather.soft.scale.value = this.world.weather.glow.scale.value = this.sm.pointScale; this.world.update(wdt, cam.position, this.focus);

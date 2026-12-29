@@ -4,15 +4,15 @@ import { loadTexture } from '../core/assets';
 import { SHARED } from './atmosphere';
 import type { MatName } from './StructureBuilder';
 
-interface Spec { tex?: string; color?: number; rough?: number; metal?: number; normal?: number; grime?: number; emissive?: number; power?: number; double?: boolean; flutter?: boolean }
+interface Spec { tex?: string; color?: number; /** Brightens dark source scans; applied in linear light. */ gain?: number; rough?: number; metal?: number; normal?: number; grime?: number; emissive?: number; power?: number; double?: boolean; flutter?: boolean }
 const SPEC: Record<MatName, Spec> = {
   concrete: { tex: 'concrete_wall_006', color: 0xe4e2dc, grime: 0.6 }, plaster: { tex: 'worn_plaster_wall', color: 0xf2e6d2, grime: 0.9 }, floor: { tex: 'concrete_floor_worn_001', color: 0xb5b0a8, grime: 0.2 },
   olive: { tex: 'green_metal_rust', color: 0x9da282, metal: 0.25, rough: 1.25, grime: 1.1 }, steel: { tex: 'rusty_metal_02', color: 0xb9b7b2, metal: 0.75, grime: 0.4 }, corrugated: { tex: 'worn_corrugated_iron', color: 0xb9bcae, metal: 0.45, grime: 0.9, double: true },
-  stone: { tex: 'stone_brick_wall_001', color: 0xe2dbd0, normal: 1.3, grime: 0.8 }, planks: { tex: 'weathered_brown_planks', color: 0xc9b49c, grime: 0.7 }, slate: { tex: 'roof_slates_02', color: 0x9a979a, normal: 1.4, grime: 0.3 },
+  stone: { tex: 'stone_brick_wall_001', color: 0xd6d6da, gain: 2.3, normal: 1.3, grime: 0.8 }, planks: { tex: 'weathered_brown_planks', color: 0xc9b49c, grime: 0.7 }, slate: { tex: 'roof_slates_02', color: 0x9a979a, normal: 1.4, grime: 0.3 },
   canvas: { tex: 'denim_fabric_05', color: 0xa7a47c, grime: 0.9, double: true }, hesco: { tex: 'denim_fabric_05', color: 0xe0c79c, grime: 1.2, normal: 1.6 }, sandbag: { tex: 'denim_fabric_05', color: 0xe6cfa2, grime: 0.7, normal: 1.5 },
   bark: { tex: 'pine_bark', color: 0xb9aa9c, grime: 0.4 }, rubber: { color: 0x17171a, rough: 0.92, grime: 0.7 }, dark: { color: 0x1c1e1d, rough: 0.7, metal: 0.2, grime: 0.6 }, glass: { color: 0x1a2226, rough: 0.12, metal: 0.55 },
   lamp: { color: 0xfff0d0, emissive: 0xffd9a0, power: 2.6 }, redlamp: { color: 0x7a1208, emissive: 0xff2a12, power: 1.8 }, screen: { color: 0x0c2a22, emissive: 0x4dffc0, power: 0.9 }, white: { color: 0xc9c7bf, rough: 0.75, grime: 0.7 },
-  limewash: { tex: 'concrete_wall_006', color: 0xfff6dc, grime: 0.45 }, fieldgreen: { tex: 'concrete_wall_006', color: 0x7f9166, grime: 0.6 }, painted_wood: { tex: 'weathered_brown_planks', color: 0x5f8f96, grime: 0.6 }, weatherboard: { tex: 'weathered_brown_planks', color: 0xe6d9c4, grime: 0.55 },
+  limewash: { tex: 'concrete_wall_006', color: 0xc9d2dc, gain: 6.2, grime: 0.45 }, fieldgreen: { tex: 'concrete_wall_006', color: 0x7f9166, gain: 2, grime: 0.6 }, painted_wood: { tex: 'weathered_brown_planks', color: 0x5f8f9e, gain: 2.4, grime: 0.6 }, weatherboard: { tex: 'weathered_brown_planks', color: 0xe6d9c4, gain: 1.9, grime: 0.55 },
   whitewash: { color: 0xd8d3c4, rough: 0.95 }, net: { color: 0xffffff, rough: 1, double: true }, solar: { color: 0x10182c, rough: 0.18, metal: 0.4 }, hay: { tex: 'denim_fabric_05', color: 0xf0c878, normal: 2, grime: 0.5 }, clay: { color: 0x9c5a38, rough: 0.9, grime: 0.6 },
   rope: { color: 0x7d7058, rough: 1 }, mapboard: { color: 0xffffff, rough: 0.85 },
   cloth_red: { color: 0xa83224, rough: 1, double: true, flutter: true }, cloth_blue: { color: 0x2c5790, rough: 1, double: true, flutter: true }, cloth_yellow: { color: 0xd0a032, rough: 1, double: true, flutter: true }, cloth_white: { color: 0xd9d4c8, rough: 1, double: true, flutter: true }, cloth_green: { color: 0x3f7748, rough: 1, double: true, flutter: true },
@@ -41,7 +41,7 @@ function weather(m: THREE.MeshStandardMaterial, grime: number, flutter: boolean)
 export async function createStructureMaterials(): Promise<Record<MatName, THREE.MeshStandardMaterial>> {
   const out = {} as Record<MatName, THREE.MeshStandardMaterial>;
   await Promise.all((Object.entries(SPEC) as [MatName, Spec][]).map(async ([name, s]) => {
-    const m = new THREE.MeshStandardMaterial({ name, color: s.color ?? 0xffffff, roughness: s.rough ?? 1, metalness: s.metal ?? 0, side: s.double ? THREE.DoubleSide : THREE.FrontSide });
+    const m = new THREE.MeshStandardMaterial({ name, color: s.color ?? 0xffffff, roughness: s.rough ?? 1, metalness: s.metal ?? 0, side: s.double ? THREE.DoubleSide : THREE.FrontSide }); if (s.gain) m.color.multiplyScalar(s.gain);
     if (s.tex) {
       const [d, n, a] = await Promise.all([loadTexture(`${s.tex}_diff.webp`, true), loadTexture(`${s.tex}_nor.webp`), loadTexture(`${s.tex}_arm.webp`)]);
       m.map = d; m.normalMap = n; m.normalScale.setScalar(s.normal ?? 1); m.roughnessMap = a; m.aoMap = a; m.aoMapIntensity = 0.9;

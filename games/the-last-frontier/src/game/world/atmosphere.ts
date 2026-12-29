@@ -6,7 +6,7 @@ export const SUN_COLOR = new THREE.Color(1, 0.79, 0.56);
 export const FOG_COLOR = new THREE.Color(0.56, 0.6, 0.68);
 /** One place for the light balance of the valley; Lighting, Environment and SceneManager all read from here. */
 export const LIGHTING = {
-  sun: 8.2, skyFill: { sky: 0xa9c0e0, ground: 0x7a6248, intensity: 0.42 }, environment: 0.55, exposure: 1.12,
+  sun: 8.2, skyFill: { sky: 0xa9c0e0, ground: 0x7a6248, intensity: 0.42 }, environment: 0.55, exposure: 1.12, portrait: 2.4,
   haze: { ground: 0.0015, uniform: 0.00042, falloff: 0.026, cool: [0.25, 0.335, 0.47], warm: [1.1, 0.72, 0.44] },
 } as const;
 export const SHARED = { time: { value: 0 }, wind: { value: 1 } };
