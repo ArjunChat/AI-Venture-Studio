@@ -74,6 +74,7 @@ describe('patrols', () => {
   it('keep every leg clear of obstacles and on level ground', async () => {
     const s = await makeSim(), world = s.physics.world;
     const people = new Set(s.interaction.targets.filter((t) => t.kind === 'npc').map((t) => `${t.x.toFixed(2)},${t.z.toFixed(2)}`)), doors = new Set(s.doors.list.map((d) => d.collider.handle));
+    // A trunk is 0.24 m to each side. The old hand-drawn legs were tested with 0.34; paths come from the half-metre grid everybody shares now, which cuts four corners closer than 0.3.
     for (const n of NPCS) {
       const st = ROUTINES[n.id].stations, nav = getNav(), pts: { x: number; z: number }[] = [st[0]]; expect([st[0].x, st[0].z], n.id).toEqual([n.x, n.z]);
       for (const b of [...st.slice(1), st[0], ROUTINES[n.id].danger, st[0]]) { const a = pts[pts.length - 1], way = nav.path(a.x, a.z, b.x, b.z); expect(way, `${n.id} to ${b.x},${b.z}`).not.toBeNull(); pts.push(...way!); }
