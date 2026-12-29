@@ -7,6 +7,9 @@ import type { TerrainData } from '../world/terrainData';
 import { PlayerMovement } from './PlayerMovement';
 import type { MoveIntent, MoveState } from './PlayerState';
 
+/** Height the player walks up without jumping, metres. */
+const STEP = 0.42;
+
 /** Kinematic capsule driven by Rapier's character controller. `pos` is the point between the feet. */
 export class PlayerController {
   readonly pos = { x: 0, y: 0, z: 0 };
@@ -16,6 +19,7 @@ export class PlayerController {
   yaw = 0; pitch = 0; /** Where the shoulders point. They follow the view; only the player's shadow shows it. */ bodyYaw = 0;
   /** Steps taken. Every whole number is a foot coming down. */ gait = 0; prevGait = 0;
   /** Condition. The HealthSystem registers this object and is the only thing that changes it in play. */ vitals = new Vitals(100);
+  private lift: { to: number; left: number } | null = null;
   /** Long falls report here. */ onFall: (damage: number) => void = (n) => { this.vitals.health = Math.max(1, this.vitals.health - n); };
   /** The weapon is up: no sprinting. */ squared = false;
   /** Slow drift of a held aim, added to the view and to every shot. */ driftYaw = 0; driftPitch = 0;
@@ -34,7 +38,7 @@ export class PlayerController {
     this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     this.collider = w.createCollider(RAPIER.ColliderDesc.capsule(this.half, PLAYER.radius), this.body);
     this.kcc = w.createCharacterController(0.02);
-    this.kcc.enableAutostep(0.42, 0.2, false);
+    this.kcc.enableAutostep(STEP, 0.2, false);
     this.kcc.enableSnapToGround(0.45);
     this.kcc.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
     this.kcc.setMinSlopeSlideAngle((54 * Math.PI) / 180);
@@ -50,6 +54,7 @@ export class PlayerController {
   private get centre() { return this.half + PLAYER.radius; }
 
   teleport(x: number, z: number, y = this.terrain.heightAt(x, z) + 0.05) {
+    this.lift = null;
     this.pos.x = x; this.pos.y = y; this.pos.z = z; Object.assign(this.prev, this.pos);
     this.move.stop(); this.airTime = 0; this.grounded = true;
     this.body.setTranslation({ x, y: y + this.centre, z }, true); this.body.setNextKinematicTranslation({ x, y: y + this.centre, z });
@@ -68,6 +73,17 @@ export class PlayerController {
     this.body.setTranslation({ x: this.pos.x, y: this.pos.y + this.centre, z: this.pos.z }, true);
   }
 
+  /** Height of a low edge right in front, or 0. Rapier's own stepping misses edges that lie close to a wall or a doorway. */
+  private ledge(x: number, z: number) {
+    const w = this.physics.world, p = this.pos, reach = PLAYER.radius + 0.1, hit = w.castRayAndGetNormal(new RAPIER.Ray({ x: p.x + x * reach, y: p.y + STEP + 0.06, z: p.z + z * reach }, { x: 0, y: -1, z: 0 }), STEP, true, undefined, undefined, this.collider); if (!hit || hit.normal.y < 0.75) return 0;
+    const h = STEP + 0.06 - hit.timeOfImpact; return h > 0.05 && !w.intersectionWithShape({ x: p.x + x * 0.14, y: p.y + this.centre + h + 0.04, z: p.z + z * 0.14 }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(this.half, PLAYER.radius), undefined, undefined, this.collider) ? h : 0;
+  }
+  /** Carries the feet over that edge at a steady rate, so the eyes rise smoothly instead of jumping. */
+  private climb(want: { x: number; z: number }, far: number, dt: number) {
+    const l = this.lift!, p = this.pos; this.kcc.disableSnapToGround(); this.kcc.computeColliderMovement(this.collider, { x: want.x, y: Math.max(0, Math.min(l.to - p.y, 1.6 * dt)), z: want.z }); const d = this.kcc.computedMovement(); this.kcc.enableSnapToGround(0.45);
+    const under = this.physics.world.castRay(new RAPIER.Ray({ x: p.x + d.x, y: l.to, z: p.z + d.z }, { x: 0, y: -1, z: 0 }), 0.06, true, undefined, undefined, this.collider); this.move.vy = 0; l.left -= dt; if (under || l.left <= 0 || far < 1e-3) this.lift = null; return d;
+  }
+
   /** One fixed simulation step. */
   update(intent: MoveIntent, dt: number, push?: { x: number; z: number }) {
     Object.assign(this.prev, this.pos); this.prevGait = this.gait;
@@ -77,10 +93,12 @@ export class PlayerController {
     this.jumped = m.update(intent, this.yaw, this.grounded, this.crouched, dt);
     if (this.jumped) this.kcc.disableSnapToGround(); else if (m.vy <= 0) this.kcc.enableSnapToGround(0.45);
 
-    this.kcc.computeColliderMovement(this.collider, { x: (m.vx + (push?.x ?? 0)) * dt, y: m.vy * dt, z: (m.vz + (push?.z ?? 0)) * dt });
-    const d = this.kcc.computedMovement();
+    const want = { x: (m.vx + (push?.x ?? 0)) * dt, y: m.vy * dt, z: (m.vz + (push?.z ?? 0)) * dt }, far = Math.hypot(want.x, want.z); this.kcc.computeColliderMovement(this.collider, want);
+    let d: { x: number; y: number; z: number } = this.kcc.computedMovement();
+    if (this.grounded && !this.lift && !this.jumped && far > 1e-3 && Math.hypot(d.x, d.z) < far * 0.5) { const h = this.ledge(want.x / far, want.z / far); if (h) this.lift = { to: this.pos.y + h + 0.03, left: 0.5 }; }
+    if (this.lift) d = this.climb(want, far, dt);
     const fall = -m.vy, was = this.grounded;
-    this.grounded = this.kcc.computedGrounded() && m.vy <= 0.01;
+    this.grounded = (this.lift !== null || this.kcc.computedGrounded()) && m.vy <= 0.01;
     this.pos.x += d.x; this.pos.y += d.y; this.pos.z += d.z;
     if (m.vy > 0 && d.y < m.vy * dt * 0.4) m.vy = 0; // bumped a ceiling
     // Bleed off velocity that collisions absorbed, so animation and momentum match real motion.

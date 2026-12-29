@@ -123,7 +123,7 @@ function buildFob(b: StructureBuilder, t: TerrainData, wires: Wire[], fp: Footpr
   b.group('fob_gate', 0, y, 0, 0, () => {
     b.at(7.6, 0, 97.4, 0, () => {
       b.box('concrete', [2.9, 0.15, 2.9], [0, 0, 0]);
-      b.at(0, 0.15, 0, 0, () => b.room('planks', 2.6, 2.6, 2.4, 0.12, { w: [{ x: 0.5, w: 0.85, h: 2, kind: 'door', leaf: { id: 'gate', label: 'Gate House', open: false, mat: 'planks' } }, { x: -0.6, w: 0.8, y: 1, h: 0.9, kind: 'window' }], s: [{ x: 0, w: 1.6, y: 1, h: 0.9, kind: 'window' }], n: [{ x: 0, w: 1.4, y: 1, h: 0.9, kind: 'window' }] }));
+      b.at(0, 0.15, 0, 0, () => b.room('planks', 2.6, 2.6, 2.4, 0.12, { w: [{ x: 0.55, w: 1.02, h: 2, kind: 'door', leaf: { id: 'gate', label: 'Gate House', open: false, mat: 'planks' } }, { x: -0.7, w: 0.8, y: 1, h: 0.9, kind: 'window' }], s: [{ x: 0, w: 1.6, y: 1, h: 0.9, kind: 'window' }], n: [{ x: 0, w: 1.4, y: 1, h: 0.9, kind: 'window' }] }));
       b.box('corrugated', [3.3, 0.08, 3.3], [0, 2.56, 0], { r: [0.05, 0, 0] });
     });
     b.box('concrete', [0.5, 1, 0.5], [4.6, 0, 97]); b.bar('white', [4.6, 1.05, 97], [2.6, 7.2, 97], 0.05, 8); b.bar('redlamp', [3.9, 3.2, 97], [3.4, 4.75, 97], 0.056, 8); b.box('dark', [0.3, 0.55, 0.3], [4.95, 0.6, 97], { solid: false });

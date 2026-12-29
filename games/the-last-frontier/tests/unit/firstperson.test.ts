@@ -23,6 +23,15 @@ describe('doors', () => {
   });
 });
 
+describe('doorways', () => {
+  // Nothing but walking: a threshold that needs a jump is a bug.
+  it.each([['relay', 104.2, -105], ['gate', 4.4, 97.9], ['command', -11.5, 62], ['house', -49.4, -40.9]] as const)('can be walked through without jumping: %s', async (id, x, z) => {
+    const s = await makeSim(), d = s.doors.list.find((o) => o.def.id === id)!, p = s.player; d.set(true, (x - d.def.hinge[0]) * Math.sin(d.def.yaw) + (z - d.def.hinge[2]) * Math.cos(d.def.yaw) > 0 ? 1 : -1); p.teleport(x, z); run(s, 0.3);
+    const dx = d.def.x - x, dz = d.def.z - z, l = Math.hypot(dx, dz), past = () => ((p.pos.x - d.def.x) * dx + (p.pos.z - d.def.z) * dz) / l;
+    for (let i = 0; i < 60 && past() < 0.8; i++) { if (past() < -0.3) p.yaw = Math.atan2(-(d.def.x - p.pos.x), -(d.def.z - p.pos.z)); run(s, 0.1, { z: -1 }); } expect(past()).toBeGreaterThan(0.8); s.dispose();
+  });
+});
+
 describe('interaction', () => {
   it('goes by what the eyes are on, not only by what is near', async () => {
     const s = await makeSim(); s.player.teleport(-18.2, 62); run(s, 0.3); face(s, -20, 62); expect(s.interaction.current?.id).toBe('briefing_table'); s.dispose();
