@@ -1,36 +1,72 @@
 import { ContactShadows } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
-import type * as THREE from 'three';
+import * as THREE from 'three';
+import { HABITS } from '../../data/world/npcs';
+import { loadHDR } from '../../game/core/assets';
 import { CharacterController } from '../../game/characters/CharacterController';
 import type { CharacterData } from '../../game/characters/CharacterData';
+import type { Customization } from '../../game/characters/Customization';
+import type { Expression } from '../../game/characters/FaceController';
+import { damp } from '../../utils/math';
 
-function Figure({ character, onReady }: { character: CharacterData; onReady(ok: boolean): void }) {
-  const group = useRef<THREE.Group>(null), [body, setBody] = useState<CharacterController | null>(null), drag = useRef({ on: false, yaw: Math.PI - 0.3 });
+export type PreviewMotion = 'stand' | 'walk' | 'run' | 'crouch';
+export type PreviewView = 'full' | 'kit' | 'face';
+export interface PreviewState { motion: PreviewMotion; view: PreviewView; expression: Expression }
+const VIEW: Record<PreviewView, { y: number; d: number }> = { full: { y: 0.92, d: 3.75 }, kit: { y: 1.2, d: 2.05 }, face: { y: 1.62, d: 0.92 } };
+
+function Studio() {
+  const { gl, scene } = useThree();
   useEffect(() => {
-    let live = true, c: CharacterController | null = null;
-    CharacterController.load(character.model, character.gender).then((b) => { if (live) { c = b; setBody(b); onReady(true); } else b.dispose(); }).catch(() => live && onReady(false));
-    return () => { live = false; setBody(null); c?.dispose(); };
-  }, [character, onReady]);
-  useEffect(() => {
-    const move = (e: PointerEvent) => { if (drag.current.on) drag.current.yaw += e.movementX * 0.01; }, up = () => { drag.current.on = false; };
-    addEventListener('pointermove', move); addEventListener('pointerup', up); return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
-  }, []);
-  useFrame((_, dt) => { const d = Math.min(dt, 0.1); body?.play({ idle: 1 }, d); if (group.current) group.current.rotation.y = drag.current.yaw; });
-  return <group ref={group} onPointerDown={() => { drag.current.on = true; }}>{body && <primitive object={body.root} />}<mesh position={[0, 0.9, 0]}><cylinderGeometry args={[0.5, 0.5, 1.9]} /><meshBasicMaterial colorWrite={false} depthWrite={false} /></mesh></group>;
+    let live = true, env: THREE.Texture | null = null;
+    void loadHDR('klippad_sunrise_1_1k.hdr').then((t) => { if (!live) { t.dispose(); return; } const p = new THREE.PMREMGenerator(gl); t.mapping = THREE.EquirectangularReflectionMapping; env = p.fromEquirectangular(t).texture; scene.environment = env; scene.environmentIntensity = 0.42; t.dispose(); p.dispose(); }).catch(() => { /* the lights alone still work */ });
+    return () => { live = false; scene.environment = null; env?.dispose(); };
+  }, [gl, scene]);
+  return null;
 }
 
-/** Studio view of a character, built with React Three Fiber. Drag to turn. */
-export function CharacterPreview({ character }: { character: CharacterData }) {
+function Figure({ character, outfit, state, onReady }: { character: CharacterData; outfit: Customization; state: PreviewState; onReady(ok: boolean): void }) {
+  const group = useRef<THREE.Group>(null), [body, setBody] = useState<CharacterController | null>(null), idle = useRef(5), eyeH = useRef(1.66), speed = useRef(0), first = useRef(outfit);
+  const drag = useRef({ on: false, yaw: Math.PI - 0.42, vel: 0, tilt: 0.02 }), { camera, gl } = useThree(), cam = useRef({ y: VIEW.full.y, d: VIEW.full.d });
+  first.current = outfit;
+  useEffect(() => {
+    let live = true, c: CharacterController | null = null;
+    CharacterController.load(character.model, character.gender, first.current, { emotes: true }).then((b) => { if (!live) { b.dispose(); return; } c = b; eyeH.current = b.model.body.eye; b.root.name = 'preview'; setBody(b); onReady(true); }).catch((e) => { console.error(e); if (live) onReady(false); });
+    return () => { live = false; setBody(null); c?.dispose(); };
+  }, [character, onReady]);
+  useEffect(() => { void body?.dress(outfit); }, [body, outfit]);
+  useEffect(() => {
+    const el = gl.domElement, down = (e: PointerEvent) => { drag.current.on = true; el.setPointerCapture(e.pointerId); }, up = () => { drag.current.on = false; };
+    const move = (e: PointerEvent) => { const d = drag.current; if (!d.on) return; d.vel = e.movementX * 0.009; d.yaw += d.vel; d.tilt = Math.min(0.5, Math.max(-0.12, d.tilt + e.movementY * 0.003)); };
+    const key = (e: KeyboardEvent) => { const k = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (k && document.activeElement?.id === 'preview-stage') { e.preventDefault(); drag.current.yaw += k * 0.26; } };
+    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('keydown', key);
+    return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('keydown', key); };
+  }, [gl]);
+  const target = useRef(new THREE.Vector3());
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.1), d = drag.current, v = VIEW[state.view], c = cam.current; if (!d.on) { d.yaw += d.vel; d.vel *= Math.exp(-5 * dt); }
+    const y = state.view === 'face' ? eyeH.current - 0.03 : v.y * (eyeH.current / 1.67); c.y = damp(c.y, y, 6, dt); c.d = damp(c.d, v.d, 6, dt);
+    camera.position.set(0, c.y + Math.sin(d.tilt) * c.d, Math.cos(d.tilt) * c.d); camera.lookAt(0, c.y, 0);
+    if (group.current) group.current.rotation.y = d.yaw;
+    if (!body) return;
+    const g = body.animation.gaits, want = state.motion === 'walk' ? g.walk.speed : state.motion === 'run' ? g.run.speed : 0; speed.current = damp(speed.current, want, 5, dt);
+    if (state.motion === 'stand' && state.view !== 'face' && (idle.current -= dt) < 0) { const set = HABITS[character.id]; idle.current = 11 + Math.random() * 6; body.animation.gesture(set[Math.floor(Math.random() * set.length)]); }
+    body.face.set(state.expression); body.lookAt(want === 0 && !body.animation.gesturing ? target.current.copy(camera.position) : null, 0.7); body.update({ state: state.motion === 'crouch' ? 'crouch' : 'idle', speed: speed.current }, dt);
+  });
+  return <group ref={group}>{body && <primitive object={body.root} />}</group>;
+}
+
+/** Studio view of a character. Drag, or focus it and use the arrow keys, to turn. Nothing here reads or writes the mission. */
+export function CharacterPreview({ character, outfit, state }: { character: CharacterData; outfit: Customization; state: PreviewState }) {
   const [ready, setReady] = useState<boolean | null>(null);
   useEffect(() => setReady(null), [character]);
   return (
-    <div className="relative h-full w-full cursor-grab active:cursor-grabbing">
-      <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 1.12, 3.5], fov: 33 }} gl={{ alpha: true, toneMappingExposure: 1.05 }} onCreated={({ camera }) => camera.lookAt(0, 0.93, 0)}>
-        <hemisphereLight args={[0x9fb4cc, 0x3a3128, 0.9]} />
-        <directionalLight position={[2.6, 3.2, 2.4]} intensity={3.6} color={0xffd9ac} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0005} shadow-normalBias={0.02} />
-        <directionalLight position={[-3, 2.4, -2.6]} intensity={4} color={0x8fb4e6} />
-        <Figure character={character} onReady={setReady} /><ContactShadows position={[0, 0.002, 0]} opacity={0.75} scale={4} blur={2.2} far={1.2} />
+    <div id="preview-stage" tabIndex={0} role="img" aria-label={`${character.name}, turn with the left and right arrow keys`} data-ready={ready === true} className="relative h-full w-full cursor-grab active:cursor-grabbing">
+      <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 1.1, 3.75], fov: 32, near: 0.05 }} gl={{ alpha: true, toneMappingExposure: 1.02 }}>
+        <Studio /><hemisphereLight args={[0x9fb4cc, 0x3a3128, 0.35]} />
+        <directionalLight position={[2.4, 3.1, 2.6]} intensity={3.3} color={0xffdfb8} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.012} shadow-camera-left={-1.3} shadow-camera-right={1.3} shadow-camera-top={2.2} shadow-camera-bottom={-1.2} shadow-radius={3} />
+        <directionalLight position={[-3, 2.6, -2.4]} intensity={3.2} color={0x8fb4e6} /><directionalLight position={[-2.6, 1.2, 2.2]} intensity={0.45} color={0xbfd0e4} />
+        <Figure character={character} outfit={outfit} state={state} onReady={setReady} /><ContactShadows position={[0, 0.002, 0]} opacity={0.7} scale={4} blur={2.2} far={1.2} />
       </Canvas>
       {ready !== true && <p role="status" className="absolute inset-0 grid place-items-center text-ash">{ready === false ? 'The character model could not be loaded.' : 'Loading model'}</p>}
     </div>

@@ -1,56 +1,54 @@
 import * as THREE from 'three';
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { clamp, damp } from '../../utils/math';
 import { loadGLTF } from '../core/assets';
 import type { MoveState } from '../player/PlayerState';
+import { AnimationController, type GroundFn } from './AnimationController';
+import { CharacterModel } from './CharacterModel';
+import type { Customization } from './Customization';
+import { FaceController } from './FaceController';
+import type { ClipName, MotionInput } from './motion';
 
-export type ClipName = 'idle' | 'look' | 'crouch' | 'walk' | 'run' | 'talk' | 'listen';
-const NATIVE = { m: { walk: 1.02, run: 2.87 }, f: { walk: 1.21, run: 2.76 } };
 /** The rig faces +Z; gameplay yaw 0 faces -Z. */
 export const MODEL_YAW = Math.PI;
+export interface LoadOptions { detail?: 'low' | 'full'; /** Stream the idle variations and conversation clips as well. */ emotes?: boolean }
+const eye = new THREE.Vector3(), chest = new THREE.Vector3(), turnQ = new THREE.Quaternion();
 
-/** A skinned GLB character with weight-blended clips. Any model sharing the skeleton can be dropped in. */
+/** One person in the world: model, motion and face behind a small interface used by the player, NPCs and the preview. */
 export class CharacterController {
-  readonly root = new THREE.Group();
-  private readonly mixer: THREE.AnimationMixer;
-  private readonly actions = new Map<ClipName, THREE.AnimationAction>();
-  private readonly weight = new Map<ClipName, number>();
-  private readonly mats: THREE.Material[] = [];
-  private hidden = false;
+  readonly root = new THREE.Group(); readonly animation: AnimationController; readonly face: FaceController;
+  /** Surface used for foot placement; null keeps the captured feet. */
+  ground: GroundFn | null = null;
+  private hidden = false; private skip = 0; private owed = 0;
 
-  private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[], private gender: 'm' | 'f') {
-    model.rotation.y = MODEL_YAW; this.root.add(model);
-    model.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.castShadow = o.receiveShadow = true; o.frustumCulled = false; // skinned bounds do not follow the pose
-      o.material = Array.isArray(o.material) ? o.material.map((m: THREE.Material) => m.clone()) : (o.material as THREE.Material).clone();
-      this.mats.push(...(Array.isArray(o.material) ? o.material : [o.material]));
-    });
-    this.mixer = new THREE.AnimationMixer(model);
-    for (const c of clips) { const a = this.mixer.clipAction(c), n = c.name as ClipName; a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0); this.actions.set(n, a); this.weight.set(n, n === 'idle' ? 1 : 0); }
-    this.mixer.update(Math.random() * 3);
+  private constructor(readonly model: CharacterModel, clips: THREE.AnimationClip[]) {
+    model.scene.rotation.y = MODEL_YAW; this.root.add(model.scene);
+    this.animation = new AnimationController(model, clips); this.face = new FaceController(model); this.animation.update({ state: 'idle', speed: 0 }, Math.random() * 3 + 0.01, null);
   }
-  static async load(model: string, gender: 'm' | 'f') {
-    const [body, anims] = await Promise.all([loadGLTF(`characters/${model}.glb`), loadGLTF(`characters/anims_${gender}.glb`)]);
-    return new CharacterController(cloneSkinned(body.scene), anims.animations, gender);
+  static async load(model: string, gender: 'm' | 'f', outfit: Partial<Customization> = {}, o: LoadOptions = {}) {
+    const [body, core] = await Promise.all([CharacterModel.load(model, outfit, o.detail), loadGLTF(`characters/anims_${gender}.glb`)]);
+    const c = new CharacterController(body, core.animations);
+    if (o.emotes) await loadGLTF(`characters/emotes_${gender}.glb`).then((g) => c.animation.add(g.animations)).catch(() => { /* the core clips are enough to keep going */ });
+    return c;
   }
+  dress(outfit: Partial<Customization>) { return this.model.dress(outfit); }
 
-  /** Blends towards the given clip weights (which should sum to 1). */
-  play(target: Partial<Record<ClipName, number>>, dt: number, rate = 9) {
-    let sum = 0;
-    for (const n of this.actions.keys()) { const w = damp(this.weight.get(n)!, target[n] ?? 0, rate, dt); this.weight.set(n, w); sum += w; }
-    for (const [n, a] of this.actions) a.setEffectiveWeight(this.weight.get(n)! / (sum || 1));
-    this.mixer.update(dt);
+  /** Turns eyes, head and shoulders towards a world position. */
+  lookAt(p: THREE.Vector3 | null, share = 1) {
+    if (!p) { this.animation.look(null); this.face.gaze(0, 0); return; }
+    this.root.getWorldQuaternion(turnQ); eye.setFromMatrixPosition(this.model.bones.get('b_Head')!.matrixWorld); eye.y += 0.09;
+    chest.subVectors(p, eye).applyQuaternion(turnQ.invert()); const yaw = Math.atan2(-chest.x, -chest.z), pitch = Math.atan2(chest.y, Math.hypot(chest.x, chest.z));
+    this.animation.look(yaw * share * 0.86, pitch * share * 0.8); this.face.gaze(yaw * 0.3, pitch * 0.4);
   }
-  locomotion(state: MoveState, speed: number, dt: number) {
-    const native = NATIVE[this.gender], walk = this.actions.get('walk')!, run = this.actions.get('run')!;
-    walk.timeScale = clamp(speed / native.walk, 0.5, 2.1); run.timeScale = state === 'air' ? 0.15 : clamp(speed / native.run, 0.6, 1.75);
-    if (state === 'air') this.play({ run: 0.75, crouch: 0.25 }, dt, 10);
-    else if (state === 'crouch') { const m = clamp(speed / 1.5, 0, 1) * 0.42; this.play({ crouch: 1 - m, walk: m }, dt); }
-    else if (speed < 0.25) this.play({ idle: 1 }, dt);
-    else { const r = clamp((speed - 2.2) / 2.2, 0, 1), i = clamp(1 - speed / 0.9, 0, 1); this.play({ idle: i, walk: (1 - i) * (1 - r), run: (1 - i) * r }, dt); }
+  /** Chooses detail and update rate from the distance to the camera. */
+  setDistance(d: number, bias = 1) { const far = d * bias > (this.model.level ? 11 : 13); this.model.setLod(far ? 1 : 0); this.skip = d * bias > 60 ? 3 : d * bias > 26 ? 1 : 0; this.animation.footIK = d * bias > 24 ? 0 : 1; }
+
+  update(i: MotionInput, dt: number) {
+    if (dt <= 0) return;
+    this.owed += dt; if (this.skip > 0 && this.owed < (this.skip + 1) / 60) return; // distant people animate less often
+    const t = this.owed; this.owed = 0; this.animation.update(i, t, this.hidden ? null : this.ground); if (this.model.level === 0 && !this.hidden) this.face.update(t);
   }
+  locomotion(state: MoveState, speed: number, dt: number) { this.update({ state, speed }, dt); }
+  stand(clip: ClipName) { this.animation.setBase(clip); }
   /** In first person the body stays in the world as a shadow only. */
-  setHidden(h: boolean) { if (h === this.hidden) return; this.hidden = h; for (const m of this.mats) { m.colorWrite = !h; m.depthWrite = !h; } }
-  dispose() { this.mixer.stopAllAction(); this.root.removeFromParent(); this.mats.forEach((m) => m.dispose()); }
+  setHidden(h: boolean) { this.hidden = h; this.model.setHidden(h); }
+  dispose() { this.animation.dispose(); this.model.dispose(); this.root.removeFromParent(); }
 }

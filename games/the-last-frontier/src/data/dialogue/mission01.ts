@@ -1,6 +1,8 @@
 import type { CharacterId } from '../../game/characters/CharacterData';
+import type { Direction } from '../../game/narrative/DialoguePerformance';
 
-export interface DialogueLine { speaker: string; text: string; choices?: DialogueChoice[] }
+/** `emotion`, `gesture` and the reactions direct the performance; lines without them play neutral. */
+export interface DialogueLine extends Direction { speaker: string; text: string; choices?: DialogueChoice[] }
 export interface DialogueChoice { label: string; flag?: string; reply: DialogueLine[] }
 export interface DialogueContext { player: CharacterId; playerName: string; officerName: string; squadName: string; objective: string | null; flags: ReadonlySet<string> }
 
@@ -10,23 +12,23 @@ const note = (text: string): DialogueLine => ({ speaker: 'Observation', text });
 /** Every conversation in Mission 01, keyed by interaction target. */
 export const DIALOGUE: Record<string, (c: DialogueContext) => DialogueLine[]> = {
   sentry: (c) => c.objective === 'enter_fob'
-    ? [{ speaker: 'Naik Harpreet Sodhi', text: `Task force? Good. We have you on the list, ${c.playerName}. Gate is open.` }, { speaker: 'Naik Harpreet Sodhi', text: 'Radios cut out past the north gate. If you need us out there, use a flare. Or shout.' }]
-    : [{ speaker: 'Naik Harpreet Sodhi', text: 'Nothing on the road since the last convoy. Not even goats. You notice when there are no goats.' }],
+    ? [{ speaker: 'Naik Harpreet Sodhi', text: `Task force? Good. We have you on the list, ${c.playerName}. Gate is open.`, emotion: 'confident', gesture: 'present' }, { speaker: 'Naik Harpreet Sodhi', text: 'Radios cut out past the north gate. If you need us out there, use a flare. Or shout.', emotion: 'concerned', reaction: 'focused' }]
+    : [{ speaker: 'Naik Harpreet Sodhi', text: 'Nothing on the road since the last convoy. Not even goats. You notice when there are no goats.', emotion: 'concerned', gesture: 'talkNervous' }],
 
   officer: (c) => {
     if (c.objective === 'enter_fob' || c.objective === 'speak_officer') return [
-      { speaker: c.officerName, text: by(c, { vikram: 'Subedar. I hoped they would send someone who knows these slopes.', nandita: 'Major Rao. Your outage analysis is why any of us are here.', rohan: 'Lieutenant. I know two of the missing were your course-mates. I need you clear-headed.' }, 'You made it in before the light went. That already puts you ahead of the supply trucks.') },
-      { speaker: c.officerName, text: 'Here is what we know. Sonapani was evacuated nine days ago on an order nobody in my chain remembers signing. Then the relay at Himshikhar went quiet. Then Kestrel.' },
+      { speaker: c.officerName, text: by(c, { vikram: 'Subedar. I hoped they would send someone who knows these slopes.', nandita: 'Major Rao. Your outage analysis is why any of us are here.', rohan: 'Lieutenant. I know two of the missing were your course-mates. I need you clear-headed.' }, 'You made it in before the light went. That already puts you ahead of the supply trucks.'), emotion: 'confident', gesture: 'talkRelaxed' },
+      { speaker: c.officerName, text: 'Here is what we know. Sonapani was evacuated nine days ago on an order nobody in my chain remembers signing. Then the relay at Himshikhar went quiet. Then Kestrel.', emotion: 'concerned', gesture: 'talkFirm', reaction: 'focused' },
       { speaker: c.officerName, text: 'Here is what we do not know: whether those are three problems or one.', choices: [
-        { label: 'Who ordered the evacuation?', flag: 'asked_evacuation', reply: [{ speaker: c.officerName, text: 'The paperwork says district administration. District administration says it was us. I have both letters. They use the same typeface.' }] },
-        { label: 'What was Kestrel looking for?', flag: 'asked_kestrel', reply: [{ speaker: c.officerName, text: 'A repeater the engineers swore did not exist. Kestrel found a cable that disagreed with them. That was their last message.' }] },
-        { label: 'Are there civilians left out there?', flag: 'asked_civilians', reply: [{ speaker: c.officerName, text: 'Officially, none. But someone lights a hearth in Sonapani every morning. If you meet them, you are a guest in their valley. Act like it.' }] },
+        { label: 'Who ordered the evacuation?', flag: 'asked_evacuation', reply: [{ speaker: c.officerName, text: 'The paperwork says district administration. District administration says it was us. I have both letters. They use the same typeface.', emotion: 'angry', strength: 0.6, reaction: 'surprised', reactionGesture: 'listenNervous' }] },
+        { label: 'What was Kestrel looking for?', flag: 'asked_kestrel', reply: [{ speaker: c.officerName, text: 'A repeater the engineers swore did not exist. Kestrel found a cable that disagreed with them. That was their last message.', emotion: 'sad', reaction: 'concerned' }] },
+        { label: 'Are there civilians left out there?', flag: 'asked_civilians', reply: [{ speaker: c.officerName, text: 'Officially, none. But someone lights a hearth in Sonapani every morning. If you meet them, you are a guest in their valley. Act like it.', emotion: 'determined', gesture: 'talkFirm', reactionGesture: 'listenAccept' }] },
       ] },
-      { speaker: c.officerName, text: 'The terrain board is inside, in the briefing room. Learn the ground before you walk on it.' },
+      { speaker: c.officerName, text: 'The terrain board is inside, in the briefing room. Learn the ground before you walk on it.', emotion: 'focused', gesture: 'present', reactionGesture: 'listenAccept' },
     ];
-    if (c.objective === 'visit_briefing') return [{ speaker: c.officerName, text: 'Briefing room is through the door behind me. Take your time with the board.' }];
-    if (c.objective === 'speak_squad') return [{ speaker: c.officerName, text: `${c.squadName} is down at the motor pool. Talk before you move. Nobody goes out of the north gate alone in their head.` }];
-    return [{ speaker: c.officerName, text: c.flags.has('asked_civilians') ? 'If someone in Sonapani trusts you enough to talk, listen longer than is comfortable.' : 'Every hour that relay is dark, this valley belongs to whoever turned it off.' }];
+    if (c.objective === 'visit_briefing') return [{ speaker: c.officerName, text: 'Briefing room is through the door behind me. Take your time with the board.', emotion: 'neutral', gesture: 'present' }];
+    if (c.objective === 'speak_squad') return [{ speaker: c.officerName, text: `${c.squadName} is down at the motor pool. Talk before you move. Nobody goes out of the north gate alone in their head.`, emotion: 'determined' }];
+    return [{ speaker: c.officerName, text: c.flags.has('asked_civilians') ? 'If someone in Sonapani trusts you enough to talk, listen longer than is comfortable.' : 'Every hour that relay is dark, this valley belongs to whoever turned it off.', emotion: 'determined', gesture: 'talkFirm' }];
   },
 
   briefing_table: (c) => c.objective === 'visit_briefing' ? [
@@ -39,36 +41,36 @@ export const DIALOGUE: Record<string, (c: DialogueContext) => DialogueLine[]> = 
   squad: (c) => {
     if (c.objective !== 'speak_squad') return [{ speaker: c.squadName, text: c.objective && ['enter_fob', 'speak_officer', 'visit_briefing'].includes(c.objective) ? 'See the officer and the board first. I will still be here, arguing with this truck.' : 'North gate, then trust the power line. It is the only thing out there that goes in a straight line.' }];
     return c.player === 'vikram' ? [
-      { speaker: c.squadName, text: 'Subedar sahib. I have packed for three days. Tell me that is too much.' },
-      { speaker: c.playerName, text: 'It is too much for the walk and too little for the mountain. Take the extra water. Leave the extra confidence.' },
-      { speaker: c.squadName, text: 'Two of Kestrel were in my section at the academy. I would like to be the one who finds them.' },
-      { speaker: c.playerName, text: 'Then look at the ground, not the horizon. Forest, settlement, ridge. We learn two of them before we go near that relay.' },
+      { speaker: c.squadName, text: 'Subedar sahib. I have packed for three days. Tell me that is too much.', emotion: 'confident', gesture: 'talkRelaxed' },
+      { speaker: c.playerName, text: 'It is too much for the walk and too little for the mountain. Take the extra water. Leave the extra confidence.', emotion: 'confident', reaction: 'confident' },
+      { speaker: c.squadName, text: 'Two of Kestrel were in my section at the academy. I would like to be the one who finds them.', emotion: 'sad', gesture: 'talkSad' },
+      { speaker: c.playerName, text: 'Then look at the ground, not the horizon. Forest, settlement, ridge. We learn two of them before we go near that relay.', emotion: 'determined', gesture: 'talkFirm', reactionGesture: 'listenAccept' },
     ] : [
-      { speaker: c.squadName, text: by(c, { rohan: 'Sit a moment, sahib. You are breathing like you have already started running.', nandita: 'Major. They tell me you can hear a lie in a radio log. Can you hear one in a tree line?' }, 'Trucks will not make the ridge. We walk. Good. Trucks do not notice things.') },
-      { speaker: c.squadName, text: 'I grew up two valleys from here. Sonapani does not empty for bad weather, and it does not empty for a letter. Something frightened them.' },
-      { speaker: c.squadName, text: 'Do not go straight to the relay. If someone is watching it, that is what they expect. Look at the settlement, the forest, the ridge post. Any two will tell you what the third is hiding.', choices: [
-        { label: 'We do this quietly.', flag: 'approach_quiet', reply: [{ speaker: c.squadName, text: 'Quiet is good. Quiet lets the valley do the talking.' }] },
-        { label: 'We do this quickly.', flag: 'approach_quick', reply: [{ speaker: c.squadName, text: 'Quick, then. But the mountain sets the pace. We only pretend to.' }] },
+      { speaker: c.squadName, text: by(c, { rohan: 'Sit a moment, sahib. You are breathing like you have already started running.', nandita: 'Major. They tell me you can hear a lie in a radio log. Can you hear one in a tree line?' }, 'Trucks will not make the ridge. We walk. Good. Trucks do not notice things.'), emotion: 'confident', gesture: 'talkRelaxed' },
+      { speaker: c.squadName, text: 'I grew up two valleys from here. Sonapani does not empty for bad weather, and it does not empty for a letter. Something frightened them.', emotion: 'concerned', reaction: 'concerned' },
+      { speaker: c.squadName, text: 'Do not go straight to the relay. If someone is watching it, that is what they expect. Look at the settlement, the forest, the ridge post. Any two will tell you what the third is hiding.', emotion: 'focused', gesture: 'talkFirm', reaction: 'focused', choices: [
+        { label: 'We do this quietly.', flag: 'approach_quiet', reply: [{ speaker: c.squadName, text: 'Quiet is good. Quiet lets the valley do the talking.', emotion: 'confident', gesture: 'listenAccept' }] },
+        { label: 'We do this quickly.', flag: 'approach_quick', reply: [{ speaker: c.squadName, text: 'Quick, then. But the mountain sets the pace. We only pretend to.', emotion: 'concerned', gesture: 'shrug' }] },
       ] },
-      { speaker: c.squadName, text: 'North gate is open. I will hold the radio, for whatever a radio is worth here.' },
+      { speaker: c.squadName, text: 'North gate is open. I will hold the radio, for whatever a radio is worth here.', emotion: 'neutral', gesture: 'shrug' },
     ];
   },
 
   elder: (c) => c.player === 'vikram' ? [
-    { speaker: 'Dhanraj Negi', text: 'Vikram. You have gone grey. Your mother would blame the army.' },
-    { speaker: c.playerName, text: 'She would be right, chacha. Why are you still here?' },
-    { speaker: 'Dhanraj Negi', text: 'Somebody has to feed the hearth. The men who came with the evacuation letter wore uniforms like yours. But they did not know the word for the pass. Everyone who has served here knows the word for the pass.' },
+    { speaker: 'Dhanraj Negi', text: 'Vikram. You have gone grey. Your mother would blame the army.', emotion: 'confident', gesture: 'talkRelaxed' },
+    { speaker: c.playerName, text: 'She would be right, chacha. Why are you still here?', emotion: 'concerned' },
+    { speaker: 'Dhanraj Negi', text: 'Somebody has to feed the hearth. The men who came with the evacuation letter wore uniforms like yours. But they did not know the word for the pass. Everyone who has served here knows the word for the pass.', emotion: 'angry', strength: 0.55, gesture: 'talkFirm', reaction: 'surprised' },
   ] : [
-    { speaker: 'Dhanraj Negi', text: 'If you have come to evacuate me, sit down first. I am a slow listener.' },
-    { speaker: c.playerName, text: 'I am not here to move you. I am here to understand what happened.' },
-    { speaker: 'Dhanraj Negi', text: 'Then you are the first. The others arrived with a letter and left with my neighbours. Polite men. Clean boots. Nobody has clean boots in this valley.' },
-    { speaker: 'Dhanraj Negi', text: 'Your four young ones passed through after. They shared tea. They went up into the deodars. At night I still see one lamp up there, walking.' },
+    { speaker: 'Dhanraj Negi', text: 'If you have come to evacuate me, sit down first. I am a slow listener.', emotion: 'neutral', gesture: 'talkRelaxed' },
+    { speaker: c.playerName, text: 'I am not here to move you. I am here to understand what happened.', emotion: 'focused' },
+    { speaker: 'Dhanraj Negi', text: 'Then you are the first. The others arrived with a letter and left with my neighbours. Polite men. Clean boots. Nobody has clean boots in this valley.', emotion: 'angry', strength: 0.55, gesture: 'talk2', reaction: 'focused' },
+    { speaker: 'Dhanraj Negi', text: 'Your four young ones passed through after. They shared tea. They went up into the deodars. At night I still see one lamp up there, walking.', emotion: 'sad', gesture: 'talkSad', reaction: 'concerned', reactionGesture: 'thoughtful' },
   ],
 
   command_laptop: () => [note('SIGNALS LOG. Relay Himshikhar drops off the net at 02:14. No storm, no power dip, no alarm.'), note('Below it, in a different hand: "Clean shutdown. Machines do not say goodnight. People do."')],
   relay_console: (c) => c.objective === 'complete' ? [
     note('The transceiver is cold, but its battery light is green. The shutdown was orderly: amplifiers first, carrier last. Someone knew the sequence.'),
-    { speaker: c.playerName, text: 'Vajra, this is Himshikhar. I am at the console. The station is intact. I say again, intact.' },
+    { speaker: c.playerName, text: 'Vajra, this is Himshikhar. I am at the console. The station is intact. I say again, intact.', emotion: 'focused' },
     { speaker: c.officerName, text: 'Intact? Then why in God\'s name is it...' },
     note('The set clicks. A transmission is waiting in the buffer. Destination: KESTREL. Time stamp: eleven hours after they were declared overdue.'),
     { speaker: 'Unknown Transmission', text: '...Kestrel, hold your position. Do not return to base. Repeat, do not return to base. They will send someone kind...' },

@@ -34,7 +34,7 @@ export class CameraController {
     const cam = this.camera, k = this.blend;
     cam.position.lerpVectors(this.a.position, this.b.position, k);
     cam.quaternion.slerpQuaternions(this.qa.setFromEuler(this.a.euler), this.qb.setFromEuler(this.b.euler), k);
-    const f = fov - k * 8 + (p.move.sprinting && p.move.horizontalSpeed > 4 ? 5 : 0), next = damp(cam.fov, f, 7, dt);
+    const f = this.closeUp ? 40 : fov - k * 8 + (p.move.sprinting && p.move.horizontalSpeed > 4 ? 5 : 0), next = damp(cam.fov, f, 7, dt);
     if (Math.abs(next - cam.fov) > 0.005) { cam.fov = next; cam.updateProjectionMatrix(); }
     return this.base;
   }

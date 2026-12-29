@@ -89,7 +89,9 @@ export class PlayerController {
     if (this.pos.y < ground - 0.6) { this.pos.y = ground + 0.05; m.vy = 0; }
 
     this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + this.centre, z: this.pos.z });
-    if (m.horizontalSpeed > 0.4) this.bodyYaw = dampAngle(this.bodyYaw, Math.atan2(-m.vx, -m.vz), 11, dt);
+    if (m.horizontalSpeed > 0.4) { // face the way we travel, but back away without turning round
+      const dir = Math.atan2(-m.vx, -m.vz), back = m.horizontalSpeed < 3.6 && Math.abs(wrapAngle(dir - this.yaw)) > 2; this.bodyYaw = dampAngle(this.bodyYaw, back ? dir + Math.PI : dir, 11, dt);
+    }
     this.eye = damp(this.eye, this.crouched ? PLAYER.eyeCrouch : PLAYER.eyeStand, 12, dt);
     this.sinceHurt += dt;
     if (this.sinceHurt > 6 && this.health < 100) this.health = Math.min(100, this.health + 6 * dt);

@@ -55,7 +55,14 @@ export class AudioManager {
   land(p: number) { if (!this.ctx) return; this.burst(120, 0.8, 0.2, 1.2 * p); this.burst(1300, 0.6, 0.12, 0.4 * p); }
   ui(kind: 'hover' | 'click' | 'back') { if (!this.ctx) return; if (kind === 'hover') this.tone(1250, 0.035, 0.018, 'sine', this.buses.effects); else { this.tone(kind === 'click' ? 520 : 390, 0.09, 0.06, 'triangle', this.buses.effects, 0, kind === 'click' ? 700 : 280); this.burst(2600, 1.2, 0.03, 0.12); } }
   interact() { if (!this.ctx) return; this.burst(1800, 1, 0.05, 0.35); this.tone(330, 0.12, 0.05, 'triangle', this.buses.effects, 0.02, 440); }
-  /** Radio-style blip per dialogue line. Recorded voices are a missing asset; `voice` files would be played here. */
+  private voiceSource: AudioBufferSourceNode | null = null; private voiceToken = 0;
+  /** Plays a recorded line, replacing any line still running. Missing files are skipped: subtitles carry the scene. */
+  async voice(url: string) {
+    this.stopVoice(); const c = this.ctx, token = this.voiceToken; if (!c) return;
+    try { const r = await fetch(url); if (!r.ok) return; const b = await c.decodeAudioData(await r.arrayBuffer()); if (token !== this.voiceToken) return; const s = c.createBufferSource(); s.buffer = b; s.connect(this.buses.effects); s.start(); this.voiceSource = s; } catch { /* unreadable audio is treated as missing */ }
+  }
+  stopVoice() { this.voiceToken++; this.voiceSource?.stop(); this.voiceSource = null; }
+  /** Radio-style blip for lines without a recorded voice. */
   dialogue() { if (!this.ctx) return; this.burst(1700, 4, 0.05, 0.3); this.burst(1500, 5, 0.04, 0.2, 0.07); }
   camera() { if (this.ctx) this.burst(3000, 2, 0.03, 0.16); }
   objective() { if (this.ctx) [293.7, 440, 587.3].forEach((f, i) => this.tone(f, 0.9, 0.055, 'triangle', this.buses.effects, i * 0.13)); }

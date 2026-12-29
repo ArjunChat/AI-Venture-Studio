@@ -14,13 +14,14 @@ import { SettingsScreen } from '../components/menus/SettingsScreen';
 import { audio } from '../game/audio/AudioManager';
 import { useGame } from '../store/gameStore';
 import { useSettings, type SettingsQuality } from '../store/settingsStore';
+import { useWardrobe } from '../store/wardrobeStore';
 import { engine } from './engineRef';
 import { Game } from './Game';
 
 export function App() {
   const { phase, screen, overlay, error } = useGame(), hydrated = useSettings((s) => s.hydrated), quality = useSettings((s) => s.quality);
   const [built, setBuilt] = useState<SettingsQuality | null>(null);
-  useEffect(() => { void useSettings.getState().hydrate(); const f = () => audio.unlock(); addEventListener('pointerdown', f); addEventListener('keydown', f); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', f); }; }, []);
+  useEffect(() => { void useSettings.getState().hydrate(); void useWardrobe.getState().hydrate(); const f = () => audio.unlock(); addEventListener('pointerdown', f); addEventListener('keydown', f); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', f); }; }, []);
   // The valley is rebuilt for a new quality tier only from the main menu, never mid-mission.
   useEffect(() => { if (hydrated && quality !== built && (built === null || (phase === 'menu' && screen === 'main'))) { useGame.setState({ phase: 'loading', progress: 0 }); setBuilt(quality); } }, [hydrated, quality, built, phase, screen]);
   const menu = () => useGame.setState({ screen: 'main' });

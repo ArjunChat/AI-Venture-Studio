@@ -9,9 +9,10 @@ const texLoader = new THREE.TextureLoader();
 const gltfs = new Map<string, Promise<GLTF>>(), textures = new Map<string, Promise<THREE.Texture>>();
 
 export const loadGLTF = (path: string) => { let p = gltfs.get(path); if (!p) { p = gltfLoader.loadAsync(BASE + path); p.catch(() => gltfs.delete(path)); gltfs.set(path, p); } return p; };
-export function loadTexture(path: string, srgb = false) {
+export const loadTexture = (path: string, srgb = false) => loadAssetTexture(`textures/${path}`, srgb);
+export function loadAssetTexture(path: string, srgb = false) {
   let p = textures.get(path);
-  if (!p) { p = texLoader.loadAsync(`${BASE}textures/${path}`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }); textures.set(path, p); }
+  if (!p) { p = texLoader.loadAsync(BASE + path).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }); textures.set(path, p); p.catch(() => textures.delete(path)); }
   return p;
 }
 export const loadHDR = (path: string) => new HDRLoader().loadAsync(`${BASE}env/${path}`);

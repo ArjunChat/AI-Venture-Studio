@@ -1,7 +1,8 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import type { LocationId } from '../../data/world/layout';
 import { LOCATIONS, WORLD } from '../../data/world/layout';
-import { isCharacterId, type CharacterId, type Customization } from '../characters/CharacterData';
+import { isCharacterId, type CharacterId } from '../characters/CharacterData';
+import { sanitizeOutfit, type Customization } from '../characters/Customization';
 import type { MissionProgress } from '../missions/types';
 import type { PlayerSnapshot } from '../player/PlayerState';
 
@@ -25,7 +26,7 @@ export function parseSave(raw: unknown): SaveGame | null {
   if (!strings(raw.discovered) || !strings(raw.flags) || !num(raw.savedAt, 0, 1e15) || !num(raw.playSeconds, 0, 1e9)) return null;
   return {
     version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
-    customization: obj(raw.customization) && typeof raw.customization.uniform === 'string' ? { uniform: raw.customization.uniform } : { uniform: 'highland' },
+    customization: sanitizeOutfit(raw.characterId, raw.customization),
     player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, health: Math.max(1, p.health), stamina: p.stamina, cameraMode: p.cameraMode === 'fps' ? 'fps' : 'tps' },
     mission: { missionId: m.missionId, index: m.index, finished: m.finished },
     discovered: raw.discovered.filter((d): d is LocationId => LOCATIONS.some((l) => l.id === d)), flags: raw.flags,
@@ -56,5 +57,7 @@ export class SaveManager {
   async clearGame() { this.memory.delete('save'); const db = await this.db; try { await db?.delete('kv', 'save'); } catch { /* nothing stored */ } }
   saveSettings(s: unknown) { return this.put('settings', s); }
   loadSettings() { return this.get('settings'); }
+  saveWardrobe(w: unknown) { return this.put('wardrobe', w); }
+  loadWardrobe() { return this.get('wardrobe'); }
 }
 export const saveManager = new SaveManager();

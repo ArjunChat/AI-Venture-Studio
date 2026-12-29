@@ -1,15 +1,18 @@
 import * as THREE from 'three';
-import type { DialogueChoice } from '../../data/dialogue/mission01';
+import type { DialogueChoice, DialogueLine } from '../../data/dialogue/mission01';
+import { VOICE } from '../../data/dialogue/voice';
 import { MISSION_01 } from '../../data/missions/mission01';
 import { useGame, type Overlay } from '../../store/gameStore';
+import { useWardrobe } from '../../store/wardrobeStore';
 import { usePlayer } from '../../store/playerStore';
 import { useSettings, type Settings } from '../../store/settingsStore';
-import { damp, dampAngle } from '../../utils/math';
+import { clamp, damp, dampAngle, wrapAngle } from '../../utils/math';
 import { audio, type Surface } from '../audio/AudioManager';
 import { CameraController } from '../camera/CameraController';
 import { CharacterController } from '../characters/CharacterController';
-import { getCharacter, type CharacterId } from '../characters/CharacterData';
+import { displayName, getCharacter, type CharacterId } from '../characters/CharacterData';
 import type { InteractTarget } from '../interaction/InteractionManager';
+import { ConversationStage } from '../narrative/ConversationStage';
 import { NPCManager } from '../npcs/NPCManager';
 import { NO_INTENT } from '../player/PlayerState';
 import { saveManager, type SaveGame } from '../save/SaveManager';
@@ -20,14 +23,14 @@ import { InputManager, type Action } from './InputManager';
 import { SceneManager } from './SceneManager';
 import { getLayout, Simulation } from './Simulation';
 
-interface Session { sim: Simulation; cameras: CameraController; body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stride: number; saveIn: number }
+interface Session { sim: Simulation; cameras: CameraController; body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stage: ConversationStage | null; lastYaw: number; landed: number; stride: number; saveIn: number }
 const FROZEN: Overlay[] = ['pause', 'settings', 'map', 'intro', 'complete'];
 
 /** Presents the Simulation: rendering, input, audio and the bridge to the UI stores. */
 export class GameEngine {
   private readonly sm: SceneManager; private readonly world: WorldManager; private readonly input: InputManager; private readonly loop: GameLoop;
   session: Session | null = null;
-  private readonly focus = new THREE.Vector3(); private publishIn = 0; private menuTime = 0; private disposed = false;
+  private readonly focus = new THREE.Vector3(); private readonly gaze = new THREE.Vector3(); private publishIn = 0; private menuTime = 0; private disposed = false;
   private readonly unsub: () => void; private readonly abort = new AbortController();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -55,6 +58,7 @@ export class GameEngine {
   }
 
   async start(characterId: CharacterId, save?: SaveGame) {
+    await useWardrobe.getState().hydrate(); const wardrobe = useWardrobe.getState().outfits, detail = useSettings.getState().quality === 'low' ? 'low' as const : 'full' as const;
     this.input.lock(); useGame.setState({ phase: 'loading', progress: 0.3, loadingLabel: `Deploying ${getCharacter(characterId).name}` }); this.endSession();
     try {
       const st = useGame.getState;
@@ -62,14 +66,14 @@ export class GameEngine {
         onObjectiveComplete: (o, next) => { audio.objective(); this.syncMission(); st().toast('objective', 'Objective complete', o.title); if (next) setTimeout(() => this.session && st().toast('info', 'New objective', next.title), 900); void this.save(); },
         onMissionComplete: () => { audio.missionComplete(); this.syncMission(); void this.save(); setTimeout(() => { if (this.session?.sim === sim) this.overlay('complete'); }, 1500); },
         onDiscover: (l) => st().toast('discovery', 'Location discovered', l.name),
-      }, save);
+      }, save, wardrobe[characterId]);
       const c = getCharacter(characterId), npcs = new NPCManager();
       useGame.setState({ progress: 0.6, loadingLabel: 'Assembling the task force' });
-      const [body] = await Promise.all([CharacterController.load(c.model, c.gender), npcs.spawn(sim.narrative, sim.terrain.heightAt)]);
+      const [body] = await Promise.all([CharacterController.load(c.model, c.gender, sim.outfit, { detail, emotes: true }), npcs.spawn(sim.narrative, sim.surfaceAt, wardrobe, detail)]);
       if (this.disposed) { sim.dispose(); return; }
-      this.sm.scene.add(body.root, npcs.group);
+      body.ground = sim.surfaceAt; this.sm.scene.add(body.root, npcs.group);
       const cameras = new CameraController(this.sm.camera, sim.physics); cameras.set(save?.player.cameraMode ?? 'tps', true);
-      this.session = { sim, cameras, body, npcs, talking: null, stride: 0, saveIn: 30 };
+      this.session = { sim, cameras, body, npcs, talking: null, stage: null, lastYaw: sim.player.bodyYaw, landed: 0, stride: 0, saveIn: 30 };
       cameras.update(sim.player, 1, 0.016, useSettings.getState().fov, 0); this.world.vegetation.update(this.sm.camera.position, 0, true);
       useGame.setState({ progress: 0.85, loadingLabel: 'Compiling materials' }); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera);
       this.syncMission(); this.publish(); this.input.clear(); this.input.takeLook();
@@ -95,11 +99,10 @@ export class GameEngine {
   advanceDialogue(choice?: DialogueChoice) {
     const d = useGame.getState().dialogue, s = this.session; if (!d || !s) return;
     const line = d.lines[d.index]; if (line.choices && !choice) return;
-    audio.dialogue();
     if (choice?.flag) s.sim.narrative.flags.add(choice.flag);
     const lines = choice ? [...d.lines.slice(0, d.index + 1), ...choice.reply, ...d.lines.slice(d.index + 1)] : d.lines;
-    if (d.index + 1 < lines.length) { useGame.setState({ dialogue: { ...d, lines, index: d.index + 1 } }); return; }
-    const t = s.talking; s.talking = null; useGame.setState({ dialogue: null }); this.overlay(null); if (t) s.sim.endInteraction(t); this.syncMission();
+    if (d.index + 1 < lines.length) { useGame.setState({ dialogue: { ...d, lines, index: d.index + 1 } }); this.perform(lines[d.index + 1]); return; }
+    const t = s.talking; audio.stopVoice(); s.stage?.end(); s.stage = null; s.talking = null; useGame.setState({ dialogue: null }); this.overlay(null); if (t) s.sim.endInteraction(t); this.syncMission();
   }
 
   private action(a: Action): boolean {
@@ -117,15 +120,18 @@ export class GameEngine {
   private interact() {
     const s = this.session!, i = s.sim.beginInteraction(); if (!i) return;
     audio.interact(); s.talking = i.target; this.overlay('dialogue');
+    s.stage = new ConversationStage(i.target.kind === 'npc' ? s.npcs.get(i.target.id) : null, i.target.label, s.body, displayName(getCharacter(s.sim.characterId)), { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); this.perform(i.lines[0]);
     useGame.setState({ dialogue: { targetId: i.target.id, title: i.target.label, kind: i.target.kind, lines: i.lines, index: 0 } });
   }
+
+  private perform(line: DialogueLine) { audio.stopVoice(); if (!VOICE[line.text]?.audio) audio.dialogue(); this.session?.stage?.line(line); }
 
   // --- frame ---------------------------------------------------------------
   private step(dt: number) {
     const s = this.session!, p = s.sim.player, active = useGame.getState().overlay === null;
     s.sim.fixedUpdate(active ? this.input.intent() : NO_INTENT, dt);
     if (p.jumped) audio.jump();
-    if (p.landedAt > 1.5) { const k = Math.min(1, p.landedAt / 10); audio.land(k); this.world.weather.footstep(p.pos.x, p.pos.y, p.pos.z, 1 + k * 2); }
+    if (p.landedAt > 1.5) { s.landed = p.landedAt; const k = Math.min(1, p.landedAt / 10); audio.land(k); this.world.weather.footstep(p.pos.x, p.pos.y, p.pos.z, 1 + k * 2); }
     const v = p.move.horizontalSpeed;
     if (p.grounded && v > 0.5) { s.stride += v * dt; const len = p.crouched ? 0.62 : v > 4.2 ? 1.22 : 0.82; if (s.stride > len) { s.stride = 0; const k = p.crouched ? 0.25 : Math.min(1, v / 5.8), surf = this.surface(); audio.footstep(surf, k); if (surf === 'earth' || surf === 'gravel') this.world.weather.footstep(p.pos.x, p.pos.y, p.pos.z, k); } }
     if ((s.saveIn -= dt) < 0 && p.grounded) void this.save();
@@ -150,8 +156,10 @@ export class GameEngine {
       if (npc) { p.yaw = dampAngle(p.yaw, Math.atan2(p.pos.x - npc.x, p.pos.z - npc.z), 5, dt); p.pitch = damp(p.pitch, -0.03, 5, dt); p.bodyYaw = dampAngle(p.bodyYaw, p.yaw, 6, dt); }
       const base = s.cameras.update(p, frozen ? 1 : alpha, dt, set.fov, set.cameraSway); this.focus.copy(base);
       s.body.root.position.copy(base); s.body.root.rotation.y = s.cameras.mode === 'fps' && p.move.horizontalSpeed < 0.4 ? (p.bodyYaw = p.yaw) : p.bodyYaw; s.body.setHidden(s.cameras.hideBody);
-      s.body.locomotion(p.state, p.move.horizontalSpeed, wdt);
-      const line = g.dialogue?.lines[g.dialogue.index]; s.npcs.update(wdt, base, npc?.id ?? null, line?.speaker === s.talking?.label);
+      const v = p.move.horizontalSpeed, yaw = s.body.root.rotation.y, turnRate = wdt > 0 ? clamp(wrapAngle(yaw - s.lastYaw) / wdt, -6, 6) : 0; s.lastYaw = yaw;
+      if (npc) s.body.lookAt(this.gaze.set(npc.x, npc.y + 1.6, npc.z)); else if (v < 3.5) s.body.lookAt(this.gaze.set(base.x - Math.sin(p.yaw) * 9, base.y + p.eye + Math.tan(p.pitch) * 9, base.z - Math.cos(p.yaw) * 9)); else s.body.lookAt(null);
+      s.stage?.update(wdt); s.body.setDistance(cam.position.distanceTo(base)); s.body.update({ state: p.state, speed: v, heading: wrapAngle(Math.atan2(-p.move.vx, -p.move.vz) - yaw), turnRate, vy: p.move.vy, landed: s.landed }, wdt); if (wdt > 0) s.landed = 0;
+      s.npcs.update(wdt, s.sim.people, base, p.eye, cam.position, npc?.id ?? null, set.quality === 'low' ? 1.6 : 1);
       if ((this.publishIn -= dt) < 0) { this.publishIn = 0.1; this.publish(); }
     } else if (g.phase !== 'loading') { this.menuCamera(dt); this.focus.set(0, getTerrain().heightAt(0, 86), 86); } else return;
     cam.updateMatrixWorld(); this.world.weather.soft.scale.value = this.world.weather.glow.scale.value = this.sm.pointScale; this.world.update(wdt, cam.position, this.focus);
