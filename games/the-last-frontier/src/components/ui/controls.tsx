@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { CONTROLS, keyName } from '../../data/controls';
+import { useSettings } from '../../store/settingsStore';
 import { audio } from '../../game/audio/AudioManager';
 
 export function MenuButton({ children, onClick, disabled, back, autoFocus, note }: { children: ReactNode; onClick(): void; disabled?: boolean; back?: boolean; autoFocus?: boolean; note?: string }) {
@@ -14,5 +16,9 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
 }
 export const Toggle = ({ label, value, onChange }: { label: string; value: boolean; onChange(v: boolean): void }) => <Choice label={label} value={value ? 'on' : 'off'} options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]} onChange={(v) => onChange(v === 'on')} />;
 
-export const Controls = () => <dl className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-4 gap-y-2.5 text-ash">{([['W A S D', 'Move'], ['Mouse', 'Look'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['C', 'Crouch'], ['E', 'Interact'], ['V', 'Switch camera'], ['M', 'Map'], ['Esc', 'Pause']] as const).map(([k, v]) => <div key={k} className="contents"><dt className="flex gap-1">{k.split(' ').map((x) => <Key key={x}>{x}</Key>)}</dt><dd>{v}</dd></div>)}</dl>;
+/** The keys as they are set right now. */
+export function Controls() {
+  const b = useSettings((s) => s.bindings), rows: [string[], string][] = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look'], [['Shift'], 'Sprint'], ...CONTROLS.filter((c) => !/Key$/.test(c.id)).map((c): [string[], string] => [[keyName(b[c.id])], c.label]), [['Esc'], 'Pause']];
+  return <dl className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-4 gap-y-2 text-ash">{rows.map(([k, v]) => <div key={v} className="contents"><dt className="flex gap-1">{k.map((x) => <Key key={x}>{x}</Key>)}</dt><dd>{v}</dd></div>)}</dl>;
+}
 export const duration = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

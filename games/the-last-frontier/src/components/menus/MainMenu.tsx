@@ -28,7 +28,7 @@ export function MainMenu() {
           <MenuButton onClick={() => go('settings')}>Settings</MenuButton><MenuButton onClick={() => go('credits')}>Credits</MenuButton><MenuButton back onClick={() => go('exit')}>Exit</MenuButton>
         </>}
       </nav>
-      <footer className="flex flex-wrap justify-between gap-4 text-sm text-ash"><span>Best played with headphones, in Chrome, with a mouse and keyboard.</span><span>Version {GAME.version}, Stage 2 realism build</span></footer>
+      <footer className="flex flex-wrap justify-between gap-4 text-sm text-ash"><span>Best played with headphones, in Chrome, with a mouse and keyboard.</span><span>Version {GAME.version}, Stage 3 tactical build</span></footer>
     </section>
   );
 }
