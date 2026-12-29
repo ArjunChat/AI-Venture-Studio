@@ -251,8 +251,16 @@ def gloves(f,tips):
     if not tips: ok&=w[:,tip].sum(1)<.55
     Q=[q for q in b['Q'] if all(ok[v] for v in q[0])]; ids=sorted({v for q in Q for v in q[0]}); ix={v:i for i,v in enumerate(ids)}; V=b['V'][ids]+N[ids]*.0017; c=np.array([f.N['b_LHand'] if v[0]>0 else f.N['b_RHand'] for v in V]); T=[(ix[q[0][0]],ix[q[0][i]],ix[q[0][i+1]]) for q in Q for i in range(1,len(q[0])-1)]
     m.add(V,T,(V-c)[:,[0,2]]*[1,1]+(V-c)[:,[1,1]]*[.6,.3],WEB,.30,w[ids]); 
-    for s in 'LR': # reinforced knuckles and wrist strap
-        k=[f.N[f'b_{s}Finger{x}'] for x in '1234']; h=f.N[f'b_{s}Hand']; ac=U(k[0]-k[3]); fw=U((k[1]+k[2])/2-h); out=U(np.cross(ac,fw)); out=out if out[0]*(1 if s=='L' else -1)>0 else -out; W=f.bone[f'b_{s}Hand']; c=(k[1]+k[2])/2-fw*.012; h0=f.body.ray_cast(Vector(c+out*.06),Vector(-out),.1); p=np.array(h0[0]) if h0[0] else c+out*.012; rbox(m,p-out*.001,ac if np.cross(ac,fw)@out>0 else -ac,fw,.066,.028,.006,POLY,.22,W,.004)
+    for s in 'LR': # a padded knuckle on each finger, lying on the surface it covers, and a wrist strap
+        k=[f.N[f'b_{s}Finger{x}'] for x in '1234']; h=f.N[f'b_{s}Hand']; ac=U(k[0]-k[3]); fw=U((k[1]+k[2])/2-h); out=U(np.cross(ac,fw)); out=out if out[0]*(1 if s=='L' else -1)>0 else -out; W=f.bone[f'b_{s}Hand']
+        for i,p in enumerate(k):
+            hit=f.body.ray_cast(Vector(p-fw*.006+out*.05),Vector(-out),.08)
+            if hit[0] is None: continue
+            n=U(U(np.array(hit[1]))+out*.6); up=U(fw-n*(fw@n)); rt=np.cross(up,n); rbox(m,np.array(hit[0])+n*.0006,rt,up,.0145 if i<3 else .0125,.019,.0042,LEATHER,.20,W,.0036,.0012)
+        fa=f.N[f'b_{s}Forearm']; ax=U(h-fa); c=h-ax*.012; a1=U(np.cross(ax,out)); a2=np.cross(ax,a1); n=22; R=np.zeros((3,n)); D=np.zeros((3,n,3)); P=np.zeros((3,n,3))
+        for r in range(3):
+            for q in range(n): d=a1*math.cos(q*2*math.pi/n)+a2*math.sin(q*2*math.pi/n); o=c+ax*(r-1)*.009; R[r,q]=f.cast(f.body,o,d,.07) or .03; D[r,q]=d; P[r,q]=o
+        slab(m,P+D*(blur(R,1,True)+.0026)[...,None],D,.0022,WEB,.22,np.repeat(W[None],3*n,0),.002,True)
     return m.out()
 def ao(parts,occ,rays=28,dist=.16):
     """Bakes ambient occlusion into vertex colour red."""

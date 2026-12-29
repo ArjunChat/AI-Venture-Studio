@@ -12,7 +12,7 @@ const [WORK, ...ids] = process.argv.slice(2);
 const OUT = path.resolve(import.meta.dirname, '../../public/assets/characters');
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
-const CARDS = /^(hair_crop|hair_line|beard|mous)/, NEAR = { teeth: 0.3, hands: 0.55, gloves_full: 0.5, gloves_half: 0.55, vest_command: 0.8, vest_assault: 0.75, vest_rig: 0.8, uniform: 0.8 }, NO_LOD = new Set(['brows', 'lashes', 'eyes', 'teeth', 'patch']);
+const CARDS = /^(hair_crop|hair_line|beard|mous)/, NEAR = { teeth: 0.3, hands: 0.85, gloves_full: 0.85, gloves_half: 0.85, vest_command: 0.8, vest_assault: 0.75, vest_rig: 0.8, uniform: 0.8 }, NO_LOD = new Set(['brows', 'lashes', 'eyes', 'teeth', 'patch']);
 for (const id of ids.length ? ids : ['aditya', 'nandita', 'rohan', 'vikram', 'sentry', 'elder']) {
   const meta = JSON.parse(readFileSync(`${WORK}/${id}.json`, 'utf8')), raw = readFileSync(`${WORK}/${id}.bin`), ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length);
   const f32 = ([o, n]) => new Float32Array(ab, o, n), u16 = ([o, n]) => new Uint16Array(ab, o, n), u32 = ([o, n]) => new Uint32Array(ab, o, n);
