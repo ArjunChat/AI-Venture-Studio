@@ -6,7 +6,7 @@ Every third-party asset in the build is listed here. Nothing outside this list w
 
 | Source | Used for | Files | Licence |
 | --- | --- | --- | --- |
-| [MakeHuman](https://static.makehumancommunity.org) base mesh, body and face targets, system assets | Body and head shape, skin bases (repainted), eyes, teeth, brows, lashes, short hair, base shapes of shirt, trousers and boots | `characters/*.glb`, `characters/shared/` | CC0 |
+| [MakeHuman](https://static.makehumancommunity.org) base mesh, body and face targets, system assets (Stage 4 adds `signaller.glb`, built from the same sources: `young_asian_male` skin, `eyebrow009`, `short04` hair) | Body and head shape, skin bases (repainted), eyes, teeth, brows, lashes, short hair, base shapes of shirt, trousers and boots | `characters/*.glb`, `characters/shared/` | CC0 |
 | MakeHuman community items: `cutoff3d_indian_female_skin` (pack skins 01), `rehmanpolanski_hair_bun_brown` (pack hair 01) | Nandita's skin base (repainted) and hair | same | CC0, checked on the pack pages |
 | MakeHuman face units 01 (Mika Suominen) | ARKit-named face shapes | same | CC0 |
 | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Motion capture only | `characters/anims_*.glb`, `emotes_*.glb` | MIT, text in `public/assets/characters/` |

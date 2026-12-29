@@ -1,8 +1,30 @@
 # Development status
 
-First-person build, version 0.4.0. The mission's objectives, order and ending are unchanged, all four characters are playable, and saves from version 0.3.0 still load.
+Living world build, version 0.5.0. The mission's objectives, order and ending are unchanged, all four characters are playable, the game is first person only, and older saves still load.
 
-## New in the first-person build
+## New in Stage 4
+
+The audit, plan and risks are in [docs/STAGE4_PLAN.md](docs/STAGE4_PLAN.md).
+
+### Fully implemented
+
+- **Memory and trust.** Seven people remember events, form their own opinion and carry a mood that fades. Trust changes conversations and how fast the squad obeys.
+- **Conversations** that depend on what was done, found, promised and reported, with disagreements between companions, finds that are passed on, and people overheard talking.
+- **Lasting state:** decisions, outcomes, places, status of people, finds, conversations and relationships. All of it is saved. It shapes hints, the terrain board, optional tasks and the debriefing.
+- **Residents** with routines, a new signaller, reactions to gunfire and to a raised weapon, and a return to their post when the mission needs them.
+- **Squad judgement** without orders: cover, first aid, clear doorways and line of fire, no shooting through friends, sighting reports, finding the way back along the leader's trail.
+- **Enemies** split up when they search, go round a flank if they have the nerve, hear doors, and miss a comrade who stops answering. None of it uses information they could not have.
+- **Field notes** in the pause menu, with standing in words.
+
+### Partially implemented
+
+- **Routines cover the mission's evening,** a loop of a few minutes. There is no day and night cycle.
+- **Kneeling, first aid and sheltering** reuse the captured crouch. There is no captured first-aid motion.
+- **Resident reactions** are to shots, to being aimed at, and to each other. Weather and vehicles do not matter to them.
+- **Lighting** follows the reference pictures in mood: overcast, cool, misty. It is not a match in quality; see the table below.
+- **The world state is recorded, not yet branched on.** One mission exists, so consequences reach dialogue, hints and optional work, not a different campaign.
+
+## From the first-person build
 
 What was removed and why is in [docs/FPS_MIGRATION.md](docs/FPS_MIGRATION.md).
 
@@ -25,13 +47,13 @@ What was removed and why is in [docs/FPS_MIGRATION.md](docs/FPS_MIGRATION.md).
 - **Handling is limited to the mission's objects.** Items cannot be picked up and turned freely, and there is no personal radio.
 - **The torch** casts no shadows.
 
-## New in Stage 3
+## From Stage 3
 
 ### Fully implemented
 
 - **Weapons.** Varuna R5 assault rifle, Shikhar L2 marksman rifle and Nila P3 sidearm, with a weapon rack, two slots, aiming, recoil, spread, reloading, reserve ammunition and a sling. A practice range in the outpost.
 - **Hits and health.** One system for everyone: hit zones, falloff, incapacitation, recovery, helping companions up, defeat, checkpoint and mission restart. No gore.
-- **Enemies.** Sight, hearing, memory, delayed calls to each other, investigation, cover, retreat and return to duty. Four people who differ in nerve, alertness and aim. They do not flank or coordinate beyond sharing a sighting and limiting who fires. They never know the player's position unless they sensed it.
+- **Enemies.** Sight, hearing, memory, delayed calls to each other, investigation, cover, retreat and return to duty. Four people who differ in nerve, alertness and aim. They never know the player's position unless they sensed it.
 - **Staying unseen.** Posture, speed, distance, forest cover and walls all count, and the exact rules are listed in Settings.
 - **Squad.** Two companions follow, hold, regroup, move, take cover and handle an objective, by menu or key. Each has a trait that helps in play.
 - **Mission 01.** One optional encounter that can be left alone or ended in three ways: unnoticed, noticed without a shot, or by force. The debriefing says which. No combat in the opening scenes, and no weapons drawn inside the outpost.
@@ -86,7 +108,7 @@ That is 1 to 6 percent less than in Stage 3. The numbers barely change during fi
 
 | Looks like | Is |
 | --- | --- |
-| Volumetric fog and light scattering | An analytic height-fog formula with a warm lobe towards the sun, plus drifting mist sprites. Nothing is ray-marched and there are no light shafts. |
+| Volumetric fog and light scattering | An analytic height-fog formula with a paler lobe towards the sun, plus drifting mist sprites. Nothing is ray-marched and there are no light shafts. |
 | Clouds | Animated noise painted on the sky dome. They do not cast shadows. |
 | Global illumination | One HDR environment map, a hemisphere light and screen-space ambient occlusion on High and Ultra. No reflections or ray tracing. |
 | Light on a speaker's face | A weak lamp that follows conversations, standing in for bounced daylight. |
@@ -104,6 +126,7 @@ That is 1 to 6 percent less than in Stage 3. The numbers barely change during fi
 - There is no captured jump or crouch-walk clip. Those poses are made in code from the standing, crouching and walking motion.
 - Path finding uses a grid over walkable ground. Characters cannot climb or vault. Companions and villagers push doors open on their way; opponents have none in their area.
 - There is one encounter, with four opponents. They do not search buildings or use vehicles.
+- Characters choose from written lines. Nothing is generated while playing, and they do not understand free text.
 - If a companion is following, far behind and has no route at all, they are placed behind the player. This is the only teleport.
 - Large vehicles, tents and buildings are still geometry generated in code with scanned surfaces.
 - Attributes shown on the character screen and outfits do not affect play. Each character's trait does.

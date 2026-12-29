@@ -9,7 +9,7 @@ keyboard, mouse -> InputManager -> MoveIntent
                                       |  fixed 1/60 s steps (GameLoop)
                                       v
       data/*  ->  Simulation: physics, player, mission, narrative, interaction,
-                              combat, enemies, squad, encounter
+                              combat, enemies, squad, encounter, story
                                       |
                                       v
       GameEngine: camera, characters, world, audio, CombatPresenter  ->  Zustand stores  ->  React UI
@@ -28,7 +28,9 @@ keyboard, mouse -> InputManager -> MoveIntent
 | `src/game/player`, `physics`, `camera` | Movement rules, Rapier capsule, collision set-up, `PlayerCamera` (the only camera in play) and `HeadMotion` |
 | `src/game/firstperson` | `ViewModel` (own arms, weapon, inspection, sway), hand gestures, things held in hand, `closeUp` depth |
 | `src/game/characters` | Modular character models, outfits, animation state machine, foot placement, face control |
-| `src/game/npcs` | `Patrol` (where people walk, part of the rules) and `NPCManager` (how they look, turn and react) |
+| `src/game/story` | `Mind` (one person's memories, trust and mood), `WorldState` (the lasting record), `StoryDirector` (the only writer of both) |
+| `src/data/story` | Who thinks what of which event, finds, remarks, overheard talk, routines, briefing texts |
+| `src/game/npcs` | `Patrol` (routines and reactions, part of the rules) and `NPCManager` (how they look, turn and react) |
 | `src/game/missions`, `narrative`, `interaction` | Objective tracker, role casting and dialogue flags, conversation staging and speech timing, target picking, doors |
 | `src/game/combat` | `Firearm`, `Arsenal`, `Ballistics`, `Health`, `CombatSystem`: the rules of fighting, the same in every mission |
 | `src/game/combat/view` | Weapon models, arm posing, effects, `CombatPresenter` |
@@ -51,7 +53,7 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **Doors are part of the rules.** `StructureBuilder` records each leaf with its doorway, `Doors` moves it and its collider, and `WorldManager` only draws the angle. Doors are not in the path-finding grid, because people open them on their way.
 - **Atmosphere in one place.** `atmosphere.ts` replaces Three's fog shader chunks, so terrain, buildings, trees and characters share the same haze. It runs in linear light just before tone mapping; Three's default order differs between direct and composed rendering.
 - **One table for quality.** `world/quality.ts` holds every number that differs between presets. Static objects are culled by size and distance, trees switch from rebuilt geometry to pictures, characters switch to `_lod1` meshes, and `SceneManager.adapt` lowers the resolution when frames are late.
-- **People move by the rules, not by the renderer.** Patrols run in `Simulation` along short fixed legs that a test keeps clear. People stop when the player is near and return to their post when an objective needs them.
+- **People move by the rules, not by the renderer.** Routines run in `Simulation` on the same path-finding grid as everybody else, and a test walks every leg. People stop when the player is near, return to their post when the mission needs them, and take cover from shots they could hear. Beyond 85 m they are updated every sixth step.
 - **Outfits are data.** `Customization.ts` maps choices to mesh parts and materials and repairs unknown values. The wardrobe has its own storage key, so trying clothes cannot change a mission save.
 - **Quality tiers** rebuild the engine from the main menu only. Resolution, shadows, field of view and sound change live.
 - **Saves are parsed, not trusted.** `parseSave` rejects anything malformed. A bad save counts as no save; bad settings fall back key by key. If IndexedDB is blocked, the session continues in memory.
@@ -70,12 +72,25 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **The player's hands** are the character's own arms, sleeves and gloves. `ViewModel` poses them in the eye's own space, places them at half scale close to the lens and gives them the nearest part of the depth range (`closeUp`), so they never sink into a wall and need no second render pass.
 - **Inspection is a rule, its look is not.** `Arsenal` keeps the progress and ends it on anything urgent; `handling.ts` and `gestures.ts` turn progress into poses.
 
+## Memory, trust and consequences
+
+- **One path in.** Something happens, `StoryDirector.happen` records it, and everybody who was there forms an opinion from `TEMPER` in `data/story/people.ts`. No code knows a character's name; how they differ is data. Hearing about something counts for 70 percent of seeing it.
+- **Lines carry effects.** A dialogue line or choice may have an `effect`: a find, an event, a decision, a change in trust. Effects apply when the line is spoken, so nothing is learned from a conversation that was never had.
+- **Conversations are chosen, not scripted.** `data/dialogue/living.ts` lists topics with a condition and a weight. The mission's own script always comes first, then the heaviest topic that fits, then up to three questions the player may ask, then small talk in a tone that follows trust.
+- **`WorldState` is what Stage 5 will branch on:** decisions with fixed answers, outcomes, places, status of people, finds, minds and bonds. It holds facts and no rules.
+- **Optional work can depend on the story.** `MissionManager.gate` asks the director whether it is on offer.
+- **Old saves** have no `world`. The director works out what the flags and progress prove. `parseWorld` repairs a damaged one entry by entry.
+- **Judgement in the squad** lives in `Squad.ts` with its distances in `SENSE`: shelter, first aid, doorways, line of fire, sighting reports. An order always overrides it.
+- **Enemies share only what they could.** A comrade who stops answering is missed after a while, and they look at his post, not at the player.
+
 ## Extending it
 
 - **New weapon:** add a `WeaponDef` in `data/combat/weapons.ts` and a model function in `combat/view/WeaponModel.ts`.
 - **New hand gesture:** add a pose function to `GESTURES` in `firstperson/gestures.ts` and name it in `HANDS` in `GameEngine.ts`.
 - **New door:** give an opening in `structures.ts` a `leaf`.
 - **Recorded sounds:** set `sample` on an entry in `data/audio/sounds.ts`; the synthesised version is then no longer used.
+- **New conversation:** add a `Topic` in `data/dialogue/living.ts`. Every way through must set `effect.topic` to its id unless it may repeat; a test checks this.
+- **New resident:** an entry in `data/world/npcs.ts`, a routine in `data/story/routines.ts`, a temper in `data/story/people.ts`.
 - **Another encounter:** write `EnemyDef` entries and spawn them from a director. Balance lives in `data/combat/difficulty.ts`.
 
 - **New mission:** add a `MissionDef` in `data/missions`, dialogue in `data/dialogue`, targets in `data/world/interactables.ts`. `Simulation` currently loads `MISSION_01`; choosing between missions is Stage 5 work.
