@@ -197,7 +197,7 @@ export class GameEngine {
         s.body.root.position.copy(base); s.body.root.rotation.y = p.bodyYaw; const turnRate = wdt > 0 ? clamp(wrapAngle(p.bodyYaw - s.lastYaw) / wdt, -6, 6) : 0; s.lastYaw = p.bodyYaw;
         s.body.update({ state: p.state, speed: p.move.horizontalSpeed, heading: wrapAngle(Math.atan2(-p.move.vx, -p.move.vz) - p.bodyYaw), turnRate, vy: p.move.vy, landed: s.landed }, wdt); if (wdt > 0) s.landed = 0;
       }
-      s.stage?.update(wdt); s.npcs.update(wdt, s.sim.people, base, cam.position, npc?.id ?? null, QUALITY[set.quality].characterLod, (id) => s.sim.combat.squad.get(id)); s.combat.render(dt, wdt, set.cameraSway, QUALITY[set.quality].characterLod);
+      s.stage?.update(wdt); s.npcs.update(wdt, s.sim.people, base, cam.position, npc?.id ?? null, QUALITY[set.quality].characterLod, (id) => s.sim.combat.squad.get(id), (id) => s.sim.story.mind(id)); s.combat.render(dt, wdt, set.cameraSway, QUALITY[set.quality].characterLod);
       if (npc) this.gaze.copy(s.focus.at).lerp(cam.position, 0.6).add(this.up); this.world.lighting.updateTorch(cam, p.torch, npc ? { from: this.gaze, to: s.focus.at } : null, dt);
       if ((this.publishIn -= dt) < 0) { this.publishIn = s.sim.combat.arsenal.weapon ? 0.05 : 0.1; this.publish(); }
     } else if (g.phase !== 'loading') { this.menuCamera(dt); this.focus.set(0, getTerrain().heightAt(0, 86), 86); } else return;
@@ -215,11 +215,12 @@ export class GameEngine {
     const dx = f.at.x - eye.x, dy = f.at.y - (t.kind === 'npc' ? 0.2 : 0) - eye.y, dz = f.at.z - eye.z, flat = Math.hypot(dx, dz); if (flat < 0.25) return f;
     p.yaw = dampAngle(p.yaw, Math.atan2(-dx, -dz), quick, dt); p.pitch = damp(p.pitch, clamp(Math.atan2(dy, flat), -1.1, 0.8), quick, dt); return f;
   }
-  private syncMission() { const m = this.session?.sim.mission; if (m) useGame.setState({ objectiveIndex: m.index, objectiveCount: m.count, finished: m.finished, discovered: [...m.discovered], playSeconds: this.session!.sim.playSeconds }); }
+  private syncMission() { const m = this.session?.sim.mission; if (m) useGame.setState({ hint: m.current ? this.session!.sim.story.hint(m.current.id, m.current.hint) : '', objectiveIndex: m.index, objectiveCount: m.count, finished: m.finished, discovered: [...m.discovered], playSeconds: this.session!.sim.playSeconds }); }
   private publish() {
     const s = this.session; if (!s) return; const p = s.sim.player, i = s.sim.interaction.current, old = usePlayer.getState().prompt;
     usePlayer.setState({ health: p.health, stamina: p.move.stamina, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, state: p.state, location: s.sim.location?.name ?? 'Silent Valley', prompt: i && (!s.sim.combat.contact || i.id.startsWith('revive_')) ? (old?.label === i.label && old.verb === i.verb ? old : { verb: i.verb, label: i.label }) : null, mouseFree: !this.input.locked, torch: p.torch, glasses: s.combat.hands.raisedGlasses, fps: Math.round(this.loop.fps) });
-    s.combat.publish(this.publishIn); const m = s.sim.mission; if (m.discovered.size !== useGame.getState().discovered.length || m.count?.[0] !== useGame.getState().objectiveCount?.[0]) this.syncMission();
+    for (const t of s.sim.story.takeNews()) useGame.getState().toast('info', 'Field notes', t);
+    s.combat.publish(this.publishIn); const m = s.sim.mission; if ((m.current && s.sim.story.hint(m.current.id, m.current.hint) !== useGame.getState().hint) || m.discovered.size !== useGame.getState().discovered.length || m.count?.[0] !== useGame.getState().objectiveCount?.[0]) this.syncMission();
   }
   get marker() { return MISSION_01.objectives[useGame.getState().objectiveIndex].marker; }
   get internals() { return { scene: this.sm, world: this.world, input: this.input }; }

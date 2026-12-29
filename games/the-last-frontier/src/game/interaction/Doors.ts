@@ -47,6 +47,7 @@ export class Door {
 export class Doors {
   readonly list: Door[];
   constructor(defs: readonly DoorDef[], physics: PhysicsManager, surfaces: Map<number, SurfaceKind>) { this.list = defs.map((d) => new Door(d, physics)); for (const d of this.list) surfaces.set(d.collider.handle, d.def.mat === 'steel' ? 'metal' : 'wood'); }
+  owns(collider: number) { return this.list.some((d) => d.collider.handle === collider); }
   get(target: string) { return this.list.find((d) => d.target.id === target); }
   /** `walkers` are people who open doors for themselves on their way through. */
   update(dt: number, player: Person, walkers: readonly (Person & { speed: number })[]) {

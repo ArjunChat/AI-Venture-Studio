@@ -3,6 +3,7 @@ import type { DialogueChoice, DialogueLine, StoryEffect } from '../../data/dialo
 import { BOARD, CARRIED, HINTS } from '../../data/story/briefing';
 import { FOUND_AT, INTEL, type IntelId } from '../../data/story/intel';
 import { PEOPLE, type PersonId, type StoryEventId } from '../../data/story/people';
+import { OVERHEARD } from '../../data/story/overheard';
 import { REMARKS } from '../../data/story/remarks';
 import { RANGE } from '../../data/missions/mission01Encounter';
 import type { CharacterId } from '../characters/CharacterData';
@@ -26,13 +27,14 @@ const FLAGS: Record<string, [StoryEventId, DecisionId, string]> = {
 };
 const LABELS: Partial<Record<PersonId, string>> = { sentry: 'Naik Harpreet Sodhi', signaller: 'Stanzin Wangdus', elder: 'Dhanraj Negi' };
 /** Companions this close saw or heard it themselves. */ const PRESENT = 26;
+/** A rifle shot carries this far through the valley. */ const HEARD = 240;
 /** Seconds between two remarks, so nobody chatters. */ const PAUSE = 13;
-const REPLY = 3.4;
+const REPLY = 3.4, NOTHING: string[] = [];
 
 /** Turns what happens into memories, opinions, conversations and lasting changes. Headless, and the only writer of WorldState. */
 export class StoryDirector implements LivingState {
   readonly world = new WorldState();
-  private readonly queue: { speaker: CharacterId; text: string; wait: number }[] = []; private quiet = 6; private aimed = 0; private slow = 0; private calm = 0; private place: string | null = null;
+  private readonly queue: { speaker: CharacterId; text: string; wait: number }[] = []; private quiet = 6; private aimed = 0; /** Who the player points a weapon at right now. */ threatened: string | null = null; private talk: { lines: [string, string][]; wait: number; at: { x: number; z: number } } | null = null; private overhearIn = 5; private slow = 0; private calm = 0; private place: string | null = null;
   constructor(private readonly d: StoryDeps) { d.mission.gate = (id) => this.open(id); }
 
   has = (i: IntelId) => this.world.intel.has(i); did = (e: StoryEventId) => this.world.events.has(e); decided = (k: DecisionId) => this.world.decisions.get(k);
@@ -50,7 +52,8 @@ export class StoryDirector implements LivingState {
     for (const w of seen) if (w !== this.d.narrative.player) this.world.minds[w].learn(e, at);
   }
   private tell(who: PersonId, events: Iterable<StoryEventId>) { const at = this.d.now(); for (const e of events) this.world.minds[who].learn(e, at, true); }
-  learn(ids: readonly IntelId[]) { for (const i of ids) this.world.intel.add(i); }
+  learn(ids: readonly IntelId[]) { for (const i of ids) if (!this.has(i)) { this.world.intel.add(i); this.news.push(INTEL[i].title); } }
+  private news: string[] = []; /** Titles found since the last call, for the interface. */ takeNews() { return this.news.length ? this.news.splice(0) : NOTHING; }
   /** Applies what a line or a choice changes. */
   apply(e: StoryEffect | undefined, npc: string | null = null) {
     if (!e) return; const w = this.world, to = npc ? this.who(npc) : null;
@@ -105,11 +108,17 @@ export class StoryDirector implements LivingState {
   }
   /** Counts the visit. */ met(npc: string) { this.world.talks.set(npc, (this.world.talks.get(npc) ?? 0) + 1); }
 
+  /** People who are waited for at their post although the mission does not name them. */
+  expects(npc: string, distance: number) {
+    if (npc === 'elder') return distance < 55 && !this.world.talks.get('elder'); if (npc !== 'officer') return false; const m = this.d.mission; if (m.current && m.index <= m.def.objectives.findIndex((o) => o.id === 'speak_squad')) return true;
+    return distance < 60 && (m.optionalState('report') === 'open' || m.optionalState('recording') === 'open');
+  }
+
   // --- every step ------------------------------------------------------------------------------------------------
   update(dt: number, place: string | null) {
     const { combat: c, mission: m } = this.d; this.calm = c.contact ? 0 : this.calm + dt;
     for (const e of c.events) this.on(e);
-    this.watchAim(dt); this.speak(dt, place);
+    this.watchAim(dt); this.speak(dt, place); this.overhear(dt);
     if ((this.slow -= dt) > 0) return; this.slow = 0.5; const w = this.world; for (const k of PEOPLE) w.minds[k].update(0.5);
     if (m.optionalDone.has('range') && !this.did('plates_done')) this.happen('plates_done', ['sentry', ...(['squad', 'fourth'] as const).map((r) => this.d.narrative[r])]);
     this.junction();
@@ -127,16 +136,23 @@ export class StoryDirector implements LivingState {
   }
   private conclude(o: 'unseen' | 'seen' | 'fought' | 'passed') { this.world.decisions.set('junction', o); this.world.outcomes.set('junction', o); this.happen(`crew_${o}`, this.d.combat.squad.members.map((s) => s.who)); }
   private on(e: CombatEvent) {
-    if (e.type === 'shot' && !this.did('gunfire')) { const b = RANGE.box; if (e.from.x > b.x0 - 1 && e.from.x < b.x1 + 1 && e.from.z > b.z0 - 1 && e.from.z < b.z1 + 1) return; this.happen('gunfire', ['sentry', 'signaller', 'elder', this.d.narrative.officer]); if (this.world.place('sonapani') !== 'reassured') this.world.places.set('sonapani', 'frightened'); this.world.status.set('elder', 'sheltering'); }
+    if (e.type === 'shot') { const b = RANGE.box, practice = e.from.x > b.x0 - 1 && e.from.x < b.x1 + 1 && e.from.z > b.z0 - 1 && e.from.z < b.z1 + 1; for (const p of this.d.people.values()) { const d = Math.hypot(p.x - e.from.x, p.z - e.from.z); if (d < (practice ? 45 : HEARD)) p.hear(e.from, !practice); } if (practice || this.did('gunfire')) return; this.happen('gunfire', ['sentry', 'signaller', 'elder', this.d.narrative.officer]); if (this.world.place('sonapani') !== 'reassured') this.world.places.set('sonapani', 'frightened'); this.world.status.set('elder', 'sheltering'); }
     if (e.type !== 'up') return; const s = this.d.combat.squad.get(e.id); if (!s) return; const by = e.by ?? null, other = this.d.combat.squad.members.find((m) => m !== s);
     if (by === 'player') this.happen('helped_up', [s.who]); else if (by && other) { this.happen('squad_helped', [s.who, other.who]); this.world.bonds.shift(s.who, other.who, 7); }
     if (by !== 'player' && s.waiting > 14 && !this.d.player.down) { this.world.events.add('left_waiting'); this.world.minds[s.who].learn('left_waiting', this.d.now()); }
   }
   /** Pointing a weapon at an unarmed person is remembered, even if nothing happens. */
   private watchAim(dt: number) {
-    const { combat: c, player: p } = this.d, e = this.d.people.get('elder'); if (!e || this.did('aimed_at_elder')) return; const dx = e.x - p.pos.x, dz = e.z - p.pos.z, d = Math.hypot(dx, dz);
+    const { combat: c, player: p } = this.d, e = this.d.people.get('elder'); this.threatened = null; if (!e) return; const dx = e.x - p.pos.x, dz = e.z - p.pos.z, d = Math.hypot(dx, dz);
     const at = c.arsenal.weapon && c.arsenal.aim > 0.6 && d < 30 && (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / (d || 1) > Math.cos(Math.max(0.05, 0.6 / d)) && Math.abs(p.pitch - Math.atan2(e.y + 1.2 - p.pos.y - p.eye, d)) < 0.12 + 0.7 / Math.max(1, d) && this.d.canSee('elder');
-    this.aimed = at ? this.aimed + dt : 0; if (this.aimed > 1.1) { this.happen('aimed_at_elder', ['elder']); if (this.world.place('sonapani') !== 'reassured') this.world.places.set('sonapani', 'frightened'); }
+    this.aimed = at ? this.aimed + dt : 0; if (this.aimed > 0.35) this.threatened = 'elder'; if (this.aimed > 1.1 && !this.did('aimed_at_elder')) { this.happen('aimed_at_elder', ['elder']); if (this.world.place('sonapani') !== 'reassured') this.world.places.set('sonapani', 'frightened'); }
+  }
+  /** Two people with a moment to spare talk to each other, and anybody near enough hears it. */
+  private overhear(dt: number) {
+    const { people, player: { pos }, combat: c, mission: m } = this.d; if (this.talk) { const t = this.talk; if (c.contact || Math.hypot(pos.x - t.at.x, pos.z - t.at.z) > 18) { this.talk = null; return; } if ((t.wait -= dt) > 0) return; const l = t.lines.shift(); if (!l) { this.talk = null; this.overhearIn = 25; return; } t.wait = 1.6 + l[1].length * 0.045; c.emit({ type: 'bark', speaker: l[0], text: l[1] }); return; }
+    if ((this.overhearIn -= dt) > 0) return; this.overhearIn = 1; const state = Object.assign(Object.create(this) as LivingState, { finished: m.finished });
+    for (const x of OVERHEARD) { if (this.world.topics.has(`overheard_${x.id}`) || !(x.when?.(state) ?? true)) continue; const [a, b] = x.between.map((id) => people.get(id)!); if (a.company !== b || b.company !== a || Math.hypot(a.x - pos.x, a.z - pos.z) > 13) continue;
+      this.world.topics.add(`overheard_${x.id}`); const names = x.between.map((id) => this.name(this.who(id)!)); this.talk = { lines: x.lines.map(([w, t]) => [names[w], t]), wait: 0.6, at: { x: a.x, z: a.z } }; return; }
   }
   private speak(dt: number, place: string | null) {
     const { combat: c } = this.d; this.place = place; const next = this.queue[0]; this.quiet -= dt;
@@ -162,7 +178,8 @@ export class StoryDirector implements LivingState {
 
   serialize(): WorldSave { return this.world.serialize(); }
   /** Older saves carry only flags and progress; what can be known from those is worked out here. */
-  restore(s: WorldSave | undefined) {
+  restore(s: WorldSave | undefined) { this.rebuild(s); this.news.length = 0; }
+  private rebuild(s: WorldSave | undefined) {
     if (s) { this.world.restore(s); return; } const { narrative: n, encounter: x } = this.d, w = this.world;
     for (const [f, [e, d, v]] of Object.entries(FLAGS)) if (n.flags.has(f)) { w.decisions.set(d, v); w.events.add(e); for (const p of [n.officer, n.squad, n.fourth]) w.minds[p].learn(e, 0, true); }
     if (n.flags.has('asked_evacuation')) this.learn(['letters']); if (n.flags.has('asked_kestrel')) this.learn(['kestrel_cable']); if (n.flags.has('asked_civilians')) this.learn(['hearth']);

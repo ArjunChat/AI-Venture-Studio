@@ -18,7 +18,7 @@ import { MissionManager } from '../missions/MissionManager';
 import { EncounterDirector } from '../missions/EncounterDirector';
 import type { MissionDef, ObjectiveDef, OptionalDef, OptionalState } from '../missions/types';
 import { NarrativeManager } from '../narrative/NarrativeManager';
-import { NPCMotion } from '../npcs/Patrol';
+import { gather, NPCMotion } from '../npcs/Patrol';
 import { CollisionManager } from '../physics/CollisionManager';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { PlayerController } from '../player/PlayerController';
@@ -54,6 +54,7 @@ export class Simulation {
   location: WorldLocation | null = null;
   playSeconds = 0;
   outfit: Customization;
+  private readonly doorways: { x: number; z: number }[]; private social = 0;
   private readonly bodies = new Set<number>();
   private lastZone: LocationId | null = null;
 
@@ -61,18 +62,18 @@ export class Simulation {
     this.outfit = { ...DEFAULT_OUTFITS[characterId] };
     const c = new CollisionManager(physics);
     c.addTerrain(this.terrain); c.addStatic(this.layout.colliders); c.addBounds(); this.doors = new Doors(this.layout.builder.doors, physics, c.surfaces); for (const d of this.doors.list) this.interaction.add(d.target);
-    this.narrative = new NarrativeManager(characterId);
+    this.doorways = this.layout.builder.doors.map((d) => ({ x: d.x, z: d.z })); this.narrative = new NarrativeManager(characterId);
     this.mission = new MissionManager(MISSION_01, { onObjectiveComplete: (a, b) => this.events.onObjectiveComplete?.(a, b), onMissionComplete: (m) => this.events.onMissionComplete?.(m), onOptional: (o, st) => this.events.onOptional?.(o, st) });
-    for (const n of NPCS) {
-      const y = this.terrain.heightAt(n.x, n.z), collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z, height: 1.55 };
-      this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, target, collider, this.terrain.heightAt));
+    physics.step(); for (const n of NPCS) {
+      const y = this.floorAt(n.x, n.z), collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z, height: 1.55 };
+      this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, target, collider, getNav(), this.surfaceAt));
     }
     for (const o of INTERACTABLES) this.interaction.add({ ...o, kind: o.action ? 'action' : 'object', y: this.terrain.heightAt(o.x, o.z), height: o.y });
     physics.step();
     this.player = new PlayerController(physics, this.terrain);
     this.player.teleport(SPAWN.x, SPAWN.z); this.player.yaw = this.player.bodyYaw = SPAWN.yaw;
-    const civilians: Body[] = [...this.people.values()].map((n) => ({ id: n.def.id, side: 'civilian', eye: 1.66, get standing() { return !n.following; }, pos: n }));
-    this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: getNav(), terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: EncounterDirector.safe, exit: JUNCTION.exit, doorways: this.layout.builder.doors.map((d) => ({ x: d.x, z: d.z })), handle: (t, by) => this.encounter.delegated(t, by) });
+    const civilians: Body[] = [...this.people.values()].map((n) => ({ id: n.def.id, side: 'civilian', get eye() { return n.low ? 1.06 : 1.66; }, get standing() { return !n.following; }, pos: n }));
+    this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: getNav(), terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: EncounterDirector.safe, exit: JUNCTION.exit, doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
     this.encounter = new EncounterDirector({ combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt });
     this.story = new StoryDirector({ mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: (id) => { const t = this.interaction.get(id); return !!t && this.inSight(t); } }); this.encounter.onErrand = (t) => this.story.inspected(t);
   }
@@ -87,7 +88,8 @@ export class Simulation {
     this.playSeconds += dt; this.combat.events.length = 0;
     const goal = this.mission.current?.goal, { x, z } = this.player.pos;
     const move = this.combat.control(intent, dt), near: { x: number; z: number; radius: number }[] = [];
-    for (const p of this.people.values()) { if (!p.following) near.push({ x: p.x, z: p.z, radius: 0.55 }); p.update(dt, x, z, goal?.type === 'talk' && goal.npc === p.def.id); }
+    const briefed = this.combat.squad.active, all = [...this.people.values()]; if ((this.social -= dt) < 0) { this.social = 0.5; gather(all); }
+    for (const p of all) { if (!p.following) near.push({ x: p.x, z: p.z, radius: 0.55 }); p.update(dt, { player: this.player.pos, needed: (goal?.type === 'talk' && goal.npc === p.def.id) || this.story.expects(p.def.id, Math.hypot(p.x - x, p.z - z)), briefed, doorways: this.doorways, others: all.filter((o) => o !== p && !o.following && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2).map((o) => ({ x: o.x, z: o.z, radius: 0.5 })), aimedAt: this.story.threatened === p.def.id }); }
     this.player.update(move, dt); this.physics.step(); this.combat.update(dt, near);
     this.doors.update(dt, this.player.pos, [...[...this.people.values()].filter((p) => !p.following), ...this.combat.squad.members.map((m) => ({ x: m.pos.x, z: m.pos.z, speed: m.speed }))]);
     this.trackLocation();
@@ -102,9 +104,11 @@ export class Simulation {
   useDoor(target: InteractTarget) { const open = this.doors.get(target.id)?.toggle(this.player.pos) ?? null; if (open !== null) this.combat.noise({ at: { x: target.x, y: target.y, z: target.z }, radius: 13, kind: 'door', by: 'player' }); return open; }
   /** Saving in the middle of a fight, or after losing one, would trap the player there. */
   get canSave() { return !this.combat.contact && !this.player.down; }
-  /** Height of the walkable surface under a point, close to a known height. Ignores people. */
+  /** Height of the floor or ground when nothing is known yet, for placing people. */
+  private floorAt(x: number, z: number) { const y = this.terrain.heightAt(x, z); return this.surfaceAt(x, z, y); }
+  /** Height of the walkable surface under a point, close to a known height. Ignores people and door leaves. */
   readonly surfaceAt = (x: number, z: number, near: number) => {
-    const hit = this.physics.world.castRay(new RAPIER.Ray({ x, y: near + 0.5, z }, { x: 0, y: -1, z: 0 }), 1.05, true, undefined, undefined, this.player.collider, undefined, (c) => !this.bodies.has(c.handle));
+    const hit = this.physics.world.castRay(new RAPIER.Ray({ x, y: near + 0.5, z }, { x: 0, y: -1, z: 0 }), 1.05, true, undefined, undefined, this.player?.collider, undefined, (c) => !this.bodies.has(c.handle) && !this.doors.owns(c.handle));
     return hit ? near + 0.5 - hit.timeOfImpact : near;
   };
   private trackLocation() {

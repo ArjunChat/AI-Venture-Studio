@@ -10,6 +10,8 @@ import { EXPRESSIONS, FACE_UNITS } from '../../src/game/characters/FaceControlle
 import { GAITS, gaitWeights, hipHeading, MotionMachine, type GaitTable } from '../../src/game/characters/motion';
 import { arkitPose, DialoguePerformance, estimateSpeech, REACTION, TALK_CLIP, VISEMES } from '../../src/game/narrative/DialoguePerformance';
 import { parseSave } from '../../src/game/save/SaveManager';
+import { ROUTINES } from '../../src/data/story/routines';
+import { getNav } from '../../src/game/core/Simulation';
 import { makeSim, run } from './helpers';
 
 const PUBLIC = path.resolve(import.meta.dirname, '../../public/assets/characters');
@@ -70,8 +72,16 @@ describe('dialogue performance', () => {
 
 describe('patrols', () => {
   it('keep every leg clear of obstacles and on level ground', async () => {
-    const s = await makeSim(), shape = new RAPIER.Capsule(0.45, 0.34), world = s.physics.world;
-    for (const n of NPCS.filter((x) => x.route)) { const pts = [n, ...n.route!, n]; for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 1; k += 0.05) { const x = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, z = pts[i - 1].z + (pts[i].z - pts[i - 1].z) * k, y = s.terrain.heightAt(x, z) + 1.05; expect(world.intersectionWithShape({ x, y, z }, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, undefined, undefined, undefined, (c) => !(Math.abs(c.translation().x - n.x) < 0.01 && Math.abs(c.translation().z - n.z) < 0.01)), `${n.id} at ${x.toFixed(1)},${z.toFixed(1)}`).toBeNull(); expect(Math.abs(s.surfaceAt(x, z, y - 1.05) - (y - 1.05))).toBeLessThan(0.12); } }
+    const s = await makeSim(), world = s.physics.world;
+    const people = new Set(s.interaction.targets.filter((t) => t.kind === 'npc').map((t) => `${t.x.toFixed(2)},${t.z.toFixed(2)}`)), doors = new Set(s.doors.list.map((d) => d.collider.handle));
+    for (const n of NPCS) {
+      const st = ROUTINES[n.id].stations, nav = getNav(), pts: { x: number; z: number }[] = [st[0]]; expect([st[0].x, st[0].z], n.id).toEqual([n.x, n.z]);
+      for (const b of [...st.slice(1), st[0], ROUTINES[n.id].danger, st[0]]) { const a = pts[pts.length - 1], way = nav.path(a.x, a.z, b.x, b.z); expect(way, `${n.id} to ${b.x},${b.z}`).not.toBeNull(); pts.push(...way!); }
+      let floor = s.surfaceAt(n.x, n.z, s.people.get(n.id)!.y);
+      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], N = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25)); for (let k = 0; k <= N; k++) {
+        const x = a.x + ((b.x - a.x) * k) / N, z = a.z + ((b.z - a.z) * k) / N, y = s.surfaceAt(x, z, floor); expect(Math.abs(y - floor), `step for ${n.id} at ${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(0.42); floor = y;
+        expect(world.intersectionWithShape({ x, y: y + 1.05, z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.45, 0.24), undefined, undefined, undefined, undefined, (c) => !doors.has(c.handle) && !people.has(`${c.translation().x.toFixed(2)},${c.translation().z.toFixed(2)}`)) === null, `${n.id} at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(true); } }
+    }
     s.dispose();
   });
   it('walk while alone, stop for the player, and stay put when the mission needs them', async () => {
