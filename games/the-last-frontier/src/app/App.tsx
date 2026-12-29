@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { CharacterSelect } from '../components/character/CharacterSelect';
 import { CompletionScreen } from '../components/hud/CompletionScreen';
 import { DialogueWindow } from '../components/hud/DialogueWindow';
+import { FailedScreen } from '../components/hud/FailedScreen';
+import { LoadoutScreen } from '../components/hud/LoadoutScreen';
 import { Hud } from '../components/hud/Hud';
 import { MapScreen } from '../components/hud/MapScreen';
 import { MissionIntro } from '../components/hud/MissionIntro';
@@ -40,6 +42,8 @@ export function App() {
         {overlay === 'map' && <MapScreen />}
         {overlay === 'pause' && <PauseMenu />}
         {overlay === 'settings' && <SettingsScreen onBack={() => engine().overlay('pause')} inGame />}
+        {overlay === 'loadout' && <LoadoutScreen />}
+        {overlay === 'failed' && <FailedScreen />}
         {overlay === 'complete' && <CompletionScreen />}
       </>}
       {phase === 'loading' && !error && <LoadingScreen />}

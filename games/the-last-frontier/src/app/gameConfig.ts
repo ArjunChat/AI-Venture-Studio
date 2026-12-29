@@ -1,8 +1,8 @@
 export const GAME = {
   title: 'THE LAST FRONTIER',
   subtitle: 'SOME BORDERS ARE DRAWN ON MAPS. OTHERS ARE TESTED BY PEOPLE.',
-  version: '0.2.0',
-  stage: 'STAGE 2 REALISM BUILD',
+  version: '0.3.0',
+  stage: 'STAGE 3 TACTICAL BUILD',
 };
 
 export const PHYSICS = { gravity: -18, step: 1 / 60, maxFrame: 0.25 };
@@ -27,6 +27,6 @@ export const PLAYER = {
   safeFallSpeed: 11,
 };
 
-export const CAMERA = { near: 0.08, far: 4200, tpsDistance: 2.7, tpsShoulder: 0.52, tpsHeight: 1.6, pitchLimit: 1.38 };
+export const CAMERA = { near: 0.08, far: 4200, tpsDistance: 2.7, tpsShoulder: 0.52, tpsHeight: 1.6, /** Metres the boom shortens while aiming. */ tpsAim: 1.15, pitchLimit: 1.38 };
 
 export const INTERACT = { range: 2.8, facing: 0.25 };
