@@ -3,6 +3,8 @@ import type { LocationId } from '../../data/world/layout';
 import { LOCATIONS, WORLD } from '../../data/world/layout';
 import { isCharacterId, type CharacterId } from '../characters/CharacterData';
 import { sanitizeOutfit, type Customization } from '../characters/Customization';
+import type { CombatSave } from '../missions/EncounterDirector';
+import { parseCombat } from './combatSave';
 import type { MissionProgress } from '../missions/types';
 import type { PlayerSnapshot } from '../player/PlayerState';
 
@@ -11,6 +13,7 @@ export interface SaveGame {
   version: number; savedAt: number; playSeconds: number;
   characterId: CharacterId; customization: Customization;
   player: PlayerSnapshot; mission: MissionProgress; discovered: LocationId[]; flags: string[];
+  /** Added in Stage 3. Older saves do not have it and load without it. */ combat?: CombatSave;
 }
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -24,8 +27,9 @@ export function parseSave(raw: unknown): SaveGame | null {
   if (!obj(p) || !num(p.x, -WORLD.limit, WORLD.limit) || !num(p.z, -WORLD.limit, WORLD.limit) || !num(p.y, -50, 500) || !num(p.yaw, -10, 10) || !num(p.pitch, -2, 2) || !num(p.health, 0, 100) || !num(p.stamina, 0, 100)) return null;
   if (!obj(m) || typeof m.missionId !== 'string' || !num(m.index, 0, 99) || typeof m.finished !== 'boolean') return null;
   if (!strings(raw.discovered) || !strings(raw.flags) || !num(raw.savedAt, 0, 1e15) || !num(raw.playSeconds, 0, 1e9)) return null;
+  const combat = parseCombat(raw.combat);
   return {
-    version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
+    ...(combat ? { combat } : {}), version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
     customization: sanitizeOutfit(raw.characterId, raw.customization),
     player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, health: Math.max(1, p.health), stamina: p.stamina, cameraMode: p.cameraMode === 'fps' ? 'fps' : 'tps' },
     mission: { missionId: m.missionId, index: m.index, finished: m.finished },
@@ -53,6 +57,9 @@ export class SaveManager {
     return this.memory.get(key);
   }
   saveGame(s: SaveGame) { return this.put('save', s); }
+  /** The last safe point. Kept beside the normal save, so a defeat never costs either. */
+  saveCheckpoint(s: SaveGame) { return this.put('checkpoint', s); }
+  async loadCheckpoint() { return parseSave(await this.get('checkpoint')); }
   async loadGame() { return parseSave(await this.get('save')); }
   async clearGame() { this.memory.delete('save'); const db = await this.db; try { await db?.delete('kv', 'save'); } catch { /* nothing stored */ } }
   saveSettings(s: unknown) { return this.put('settings', s); }

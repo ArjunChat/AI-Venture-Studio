@@ -1,4 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import type { SurfaceKind } from '../combat/events';
+import { surfaceOf } from '../combat/surfaces';
 import { WORLD } from '../../data/world/layout';
 import type { ColliderDef } from '../world/StructureBuilder';
 import { terrainMesh, type TerrainData } from '../world/terrainData';
@@ -6,15 +8,16 @@ import type { PhysicsManager } from './PhysicsManager';
 
 /** Turns world layout data into static colliders. */
 export class CollisionManager {
+  /** What each collider is made of, for impacts and sound. */ readonly surfaces = new Map<number, SurfaceKind>();
   constructor(private physics: PhysicsManager) {}
 
   addTerrain(t: TerrainData) {
     const { positions, indices } = terrainMesh(t);
-    this.physics.world.createCollider(RAPIER.ColliderDesc.trimesh(positions, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(1));
+    const ground = this.physics.world.createCollider(RAPIER.ColliderDesc.trimesh(positions, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(1)); this.surfaces.set(ground.handle, 'earth');
   }
   addStatic(defs: ColliderDef[]) {
     for (const c of defs) {
-      this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(...c.half).setTranslation(...c.pos).setRotation({ x: c.quat[0], y: c.quat[1], z: c.quat[2], w: c.quat[3] }));
+      const s = this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(...c.half).setTranslation(...c.pos).setRotation({ x: c.quat[0], y: c.quat[1], z: c.quat[2], w: c.quat[3] })); this.surfaces.set(s.handle, surfaceOf(c));
     }
   }
   addBounds() {

@@ -1,5 +1,5 @@
 /** Inspectable world objects. `y` is an offset above the ground. NPC targets are registered by the NPCManager. */
-export interface InteractableDef { id: string; label: string; verb: string; x: number; z: number; y: number; range?: number }
+export interface InteractableDef { id: string; label: string; verb: string; x: number; z: number; y: number; range?: number; /** Happens at once instead of opening a text. */ action?: boolean }
 export const INTERACTABLES: InteractableDef[] = [
   { id: 'briefing_table', label: 'Terrain Board', verb: 'Study', x: -20, z: 62, y: 1, range: 3.2 },
   { id: 'command_laptop', label: 'Signals Log', verb: 'Read', x: -24.2, z: 59.4, y: 1, range: 2 },
@@ -12,4 +12,9 @@ export const INTERACTABLES: InteractableDef[] = [
   { id: 'village_well', label: 'Settlement Well', verb: 'Inspect', x: -60, z: -44, y: 0.6, range: 2.8 },
   { id: 'village_hearth', label: 'Hearth', verb: 'Inspect', x: -44, z: -45.4, y: 0.5, range: 2.4 },
   { id: 'fallen_pole', label: 'Fallen Power Line', verb: 'Inspect', x: -14, z: -82, y: 0.5, range: 3.4 },
+  { id: 'weapon_rack', label: 'Weapon Rack', verb: 'Choose from', x: 11.6, z: 65.6, y: 1, range: 2.4, action: true },
+  { id: 'junction_ledger', label: 'Clipboard', verb: 'Read', x: 60.6, z: -42.4, y: 0.8, range: 2.2 },
+  { id: 'junction_box', label: 'Uncharted Cable Junction', verb: 'Inspect', x: 55.8, z: -42.2, y: 0.8, range: 2.2 },
+  { id: 'junction_generator', label: 'Generator', verb: 'Switch off', x: 47.6, z: -34.6, y: 0.4, range: 2.2, action: true },
+  { id: 'junction_crate', label: 'Ammunition Crate', verb: 'Take from', x: 64.6, z: -48.2, y: 0.4, range: 2.2, action: true },
 ];

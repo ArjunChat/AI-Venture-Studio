@@ -4,7 +4,7 @@ import type { Direction } from '../../game/narrative/DialoguePerformance';
 /** `emotion`, `gesture` and the reactions direct the performance; lines without them play neutral. */
 export interface DialogueLine extends Direction { speaker: string; text: string; choices?: DialogueChoice[] }
 export interface DialogueChoice { label: string; flag?: string; reply: DialogueLine[] }
-export interface DialogueContext { player: CharacterId; playerName: string; officerName: string; squadName: string; objective: string | null; flags: ReadonlySet<string> }
+export interface DialogueContext { player: CharacterId; playerName: string; officerName: string; squadName: string; fourthName?: string; fourth?: CharacterId; objective: string | null; flags: ReadonlySet<string> }
 
 const by = <T,>(ctx: DialogueContext, map: Partial<Record<CharacterId, T>>, fallback: T) => map[ctx.player] ?? fallback;
 const note = (text: string): DialogueLine => ({ speaker: 'Observation', text });
@@ -52,8 +52,15 @@ export const DIALOGUE: Record<string, (c: DialogueContext) => DialogueLine[]> = 
         { label: 'We do this quietly.', flag: 'approach_quiet', reply: [{ speaker: c.squadName, text: 'Quiet is good. Quiet lets the valley do the talking.', emotion: 'confident', gesture: 'listenAccept' }] },
         { label: 'We do this quickly.', flag: 'approach_quick', reply: [{ speaker: c.squadName, text: 'Quick, then. But the mountain sets the pace. We only pretend to.', emotion: 'concerned', gesture: 'shrug' }] },
       ] },
-      { speaker: c.squadName, text: 'North gate is open. I will hold the radio, for whatever a radio is worth here.', emotion: 'neutral', gesture: 'shrug' },
+      { speaker: c.squadName, text: 'North gate is open. We come with you, and somebody carries the radio, for whatever a radio is worth here.', emotion: 'neutral', gesture: 'shrug' },
     ];
+  },
+
+  fourth: (c) => {
+    const open = !c.objective || !['enter_fob', 'speak_officer', 'visit_briefing', 'speak_squad'].includes(c.objective), line = (text: string, emotion: DialogueLine['emotion'], gesture: DialogueLine['gesture']): DialogueLine => ({ speaker: c.fourthName ?? '', text, emotion, gesture });
+    if (open) return [c.fourth === 'aditya' ? line('You have the lead today. I will tell you if I think you are wrong, once.', 'confident', 'talkRelaxed') : line('Four of us walk quieter than two trucks. That is the whole plan, and I like it.', 'confident', 'talkRelaxed')];
+    return c.fourth === 'aditya' ? [line(`${c.playerName}. I asked for you, so do not thank me. I walk with your section on this one.`, 'confident', 'talkRelaxed'), line('There is a rack by the practice range. Pick what you can carry uphill. Nobody loads it inside the wire except on the range.', 'focused', 'present')]
+      : [line('I checked the weapons twice. Then a third time, because you were not here yet.', 'confident', 'talkRelaxed'), line('The rack is by the practice range. Three plates. The far one leaves the lane if you are lazy with your breathing.', 'focused', 'present')];
   },
 
   elder: (c) => c.player === 'vikram' ? [
@@ -84,4 +91,16 @@ export const DIALOGUE: Record<string, (c: DialogueContext) => DialogueLine[]> = 
   village_well: () => [note('Clear water, rope still damp. For an evacuated village, somebody draws from it often.')],
   village_hearth: () => [note('Embers under the ash. Two cups beside it, both recently used.')],
   fallen_pole: () => [note('The pole was cut two-thirds through, then left for the wind to finish. Patient work.'), note('Three poles further on, the line hums. The relay has power. Someone wanted it to look as if it did not.')],
+  weapon_rack: () => [note('Two long weapons on the pegs and a tin of loaded magazines. Somebody has written the round count on tape.')],
+  junction_generator: () => [note('The engine is off and ticking as it cools. One of them will come and look at it, sooner or later.')],
+  junction_crate: () => [note('Loaded magazines in greased paper. You already carry as many as you can use.')],
+  junction_ledger: (c) => [
+    note('A typed list on a clipboard. Vehicle plates, times, head counts. The last entry is your own convoy, down to the minute.'),
+    note('Beside each entry somebody has written the time the relay should go quiet. Two of those times are tomorrow.'),
+    { speaker: c.playerName, text: 'They are not hiding from us. They are keeping our calendar.', emotion: 'concerned' },
+  ],
+  junction_box: (c) => [
+    note('New concrete, old cable. The trunk line from the relay has been opened here and a second line spliced in. It runs north-west, towards the forest.'),
+    { speaker: c.playerName, text: c.player === 'nandita' ? 'This is not sabotage. It is maintenance. Somebody looks after it.' : 'Good work, this. Whoever did it was not in a hurry.', emotion: 'focused' },
+  ],
 };

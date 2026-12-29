@@ -41,4 +41,8 @@ export const PROPS: PropDef[] = [
   // Settlement
   { model: 'wooden_ladder', x: -70.6, z: -34.4, yaw: 2.4, half: [0.4, 0.6, 0.3] }, { model: 'metal_toolbox', x: -65.9, z: -35.9, yaw: 1 }, { model: 'plastic_crate_02', x: -53.2, z: -51.4, yaw: 0.9 }, { model: 'worn_metal_rack', x: 113.9, z: -103.1, yaw: Math.PI, half: [0.46, 0.95, 0.3] },
   { model: 'wooden_crate_02', x: -52.6, z: -52.3, yaw: 0.5, half: [0.26, 0.22, 0.58] }, { model: 'Barrel_01', x: -66.8, z: -35.4, half: BARREL }, { model: 'metal_stool_01', x: -47.2, z: -36.2, scale: 0.6 },
+  // Uncharted junction, and the rack beside the practice range
+  { model: 'portable_generator', x: 47.6, z: -34.6, yaw: 0.5, scale: 1.7, half: [0.4, 0.3, 0.28] }, { model: 'metal_jerrycan_green', x: 46.6, z: -35.3, yaw: 1 }, { model: 'metal_jerrycan_green', x: 46.4, z: -34.7, yaw: 1.9 },
+  { model: 'Barrel_01', x: 49.6, z: -33.4, half: BARREL }, { model: 'Barrel_01', x: 50.2, z: -33.7, yaw: 1, half: BARREL }, { model: 'wooden_military_crate', x: 64.6, z: -48.2, yaw: 0.3, half: [0.62, 0.23, 0.26] }, { model: 'old_military_crate', x: 65.9, z: -48.9, yaw: 1.2, half: [0.6, 0.15, 0.3] },
+  { model: 'wooden_crate_02', x: 62.9, z: -40.8, yaw: 0.2, half: [0.26, 0.22, 0.58] }, { model: 'wooden_crate_02', x: 62.9, z: -40.8, y: 0.45, yaw: 0.4, half: [0.26, 0.22, 0.58] }, { model: 'metal_toolbox', x: 56.7, z: -42.9, yaw: 0.8 }, { model: 'metal_stool_01', x: 61.4, z: -43.3, scale: 0.75 },
 ];

@@ -1,4 +1,5 @@
 import type { MissionDef } from '../../game/missions/types';
+import { OPTIONAL_01 } from './mission01Encounter';
 
 export const MISSION_01: MissionDef = {
   id: 'm01_silent_valley', code: 'MISSION 01', title: 'THE SILENT VALLEY',
@@ -17,6 +18,7 @@ export const MISSION_01: MissionDef = {
     { id: 'locate_comms', title: 'Locate the communications building', hint: 'Follow the power line and mountain road north-east to the relay station.', goal: { type: 'enter', location: 'comms' }, marker: { x: 98, z: -103 } },
     { id: 'complete', title: 'Access the relay console', hint: 'Find out why Himshikhar went silent.', goal: { type: 'inspect', object: 'relay_console' }, marker: { x: 113.4, z: -108 } },
   ],
+  optional: OPTIONAL_01,
   debrief: [
     'Himshikhar was not destroyed. It was switched off, from the inside, by someone holding valid credentials.',
     'The last outgoing packet was addressed to KESTREL. It was sent eleven hours after the team was declared overdue.',

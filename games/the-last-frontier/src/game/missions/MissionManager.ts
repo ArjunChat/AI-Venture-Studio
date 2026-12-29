@@ -1,12 +1,13 @@
 import type { LocationId } from '../../data/world/layout';
-import type { MissionDef, MissionEvent, MissionProgress, ObjectiveDef } from './types';
+import type { MissionDef, MissionEvent, MissionProgress, ObjectiveDef, OptionalDef, OptionalState } from './types';
 
-export interface MissionListener { onObjectiveComplete?(o: ObjectiveDef, next: ObjectiveDef | null): void; onMissionComplete?(m: MissionDef): void }
+export interface MissionListener { onObjectiveComplete?(o: ObjectiveDef, next: ObjectiveDef | null): void; onMissionComplete?(m: MissionDef): void; onOptional?(o: OptionalDef, state: OptionalState): void }
 
 /** Linear, data-driven objective tracker. */
 export class MissionManager {
   index = 0; finished = false;
   readonly discovered = new Set<LocationId>();
+  /** Optional work already finished, and how many plates have been hit. */ readonly optionalDone = new Set<string>(); plates = 0;
   constructor(readonly def: MissionDef, private listener: MissionListener = {}) {}
 
   get current(): ObjectiveDef | null { return this.finished ? null : this.def.objectives[this.index]; }
@@ -18,6 +19,7 @@ export class MissionManager {
 
   handle(e: MissionEvent) {
     if (e.type === 'discover') this.discovered.add(e.location);
+    for (const o of this.openOptional) if (o.goal.type === 'inspect' && e.type === 'inspect' && e.object === o.goal.object) this.finishOptional(o.id);
     const g = this.current?.goal;
     if (!g) return;
     const done =
@@ -29,11 +31,17 @@ export class MissionManager {
   /** Completes a discovery objective that was already satisfied by earlier exploration. */
   private settle() { const c = this.count; if (c && c[0] >= c[1]) this.advance(); }
   private advance() {
-    const o = this.def.objectives[this.index], last = this.index === this.def.objectives.length - 1;
+    const o = this.def.objectives[this.index], last = this.index === this.def.objectives.length - 1, before = this.openOptional.map((x) => x.id);
     if (last) this.finished = true; else this.index++;
     this.listener.onObjectiveComplete?.(o, this.current);
-    if (last) this.listener.onMissionComplete?.(this.def); else this.settle();
+    this.reveal(before); if (last) this.listener.onMissionComplete?.(this.def); else this.settle();
   }
+
+  // --- optional work: tracked beside the main line, never in its way ---
+  optionalState(id: string): OptionalState { const o = this.def.optional?.find((x) => x.id === id); if (!o) return 'hidden'; if (this.optionalDone.has(id)) return 'done'; return this.finished || this.index >= this.def.objectives.findIndex((x) => x.id === o.opensAt) ? 'open' : 'hidden'; }
+  get openOptional(): OptionalDef[] { return (this.def.optional ?? []).filter((o) => this.optionalState(o.id) === 'open'); }
+  finishOptional(id: string) { const o = this.def.optional?.find((x) => x.id === id); if (!o || this.optionalDone.has(id)) return false; this.optionalDone.add(id); this.listener.onOptional?.(o, 'done'); return true; }
+  private reveal(before: string[]) { for (const o of this.openOptional) if (!before.includes(o.id)) this.listener.onOptional?.(o, 'open'); }
 
   serialize(): MissionProgress { return { missionId: this.def.id, index: this.index, finished: this.finished }; }
   restore(p: MissionProgress, discovered: LocationId[]) {

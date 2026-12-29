@@ -19,13 +19,13 @@ export class ThirdPersonCamera {
     const side = Math.max(0, this.physics.sweep(origin, { x: rx, y: 0, z: rz }, CAMERA.tpsShoulder, p.collider) - 0.02);
     this.shoulder = side < this.shoulder ? side : damp(this.shoulder, side, 6, dt);
     this.pivot.set(origin.x + rx * this.shoulder, origin.y, origin.z + rz * this.shoulder);
-    const pitch = Math.min(p.pitch, 1.1), cp = Math.cos(pitch);
+    const pitch = Math.min(p.viewPitch, 1.1), cp = Math.cos(pitch);
     this.dir.set(Math.sin(p.yaw) * cp, -Math.sin(pitch) + 0.08, Math.cos(p.yaw) * cp).normalize();
     const want = CAMERA.tpsDistance + (p.move.sprinting ? 0.45 : 0) - (p.crouched ? 0.3 : 0);
     const free = Math.max(0.12, this.physics.sweep(this.pivot, this.dir, want, p.collider) - 0.04);
     this.dist = free < this.dist ? free : damp(this.dist, free, 5, dt); // pull in at once, ease back out
     out.position.copy(this.pivot).addScaledVector(this.dir, this.dist);
-    out.euler.set(pitch, p.yaw, 0, 'YXZ');
+    out.euler.set(pitch, p.viewYaw, 0, 'YXZ');
     out.boom = this.dist;
   }
 }

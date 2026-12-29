@@ -7,6 +7,7 @@ export class PlayerMovement {
   vx = 0; vy = 0; vz = 0;
   stamina = PLAYER.staminaMax;
   sprinting = false;
+  /** Walking-speed multiplier for whatever is being carried. */ pace = 1;
   private exhausted = false;
   private coyote = 0;
 
@@ -24,10 +25,10 @@ export class PlayerMovement {
     else this.stamina += PLAYER.staminaRegen * dt * (len > 0.1 ? 0.6 : 1);
     this.stamina = clamp(this.stamina, 0, PLAYER.staminaMax);
 
-    const speed = crouched ? PLAYER.crouch : this.sprinting ? PLAYER.sprint : PLAYER.walk;
+    const speed = crouched ? PLAYER.crouch : this.sprinting ? PLAYER.sprint : PLAYER.walk, carried = speed * this.pace;
     const rate = !grounded ? PLAYER.airControl : len > 0.01 ? PLAYER.accel : PLAYER.decel;
-    this.vx = damp(this.vx, wx * speed, rate, dt);
-    this.vz = damp(this.vz, wz * speed, rate, dt);
+    this.vx = damp(this.vx, wx * carried, rate, dt);
+    this.vz = damp(this.vz, wz * carried, rate, dt);
 
     this.coyote = grounded ? 0.12 : Math.max(0, this.coyote - dt);
     let jumped = false;

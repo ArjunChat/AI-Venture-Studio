@@ -3,6 +3,7 @@ import { PROPS, type PropDef } from '../../data/world/props';
 import { mulberry32 } from '../../utils/math';
 import * as THREE from 'three';
 import { StructureBuilder, type ColliderDef, type MatName } from './StructureBuilder';
+import { buildJunction, buildRange, JUNCTION_CLEAR } from './junction';
 import { commsDetails, fobDetails, houseDetails, observationDetails, roadDetails, villageDetails, type Coil } from './details';
 import type { TerrainData } from './terrainData';
 
@@ -299,8 +300,9 @@ function scatter(t: TerrainData) {
 export function buildWorldLayout(t: TerrainData): WorldLayout {
   const b = new StructureBuilder(), wires: Wire[] = [], coils: Coil[] = [], footprints: Footprint[] = [];
   buildFob(b, t, wires, footprints); buildVillage(b, t, footprints, wires); buildComms(b, t, wires, footprints); buildObservation(b, t, footprints); buildClearing(b, t); buildPowerLine(b, t, wires);
-  fobDetails(b, t, t.heightAt(0, 61), coils, wires, footprints); villageDetails(b, t); commsDetails(b, t.heightAt(104, -104), wires); observationDetails(b, t.heightAt(130, 22)); roadDetails(b, t);
-  const { trees, rocks } = scatter(t), colliders = b.colliders;
+  fobDetails(b, t, t.heightAt(0, 61), coils, wires, footprints); villageDetails(b, t); commsDetails(b, t.heightAt(104, -104), wires); observationDetails(b, t.heightAt(130, 22)); roadDetails(b, t); buildRange(b, t.heightAt(0, 61)); buildJunction(b, t, wires);
+  const clear = (o: { x: number; z: number }, extra: number) => !JUNCTION_CLEAR.some((c) => Math.hypot(o.x - c.x, o.z - c.z) < c.r + extra);
+  const all = scatter(t), trees = all.trees.filter((o) => clear(o, 0.4)), rocks = all.rocks.filter((o) => clear(o, 1)), colliders = b.colliders;
   const floorAt = (x: number, z: number) => t.heightAt(x, z) + (Math.abs(x + 20) < 6 && Math.abs(z - 62) < 4.5 ? 0.32 : Math.abs(x - 111) < 5 && Math.abs(z + 106) < 4 ? 0.32 : 0);
   const props = PROPS.map((p) => ({ ...p, gy: floorAt(p.x, p.z) + (p.y ?? 0) }));
   const Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();

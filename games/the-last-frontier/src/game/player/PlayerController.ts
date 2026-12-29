@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CAMERA, PHYSICS, PLAYER } from '../../app/gameConfig';
 import { clamp, damp, dampAngle, wrapAngle } from '../../utils/math';
+import { Vitals } from '../combat/Health';
 import type { PhysicsManager } from '../physics/PhysicsManager';
 import type { TerrainData } from '../world/terrainData';
 import { PlayerMovement } from './PlayerMovement';
@@ -13,13 +14,15 @@ export class PlayerController {
   readonly move = new PlayerMovement();
   readonly collider: RAPIER.Collider;
   yaw = 0; pitch = 0; bodyYaw = 0;
-  health = 100;
+  /** Condition. The HealthSystem registers this object and is the only thing that changes it in play. */ vitals = new Vitals(100);
+  /** Long falls report here. */ onFall: (damage: number) => void = (n) => { this.vitals.health = Math.max(1, this.vitals.health - n); };
+  /** Keep the shoulders towards the view, for aiming. */ squared = false;
+  /** Slow drift of a held aim, added to the view and to every shot. */ driftYaw = 0; driftPitch = 0;
   grounded = false; crouched = false;
   eye: number = PLAYER.eyeStand;
   /** Events raised during the last update. */
   landedAt = 0; jumped = false;
   private airTime = 0;
-  private sinceHurt = 99;
   private readonly body: RAPIER.RigidBody;
   private readonly kcc: RAPIER.KinematicCharacterController;
   private half: number = PLAYER.standHalf;
@@ -36,6 +39,11 @@ export class PlayerController {
     this.kcc.setApplyImpulsesToDynamicBodies(false);
   }
 
+  /** Condition from 0 to 100, whatever the difficulty allows as a maximum. */
+  get health() { return this.vitals.fraction * 100; }
+  set health(v: number) { this.vitals.health = (clamp(v, 0, 100) / 100) * this.vitals.max; }
+  get down() { return this.vitals.down; }
+  get viewYaw() { return this.yaw + this.driftYaw; } get viewPitch() { return this.pitch + this.driftPitch; }
   private get centre() { return this.half + PLAYER.radius; }
 
   teleport(x: number, z: number, y = this.terrain.heightAt(x, z) + 0.05) {
@@ -58,7 +66,7 @@ export class PlayerController {
   }
 
   /** One fixed simulation step. */
-  update(intent: MoveIntent, dt: number) {
+  update(intent: MoveIntent, dt: number, push?: { x: number; z: number }) {
     Object.assign(this.prev, this.pos);
     this.landedAt = 0;
     this.setCrouch(intent.crouch);
@@ -66,7 +74,7 @@ export class PlayerController {
     this.jumped = m.update(intent, this.yaw, this.grounded, this.crouched, dt);
     if (this.jumped) this.kcc.disableSnapToGround(); else if (m.vy <= 0) this.kcc.enableSnapToGround(0.45);
 
-    this.kcc.computeColliderMovement(this.collider, { x: m.vx * dt, y: m.vy * dt, z: m.vz * dt });
+    this.kcc.computeColliderMovement(this.collider, { x: (m.vx + (push?.x ?? 0)) * dt, y: m.vy * dt, z: (m.vz + (push?.z ?? 0)) * dt });
     const d = this.kcc.computedMovement();
     const fall = -m.vy, was = this.grounded;
     this.grounded = this.kcc.computedGrounded() && m.vy <= 0.01;
@@ -79,7 +87,7 @@ export class PlayerController {
     if (this.grounded) {
       if (!was && this.airTime > 0.18) {
         this.landedAt = fall;
-        if (fall > PLAYER.safeFallSpeed) this.hurt((fall - PLAYER.safeFallSpeed) * 7);
+        if (fall > PLAYER.safeFallSpeed) this.onFall((fall - PLAYER.safeFallSpeed) * 7);
       }
       this.airTime = 0;
     } else this.airTime += dt;
@@ -89,14 +97,12 @@ export class PlayerController {
     if (this.pos.y < ground - 0.6) { this.pos.y = ground + 0.05; m.vy = 0; }
 
     this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + this.centre, z: this.pos.z });
-    if (m.horizontalSpeed > 0.4) { // face the way we travel, but back away without turning round
+    if (this.squared) this.bodyYaw = dampAngle(this.bodyYaw, this.yaw, 14, dt);
+    else if (m.horizontalSpeed > 0.4) { // face the way we travel, but back away without turning round
       const dir = Math.atan2(-m.vx, -m.vz), back = m.horizontalSpeed < 3.6 && Math.abs(wrapAngle(dir - this.yaw)) > 2; this.bodyYaw = dampAngle(this.bodyYaw, back ? dir + Math.PI : dir, 11, dt);
     }
-    this.eye = damp(this.eye, this.crouched ? PLAYER.eyeCrouch : PLAYER.eyeStand, 12, dt);
-    this.sinceHurt += dt;
-    if (this.sinceHurt > 6 && this.health < 100) this.health = Math.min(100, this.health + 6 * dt);
+    this.eye = damp(this.eye, this.down ? 0.5 : this.crouched ? PLAYER.eyeCrouch : PLAYER.eyeStand, this.down ? 4 : 12, dt);
   }
-  hurt(n: number) { this.health = Math.max(1, this.health - n); this.sinceHurt = 0; }
   get state(): MoveState { return this.move.state(this.grounded || this.airTime < 0.12, this.crouched); }
   get step() { return PHYSICS.step; }
 }

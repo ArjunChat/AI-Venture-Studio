@@ -8,7 +8,7 @@ export type MatName =
 /** Metres covered by one texture tile. */
 const TILE: Partial<Record<MatName, number>> = { concrete: 3, plaster: 2.6, floor: 3, olive: 2.2, steel: 1.4, corrugated: 2, stone: 2, planks: 1.8, slate: 2.2, canvas: 0.9, hesco: 0.7, sandbag: 0.35, bark: 1.2, net: 3.4, limewash: 2.6, fieldgreen: 2.6, painted_wood: 1.5, weatherboard: 1.6 };
 
-export interface ColliderDef { half: [number, number, number]; pos: [number, number, number]; quat: [number, number, number, number]; tag?: string }
+export interface ColliderDef { half: [number, number, number]; pos: [number, number, number]; quat: [number, number, number, number]; tag?: string; mat?: MatName }
 export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' | 'stone' }
 export interface Opening { x: number; w: number; y?: number; h: number; kind: 'door' | 'window' | 'open' }
 
@@ -66,12 +66,12 @@ export class StructureBuilder {
   box(mat: MatName, size: V3, p: V3, o: Opts = {}) {
     const g = new THREE.BoxGeometry(...size).translate(0, size[1] / 2, 0);
     this.geo(mat, g, p, o); g.dispose();
-    if (o.solid !== false) this.solid(size, p, o.r);
+    if (o.solid !== false) this.solid(size, p, o.r, undefined, mat);
   }
   cyl(mat: MatName, rTop: number, rBot: number, h: number, p: V3, seg = 10, o: Opts = {}) {
     const g = new THREE.CylinderGeometry(rTop, rBot, h, seg).translate(0, h / 2, 0);
     this.geo(mat, g, p, o); g.dispose();
-    if (o.solid) { const r = Math.max(rTop, rBot); this.solid([r * 1.8, h, r * 1.8], p, o.r); }
+    if (o.solid) { const r = Math.max(rTop, rBot); this.solid([r * 1.8, h, r * 1.8], p, o.r, undefined, mat); }
   }
   /** Thin round bar between two local points. */
   bar(mat: MatName, a: V3, c: V3, r: number, seg = 5) {
@@ -79,10 +79,10 @@ export class StructureBuilder {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), e = new THREE.Euler().setFromQuaternion(q);
     this.cyl(mat, r, r, len, a, seg, { r: [e.x, e.y, e.z] });
   }
-  solid(size: V3, p: V3, r: V3 = [0, 0, 0], tag?: string) {
+  solid(size: V3, p: V3, r: V3 = [0, 0, 0], tag?: string, mat?: MatName) {
     const m = this.top.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(1, 1, 1)));
     const pos = new THREE.Vector3(0, size[1] / 2, 0).applyMatrix4(m), q = new THREE.Quaternion().setFromRotationMatrix(m);
-    this.colliders.push({ half: [size[0] / 2, size[1] / 2, size[2] / 2], pos: [pos.x, pos.y, pos.z], quat: [q.x, q.y, q.z, q.w], tag });
+    this.colliders.push({ half: [size[0] / 2, size[1] / 2, size[2] / 2], pos: [pos.x, pos.y, pos.z], quat: [q.x, q.y, q.z, q.w], tag, mat });
   }
   sign(text: string[], w: number, h: number, p: V3, yaw: number, style: SignDef['style'] = 'board') {
     this.signs.push({ text, w, h, style, matrix: this.top.clone().multiply(new THREE.Matrix4().makeRotationY(yaw).setPosition(...p)) });

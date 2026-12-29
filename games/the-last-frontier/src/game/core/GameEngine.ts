@@ -122,7 +122,7 @@ export class GameEngine {
     const s = this.session!, i = s.sim.beginInteraction(); if (!i) return;
     audio.interact(); s.talking = i.target; this.overlay('dialogue');
     s.stage = new ConversationStage(i.target.kind === 'npc' ? s.npcs.get(i.target.id) : null, i.target.label, s.body, displayName(getCharacter(s.sim.characterId)), { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); this.perform(i.lines[0]);
-    useGame.setState({ dialogue: { targetId: i.target.id, title: i.target.label, kind: i.target.kind, lines: i.lines, index: 0 } });
+    useGame.setState({ dialogue: { targetId: i.target.id, title: i.target.label, kind: i.target.kind === 'npc' ? 'npc' : 'object', lines: i.lines, index: 0 } });
   }
 
   private perform(line: DialogueLine) { audio.stopVoice(); if (!VOICE[line.text]?.audio) audio.dialogue(); this.session?.stage?.line(line); }
