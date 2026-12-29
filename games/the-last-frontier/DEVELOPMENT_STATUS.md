@@ -1,13 +1,35 @@
 # Development status
 
-Stage 3, version 0.3.0. The mission's objectives, order and ending are unchanged, all four characters are playable, and older saves still load.
+First-person build, version 0.4.0. The mission's objectives, order and ending are unchanged, all four characters are playable, and saves from version 0.3.0 still load.
+
+## New in the first-person build
+
+What was removed and why is in [docs/FPS_MIGRATION.md](docs/FPS_MIGRATION.md).
+
+### Fully implemented
+
+- **One camera, at the player's eyes.** The third-person camera, its switch, key, HUD hint and rendering work are gone. The camera cannot enter walls, and step motion never turns the aim.
+- **Own hands.** The selected character's arms, sleeves and gloves, in hip, aimed, crouched, sprinting, reloading, switching and inspecting positions, with sway and recoil.
+- **Handling things.** Doors are pushed and pulled, switches pressed, a log is read on a clipboard, binoculars are raised, the relay's handset is held, and orders are given with hand signals.
+- **Four doors** that block the way when shut, open away from the user, wait for people and are remembered in the save.
+- **Conversations** in first person: the view turns to the speaker and leans in. The leaning can be switched off.
+- **Torch**, which makes the player easier to notice.
+- **Character selection:** first-person preview, equipment page and portraits. The full figure is shown in this menu only.
+- **Thresholds.** Every doorway can be walked through. Before this build the relay bunker, the gate house and the open house needed a jump.
+
+### Partially implemented
+
+- **Hand and weapon motion** is calculated in code, not motion-captured. It is smooth, but not a performance.
+- **The rifle scope** narrows the whole view behind a mask. It is not a separate picture inside the scope.
+- **The player's own body** is only a shadow. Looking down shows no legs or feet.
+- **Handling is limited to the mission's objects.** Items cannot be picked up and turned freely, and there is no personal radio.
+- **The torch** casts no shadows.
 
 ## New in Stage 3
 
 ### Fully implemented
 
 - **Weapons.** Varuna R5 assault rifle, Shikhar L2 marksman rifle and Nila P3 sidearm, with a weapon rack, two slots, aiming, recoil, spread, reloading, reserve ammunition and a sling. A practice range in the outpost.
-- **Both cameras.** Own aiming behaviour in first and third person. Switching keeps weapon, rounds, aim and position.
 - **Hits and health.** One system for everyone: hit zones, falloff, incapacitation, recovery, helping companions up, defeat, checkpoint and mission restart. No gore.
 - **Enemies.** Sight, hearing, memory, delayed calls to each other, investigation, cover, retreat and return to duty. Four people who differ in nerve, alertness and aim. They do not flank or coordinate beyond sharing a sighting and limiting who fires. They never know the player's position unless they sensed it.
 - **Staying unseen.** Posture, speed, distance, forest cover and walls all count, and the exact rules are listed in Settings.
@@ -17,7 +39,7 @@ Stage 3, version 0.3.0. The mission's objectives, order and ending are unchanged
 
 ### Partially implemented
 
-- **Weapon handling poses** are calculated in code on top of the walking motion. Hands sit on the weapon, but nobody was motion-captured shooting, reloading, kneeling or falling. The magazine does not travel in the character's hand in third person.
+- **Weapon handling poses** are calculated in code on top of the walking motion. Hands sit on the weapon, but nobody was motion-captured shooting, reloading, kneeling or falling. The magazine does not travel in other people's hands.
 - **Weapon models** are original and built in code. They are detailed enough for this game but are not hero assets.
 - **Weapon sound** is synthesised. Recordings can replace each sound without code changes, see `src/data/audio/sounds.ts`.
 - **Enemy appearance** reuses the existing bodies with different clothing and covered faces.
@@ -31,10 +53,10 @@ Run on 29 December 2026 in a Linux container, Node 22, Chromium with software re
 | `npm run typecheck` | No errors |
 | `npm run lint` | No errors or warnings |
 | `npm run build` | Succeeds |
-| `npm test` | 96 of 96 pass (57 in Stage 2). Includes walking the whole mission as each of the four characters. |
-| `npm run test:e2e` | 23 of 23 pass (16 in Stage 2), against the production build in a real browser with real key presses. |
+| `npm test` | 111 of 111 pass (96 in Stage 3). Includes walking the whole mission as each of the four characters. |
+| `npm run test:e2e` | 27 of 27 pass (23 in Stage 3), against the production build in a real browser with real key presses. |
 
-The browser tests move the player between areas to save time; the unit playthroughs cover the walking. No Stage 1 or Stage 2 test was changed for Stage 3.
+The browser tests move the player between areas to save time; the unit playthroughs cover the walking. Earlier tests that switched the camera or read the third-person view were rewritten for first person, because that feature was removed on purpose. New tests cover the camera, doors, thresholds, conversations, handling and third-person saves.
 
 ## Rendering cost
 
@@ -47,16 +69,16 @@ Measured per frame, including shadows. These are workloads, not frame rates.
 | High | 230 to 640 | 0.67 to 1.36 million |
 | Ultra | 280 to 716 | 0.86 to 1.75 million |
 
-The table above covers the main places in the valley without a fight (measured in Stage 2). In the middle of the junction fight, with four opponents, two companions and continuous fire:
+The table above covers the main places in the valley without a fight (measured in Stage 2, before the first-person change). In the middle of the junction fight, with four opponents, two companions and continuous fire:
 
 | Preset | Draw calls | Triangles |
 | --- | --- | --- |
-| Low | 425 | 1.42 million |
-| Medium | 555 | 1.75 million |
-| High | 622 | 1.96 million |
-| Ultra | 702 | 2.24 million |
+| Low | 419 | 1.34 million |
+| Medium | 548 | 1.65 million |
+| High | 615 | 1.86 million |
+| Ultra | 696 | 2.21 million |
 
-These stay flat during five seconds of firing. Tracers, cases, marks and voices come from fixed pools, and four mission restarts in a row end with the same number of geometries, textures and scene objects. All rules and character updates together took 2.2 to 2.8 ms per simulated step on the test machine's processor.
+That is 1 to 6 percent less than in Stage 3. The numbers barely change during five seconds of firing. Tracers, cases, marks and voices come from fixed pools, and in Stage 3 four mission restarts in a row ended with the same number of geometries, textures and scene objects. All rules and character updates together took about 2.7 ms per simulated step on Low on the test machine's processor.
 
 **Frame rate on a real graphics card has not been measured.** The test machine has none. Turn on Settings > Show frame rate and check the presets on your hardware.
 
@@ -81,7 +103,6 @@ These stay flat during five seconds of firing. Tracers, cases, marks and voices 
 - No voices are recorded. Mouth movement is estimated from the text.
 - There is no captured jump or crouch-walk clip. Those poses are made in code from the standing, crouching and walking motion.
 - Path finding uses a grid over walkable ground. Characters cannot climb or vault. Companions and villagers push doors open on their way; opponents have none in their area.
-- A tree directly behind the player pulls the third-person camera in close.
 - There is one encounter, with four opponents. They do not search buildings or use vehicles.
 - If a companion is following, far behind and has no route at all, they are placed behind the player. This is the only teleport.
 - Large vehicles, tents and buildings are still geometry generated in code with scanned surfaces.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useGame } from '../../store/gameStore';
 
-const TIPS = ['Crouch behind walls and rocks. The camera and your outline both drop.', 'Your stamina returns fastest when you stand still.', 'The power line runs from the outpost all the way to the relay station.', 'Press V at any time to change the camera. You keep your position and heading.', 'Someone still lights a hearth in Sonapani every morning.'];
+const TIPS = ['Crouch behind walls and rocks. You see less, and so do they.', 'Your stamina returns fastest when you stand still.', 'The power line runs from the outpost all the way to the relay station.', 'Look at a door to open it. It swings away from you and waits if someone is in the way.', 'Someone still lights a hearth in Sonapani every morning.'];
 export function LoadingScreen() {
   const { progress, loadingLabel } = useGame(), [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
   return (
