@@ -13,7 +13,7 @@ const notes = async (page: Page) => { await page.keyboard.press('Escape'); await
 
 test('what is found reaches the notes and the duty officer, changes what people say, and is still there after loading', async ({ page, errors }) => {
   await newGame(page, 'Aditya Menon'); await story(page, (s) => { s.mission.restore({ missionId: 'm01_silent_valley', index: 4, finished: false }, ['fob']); });
-  await expect(page.getByTestId('squad')).toBeVisible(); const before = await talk(page, 'signaller'); expect(before).toContain('Stanzin Wangdus');
+  await expect(page.getByTestId('squad')).toBeVisible(); const [bar, lines] = await Promise.all(['squad', 'barks'].map((id) => page.getByTestId(id).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }))); expect(lines[0], 'spoken lines stay clear of the squad').toBeGreaterThanOrEqual(bar[1]); const before = await talk(page, 'signaller'); expect(before).toContain('Stanzin Wangdus');
   await story(page, (s) => { s.story.learn(['calendar', 'spliced_line']); }); await expect(page.getByTestId('optional')).toContainText('Report what you have found');
   const n = await notes(page); await expect(n).toContainText('Task force'); await expect(n.getByRole('listitem')).toHaveCount(await story(page, (s) => s.story.notes().length)); await expect(n.getByTestId(/^standing-/)).toHaveCount(3); await page.getByRole('button', { name: 'Resume' }).click();
   expect(await talk(page, 'officer', /report/i)).toContain('Our convoys, our head counts'); expect(await story(page, (s) => s.story.unreported().length)).toBe(0); await expect(page.getByTestId('optional')).not.toContainText('Report what you have found');

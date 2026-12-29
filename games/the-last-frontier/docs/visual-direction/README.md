@@ -23,6 +23,18 @@ This folder did not exist when Stage 4 began. The six reference images were supp
 6. **People:** always doing something that suits their role and the place.
 7. **View:** first person only, from the player's own eyes.
 
+## What Stage 4 did with it
+
+| Rule | In the game | Reference |
+| --- | --- | --- |
+| Light, colour | Golden hour became a high overcast: paler sun, stronger sky fill, clouded sky. In five views compared with version 0.4.0, average saturation fell by 27 to 37 percent and the red-to-blue ratio moved 4 to 13 percent towards neutral | 1, 2, 5 |
+| Depth | Denser, greyer height haze, so cliffs and tree lines fade in steps | 2, 5 |
+| Kit | A dark "Night" uniform to choose, beside the existing helmet, scarf and flag patch | 1 |
+| People | Everybody at the outpost has places to be and work to do | 1 |
+| Warm lamps against the cold | Existing brazier, floodlights and lamps now stand out more; no new ones were placed | 6 |
+
+Not taken up yet: stumps and roots as cover (3), closer weapon wear (4), backlit foliage (5), a night scene and snow peaks (6). Nobody in the story wears the Night uniform by default.
+
 ## Honest gap to the references
 
 The references are offline-quality renders or games with large asset budgets. This is a browser game with a few hundred draw calls. Characters are good real-time models, not photoreal ones; hands and weapons move by calculation, not capture; vegetation is a mix of geometry and pictures. The rules above can be met. The references' level of detail cannot, without the assets listed in [../ASSETS.md](../ASSETS.md).

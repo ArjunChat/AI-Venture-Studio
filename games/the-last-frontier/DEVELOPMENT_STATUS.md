@@ -75,10 +75,10 @@ Run on 29 December 2026 in a Linux container, Node 22, Chromium with software re
 | `npm run typecheck` | No errors |
 | `npm run lint` | No errors or warnings |
 | `npm run build` | Succeeds |
-| `npm test` | 111 of 111 pass (96 in Stage 3). Includes walking the whole mission as each of the four characters. |
-| `npm run test:e2e` | 27 of 27 pass (23 in Stage 3), against the production build in a real browser with real key presses. |
+| `npm test` | 160 of 160 pass (111 before Stage 4). Includes walking the whole mission as each of the four characters, and loading and finishing 16 saves written by versions 0.1 to 0.4. |
+| `npm run test:e2e` | 29 of 29 pass (27 before Stage 4), against the production build in a real browser with real key presses. |
 
-The browser tests move the player between areas to save time; the unit playthroughs cover the walking. Earlier tests that switched the camera or read the third-person view were rewritten for first person, because that feature was removed on purpose. New tests cover the camera, doors, thresholds, conversations, handling and third-person saves.
+The browser tests move the player between areas to save time; the unit playthroughs cover the walking. Earlier tests that switched the camera or read the third-person view were rewritten for first person, because that feature was removed on purpose. New tests in Stage 4 cover memory, trust, every way through every conversation, residents, squad judgement, enemy fairness, consequences, saves and the first-person rule. Two older tests were adapted: the elder now walks to shelter after a shot, so the aim follows him, and the test of walking routes covers all residents and indoor routes but checks a trunk's width (0.24 m) instead of 0.34 m, because routes now come from the shared path grid.
 
 ## Rendering cost
 
@@ -91,16 +91,18 @@ Measured per frame, including shadows. These are workloads, not frame rates.
 | High | 230 to 640 | 0.67 to 1.36 million |
 | Ultra | 280 to 716 | 0.86 to 1.75 million |
 
-The table above covers the main places in the valley without a fight (measured in Stage 2, before the first-person change). In the middle of the junction fight, with four opponents, two companions and continuous fire:
+The table above covers the main places in the valley without a fight (measured in Stage 2 and not repeated since). In the middle of the junction fight, with four opponents, two companions and continuous fire:
 
 | Preset | Draw calls | Triangles |
 | --- | --- | --- |
-| Low | 419 | 1.34 million |
-| Medium | 548 | 1.65 million |
-| High | 615 | 1.86 million |
-| Ultra | 696 | 2.21 million |
+| Low | 438 | 1.45 million |
+| Medium | 567 | 1.76 million |
+| High | 634 | 1.97 million |
+| Ultra | 714 | 2.32 million |
 
-That is 1 to 6 percent less than in Stage 3. The numbers barely change during five seconds of firing. Tracers, cases, marks and voices come from fixed pools, and in Stage 3 four mission restarts in a row ended with the same number of geometries, textures and scene objects. All rules and character updates together took about 2.7 ms per simulated step on Low on the test machine's processor.
+That is 3 to 5 percent more draw calls and 5 to 8 percent more triangles than in version 0.4.0, in the same scene. Geometry and texture counts stay exactly level during 24 seconds of continuous fire (433 and 153 on Low), so nothing leaks.
+
+The rules alone (people, squad, enemies, story, physics) take about 0.22 ms per step in the outpost and 0.33 ms in the fight; version 0.4.0, measured in the same way on the same machine, takes 0.20 and 0.32 ms. A full update of rules, characters and effects takes about 3 to 4 ms per step on this processor.
 
 **Frame rate on a real graphics card has not been measured.** The test machine has none. Turn on Settings > Show frame rate and check the presets on your hardware.
 

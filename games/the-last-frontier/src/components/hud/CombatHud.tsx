@@ -64,5 +64,5 @@ export function CombatHud() {
     <div className="absolute inset-0 transition-opacity duration-300" style={{ opacity: danger, background: c.down ? 'radial-gradient(circle, rgb(8 9 9 / .55), rgb(5 5 5 / .96))' : 'radial-gradient(ellipse at center, transparent 52%, rgb(94 26 16 / .62))' }} />
     <Reticle />{!overlay && c.hold !== 'none' && c.weapon && <div data-testid="hold" className="text-lift absolute left-1/2 top-[57%] -translate-x-1/2 whitespace-nowrap text-bone/90">{HOLD[c.hold]}</div>}
     {!overlay && <OrderMenu />}
-    <div className={`absolute left-1/2 top-[71%] flex w-[min(46rem,60vw)] -translate-x-1/2 flex-col items-center gap-1.5 text-center ${overlay ? 'invisible' : ''}`} aria-live="polite" data-testid="barks">{c.barks.map((b) => <p key={b.id} className={`enter bg-ink/55 px-3 py-0.5 ${large ? 'text-2xl' : 'text-lg'} leading-snug`}><span className="text-brass">{b.speaker}</span>&ensp;{b.text}</p>)}</div></>;
+    <div className={`absolute left-1/2 top-[71%] flex w-[clamp(18rem,calc(100vw-41rem),46rem)] -translate-x-1/2 flex-col items-center gap-1.5 text-center ${overlay ? 'invisible' : ''}`} aria-live="polite" data-testid="barks">{c.barks.map((b) => <p key={b.id} className={`enter bg-ink/55 px-3 py-0.5 ${large ? 'text-2xl' : 'text-lg'} leading-snug`}><span className="text-brass">{b.speaker}</span>&ensp;{b.text}</p>)}</div></>;
 }
