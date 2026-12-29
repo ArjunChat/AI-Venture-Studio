@@ -47,14 +47,15 @@ function Squad() {
 export { Squad as SquadPanel };
 
 export function WeaponPanel() {
-  const { weapon: w, slots, squad } = useCombat(), b = useSettings((s) => s.bindings) ?? DEFAULT_BINDINGS, low = w && w.rounds <= w.magazine * 0.25;
+  const { weapon: w, slots, squad, menu } = useCombat(), b = useSettings((s) => s.bindings) ?? DEFAULT_BINDINGS, low = w && w.rounds <= w.magazine * 0.25;
+  if (menu) return null; // the order menu takes this corner
   if (!w) return slots && <div className="text-lift mb-4 space-y-1.5 text-right" data-testid="weapon">{(['primary', 'secondary'] as const).map((k) => <div key={k} className="flex items-center justify-end gap-2.5"><Key>{keyName(b[k])}</Key><span>{slots[k].name}</span></div>)}{squad.length > 0 && <div className="flex items-center justify-end gap-2.5"><Key>{keyName(b.command)}</Key><span>Orders</span></div>}</div>;
   return <div className="text-lift mb-4 text-right" data-testid="weapon"><div className="font-display text-xl font-medium leading-none text-bone/90">{w.name}</div><div className="mt-1 flex items-baseline justify-end gap-2 font-display tabular-nums leading-none"><b data-testid="rounds" className={`text-6xl font-semibold ${low ? 'text-rust' : ''}`}>{w.rounds}</b><span data-testid="reserve" className="text-2xl text-bone/75">{w.reserve}</span></div>
     <div className="ml-auto mt-2 h-[4px] w-44 bg-ink/60 ring-1 ring-bone/20"><div className={`h-full origin-right ${w.reload ? 'bg-brass' : low ? 'bg-rust' : 'bg-bone/85'}`} style={{ transform: `scaleX(${w.reload || w.rounds / w.magazine})` }} /></div><div data-testid="weapon-status" className="mt-1 h-5 text-sm text-bone/85">{w.reload ? 'Reloading' : !w.rounds && !w.reserve ? 'No ammunition' : low && w.reserve ? <span>Reload <Key>{keyName(b.reload)}</Key></span> : ''}</div></div>;
 }
 function OrderMenu() {
   const { menu, order } = useCombat(), b = useSettings((s) => s.bindings); if (!menu) return null;
-  return <div role="menu" aria-label="Orders" data-testid="orders" className="enter absolute right-7 top-[30%] w-72 border-r-2 border-brass bg-gradient-to-l from-ink/92 to-ink/55 py-4 pl-6 pr-5"><div className="mb-2 font-display text-2xl font-medium">Orders</div>{ORDERS.map((o, i) => <div role="menuitem" key={o.id} className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 py-1.5"><Key>{i + 1}</Key><div className="leading-tight"><div className={`font-display text-xl ${o.id === order ? 'text-brass' : ''}`}>{o.label}</div><div className="text-sm text-ash">{o.hint}</div></div><span className="font-display text-ash">{keyName(b[ORDER_KEY[o.id]])}</span></div>)}</div>;
+  return <div role="menu" aria-label="Orders" data-testid="orders" className="enter absolute right-7 top-[13%] w-72 border-r-2 border-brass bg-gradient-to-l from-ink/92 to-ink/55 py-4 pl-6 pr-5"><div className="mb-2 font-display text-2xl font-medium">Orders</div>{ORDERS.map((o, i) => <div role="menuitem" key={o.id} className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 py-1.5"><Key>{i + 1}</Key><div className="leading-tight"><div className={`font-display text-xl ${o.id === order ? 'text-brass' : ''}`}>{o.label}</div><div className="text-sm text-ash">{o.hint}</div></div><span className="font-display text-ash">{keyName(b[ORDER_KEY[o.id]])}</span></div>)}</div>;
 }
 /** Everything the HUD adds for combat, drawn around the middle of the screen. */
 export function CombatHud() {
