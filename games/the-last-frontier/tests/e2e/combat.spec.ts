@@ -12,7 +12,7 @@ async function face(page: Page, id: string) {
   for (let i = 0; i < 5; i++) { await page.evaluate((id) => { const e = window.__TLF__.engine, s = e.session.sim, p = s.player, t = s.combat.plates.find((x: any) => x.id === id) ?? s.combat.enemies.get(id).pos, y = t.radius ? t.y : t.y + 1.2, c = e.sm.camera.position; p.yaw = p.bodyYaw = Math.atan2(c.x - t.x, c.z - t.z); p.pitch = Math.atan2(y - c.y, Math.hypot(t.x - c.x, t.z - c.z)); }, id); const f = await page.evaluate(() => window.__TLF__.engine.sm.renderer.info.render.frame as number); await page.waitForFunction((f) => window.__TLF__.engine.sm.renderer.info.render.frame > f + 3, f); }
 }
 
-test('weapons: safe zone, drawing, aiming, firing, reloading, switching and both cameras', async ({ page, errors }) => {
+test('weapons: safe zone, drawing, aiming, firing, reloading, switching and looking the weapon over', async ({ page, errors }) => {
   await newGame(page, 'Aditya Menon'); await at(page, 4); const status = page.getByTestId('weapon');
   // inside the wire nothing fires
   await place(page, 0, 60, 0); await expect(page.getByTestId('squad')).toContainText('Subedar Vikram Rawat'); await page.keyboard.press('Digit1'); await expect(status).toContainText('Varuna R5'); await page.waitForFunction(() => window.__TLF__.engine.session.sim.combat.arsenal.raised === 1);
@@ -20,10 +20,10 @@ test('weapons: safe zone, drawing, aiming, firing, reloading, switching and both
   // on the range
   await place(page, 13.4, 69, -1.5); await face(page, 'plate_near'); await expect(page.getByTestId('crosshair')).toBeVisible(); await hold(page, ['KeyL'], 0.8); await page.keyboard.down('KeyL'); await page.waitForFunction(() => window.__TLF__.engine.session.sim.combat.arsenal.aim > 0.98); await face(page, 'plate_near'); await hold(page, ['KeyJ'], 0.15); await page.keyboard.up('KeyL');
   const shot = await fight(page); expect(shot.rounds).toBeLessThan(30); expect(shot.plates).toBe(1); await expect(page.getByTestId('optional')).toContainText('1/3');
-  // the same weapon, rounds, place and direction in the other view
-  const before = await fight(page); await page.keyboard.press('KeyV'); await page.waitForFunction(() => window.__TLF__.engine.session.cameras.eyeView); const after = await fight(page); expect([after.id, after.rounds, after.reserve, after.active]).toEqual([before.id, before.rounds, before.reserve, before.active]); expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(0.05);
-  await page.waitForFunction(() => window.__TLF__.engine.session.combat.hands.holder.visible); await hold(page, ['KeyJ'], 0.5); const fps = await fight(page); expect(fps.rounds).toBeLessThan(after.rounds);
-  await page.keyboard.press('KeyR'); await expect(page.getByTestId('weapon-status')).toContainText('Reloading'); await page.keyboard.press('KeyV'); await page.waitForFunction(() => window.__TLF__.engine.session.sim.combat.arsenal.weapon.rounds === 30); const full = await fight(page); expect(full.reserve).toBe(90 - (30 - fps.rounds));
+  // the weapon is in the player's own hands, and looking it over changes nothing about it
+  const hands = () => page.evaluate(() => window.__TLF__.engine.session.combat.hands.holder.visible as boolean); expect(await hands()).toBe(true); const before = await fight(page); await page.keyboard.press('KeyV'); await page.waitForFunction(() => window.__TLF__.engine.session.sim.combat.arsenal.inspecting > 0.1); const after = await fight(page); expect([after.id, after.rounds, after.reserve, after.active]).toEqual([before.id, before.rounds, before.reserve, before.active]); expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(0.05);
+  await hold(page, ['KeyJ'], 0.5); const fired = await fight(page); expect(fired.rounds, 'pulling the trigger ends the inspection').toBeLessThan(after.rounds); expect(await page.evaluate(() => window.__TLF__.engine.session.sim.combat.arsenal.inspecting)).toBe(0);
+  await page.keyboard.press('KeyR'); await expect(page.getByTestId('weapon-status')).toContainText('Reloading'); await page.waitForFunction(() => window.__TLF__.engine.session.sim.combat.arsenal.weapon.rounds === 30); const full = await fight(page); expect(full.reserve).toBe(90 - (30 - fired.rounds));
   await page.keyboard.press('Digit2'); await expect(status).toContainText('Nila P3'); await page.waitForFunction(() => window.__TLF__.engine.session.sim.combat.arsenal.raised === 1); await hold(page, ['KeyJ'], 0.6); expect((await fight(page)).rounds, 'one shot for each pull of the trigger').toBe(13);
   await page.keyboard.press('KeyX'); await expect(status).toContainText('Varuna R5'); await expect(status).toContainText('Nila P3'); expect((await fight(page)).active).toBeNull(); expect(errors).toEqual([]);
 });

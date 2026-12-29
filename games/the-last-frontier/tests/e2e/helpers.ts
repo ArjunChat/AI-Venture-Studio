@@ -23,7 +23,7 @@ export async function newGame(page: Page, name: string) {
   await page.getByRole('radio', { name }).click(); await page.getByRole('button', { name: /^Deploy as/ }).click();
   await page.getByRole('button', { name: 'Begin mission' }).click({ timeout: 90_000 }); await expect(page.getByTestId('objective')).toContainText('Enter the forward operating base');
 }
-export const state = (page: Page) => page.evaluate(() => { const e = window.__TLF__.engine, p = e.session.sim.player; return { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, stamina: p.move.stamina, crouched: p.crouched, grounded: p.grounded, ground: e.session.sim.terrain.heightAt(p.pos.x, p.pos.z), mode: e.session.cameras.mode, cam: e.sm.camera.position.toArray() as number[], body: !e.session.cameras.hideBody, played: e.session.sim.playSeconds }; });
+export const state = (page: Page) => page.evaluate(() => { const e = window.__TLF__.engine, p = e.session.sim.player; return { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, stamina: p.move.stamina, crouched: p.crouched, grounded: p.grounded, ground: e.session.sim.terrain.heightAt(p.pos.x, p.pos.z), eye: p.eye, cam: e.sm.camera.position.toArray() as number[], look: e.sm.camera.getWorldDirection(e.sm.camera.position.clone()).toArray() as number[], played: e.session.sim.playSeconds }; });
 /** Holds keys for a stretch of simulated time, whatever the frame rate. */
 export async function hold(page: Page, keys: string[], seconds: number) {
   const until = (await state(page)).played + seconds; for (const k of keys) await page.keyboard.down(k);

@@ -12,6 +12,8 @@ test('preview shows movement, views and expressions for each person', async ({ p
   for (const e of ['Angry', 'Surprised', 'Determined']) { await row(page, 'Expression', e).click(); await expect(row(page, 'Expression', e)).toBeChecked(); }
   const stage = page.locator('#preview-stage'), before = await stage.screenshot(); await stage.focus(); for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
   await expect.poll(async () => (await stage.screenshot()).equals(before)).toBe(false);
+  // the first-person view of the same person: their hands, then a weapon chosen from the equipment list
+  await row(page, 'View', 'First person').click(); await row(page, 'In hand', 'Hands').click(); await expect(row(page, 'In hand', 'Hands')).toBeChecked(); await page.getByRole('tab', { name: 'Equipment' }).click(); await page.getByRole('button', { name: 'Look at Shikhar L2' }).click(); await expect(row(page, 'In hand', 'Marksman rifle')).toBeChecked(); await page.getByRole('tab', { name: 'Profile' }).click(); await row(page, 'View', 'Full').click();
   for (const n of ['Nandita Rao', 'Vikram Rawat']) { await page.getByRole('radio', { name: n }).click(); await ready(page); }
   expect(errors).toEqual([]);
 });

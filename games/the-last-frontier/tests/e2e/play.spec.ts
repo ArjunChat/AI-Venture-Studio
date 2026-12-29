@@ -17,14 +17,13 @@ test('walk, sprint, jump, crouch and mouse look with real input', async ({ page,
   expect(errors).toEqual([]);
 });
 
-test('cameras, collision, map and pause', async ({ page, errors }) => {
+test('first person from the first frame, collision, map and pause', async ({ page, errors }) => {
   await newGame(page, 'Aditya Menon');
-  // Switching camera leaves the player exactly where and how they were.
-  await place(page, 0, 110, 0.4); await expect(page.getByTestId('camera-mode')).toContainText('Third person'); await page.waitForTimeout(1500); const t = await state(page);
-  await page.keyboard.press('KeyV'); await expect(page.getByTestId('camera-mode')).toContainText('First person'); await expect.poll(async () => (await state(page)).body).toBe(false); await page.waitForTimeout(1500);
-  const f = await state(page); for (const k of ['x', 'z', 'yaw', 'pitch'] as const) expect(f[k]).toBeCloseTo(t[k], 2);
-  expect(Math.hypot(f.cam[0] - f.x, f.cam[2] - f.z)).toBeLessThan(0.3); expect(Math.hypot(t.cam[0] - t.x, t.cam[2] - t.z)).toBeGreaterThan(1.5);
-  await page.keyboard.press('KeyV'); await expect.poll(async () => (await state(page)).body).toBe(true);
+  // The camera is the player's eyes, and no key, scroll or stored setting takes it anywhere else.
+  const behindTheEyes = async () => { const s = await state(page); expect(Math.hypot(s.cam[0] - s.x, s.cam[2] - s.z)).toBeLessThan(0.35); expect(Math.abs(s.cam[1] - s.y - s.eye)).toBeLessThan(0.25); expect(s.look[0]).toBeCloseTo(-Math.sin(s.yaw) * Math.cos(s.pitch), 1); expect(s.look[2]).toBeCloseTo(-Math.cos(s.yaw) * Math.cos(s.pitch), 1); return s; };
+  await behindTheEyes(); await expect(page.getByTestId('camera-mode')).toHaveCount(0); await place(page, 0, 110, 0.4); await page.waitForTimeout(600); const t = await behindTheEyes();
+  for (const k of ['KeyV', 'KeyT', 'KeyP', 'KeyO', 'Digit3']) { await page.keyboard.press(k); await behindTheEyes(); } await page.mouse.wheel(0, 900); await page.waitForTimeout(600); const f = await behindTheEyes(); for (const k of ['x', 'z', 'yaw'] as const) expect(f[k]).toBeCloseTo(t[k], 2);
+  expect(await page.evaluate(() => { let shown = 0; window.__TLF__.engine.session.body.root.traverse((o: any) => { if (o.isMesh && o.visible && o.material.colorWrite !== false) shown++; }); return shown; }), 'the player’s own body is never drawn').toBe(0);
 
   // The command block's south wall stops a sprint.
   await place(page, -23, 74, 0); await hold(page, ['KeyW', 'ShiftLeft'], 3); const wall = await state(page); expect(wall.z).toBeGreaterThan(66); expect(wall.z).toBeLessThan(73);
