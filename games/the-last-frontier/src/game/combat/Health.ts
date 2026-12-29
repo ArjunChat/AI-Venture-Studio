@@ -23,6 +23,6 @@ export class HealthSystem {
     if (v.health <= 0) { v.down = true; this.emit({ type: 'down', id, by: info.by ?? null }); return true; }
     return false;
   }
-  revive(id: string, share = 0.45) { const v = this.all.get(id); if (!v?.down) return false; v.down = false; v.health = v.max * share; v.sinceHurt = 0; this.emit({ type: 'up', id }); return true; }
+  revive(id: string, share = 0.45, by: string | null = null) { const v = this.all.get(id); if (!v?.down) return false; v.down = false; v.health = v.max * share; v.sinceHurt = 0; this.emit({ type: 'up', id, by }); return true; }
   update(dt: number) { for (const v of this.all.values()) { v.sinceHurt += dt; if (v.recovery && !v.down && v.health < v.max && v.sinceHurt > v.recovery.delay) v.health = Math.min(v.max, v.health + v.recovery.rate * dt); } }
 }

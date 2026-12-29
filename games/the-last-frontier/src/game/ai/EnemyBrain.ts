@@ -13,7 +13,7 @@ import { Walker, type GroundAt, type Neighbour } from './Walker';
 export type EnemyState = 'idle' | 'patrol' | 'suspicious' | 'investigating' | 'alert' | 'cover' | 'retreating' | 'incapacitated' | 'gone';
 export interface EnemyStop { x: number; z: number; yaw: number; wait: number }
 /** nerve: stays in a losing fight. keen: notices sooner. aim: 1 is average, lower is better. */
-export interface EnemyDef { id: string; name: string; trait: string; post: EnemyStop; route?: EnemyStop[]; weapon: WeaponId; nerve: number; keen: number; aim: number; lines: Partial<Record<'suspicious' | 'nothing' | 'contact' | 'cover' | 'retreat' | 'found' | 'power', string>> }
+export interface EnemyDef { id: string; name: string; trait: string; post: EnemyStop; route?: EnemyStop[]; weapon: WeaponId; nerve: number; keen: number; aim: number; lines: Partial<Record<'suspicious' | 'nothing' | 'contact' | 'cover' | 'retreat' | 'found' | 'power' | 'missing' | 'round', string>> }
 
 /** The parts of the game an enemy may use. It never sees where the player is; it only gets `threats` to test its senses on. */
 export interface EnemyWorld {
@@ -22,6 +22,8 @@ export interface EnemyWorld {
   shoot(by: EnemyBrain, gun: Firearm, at: Vec3, spread: number): void; raise(by: EnemyBrain, about: Vec3): void;
   /** Asks permission to shoot; only a few may do so at once. */ claim(by: EnemyBrain): boolean; release(by: EnemyBrain): void; comrades(): readonly EnemyBrain[];
 }
+/** Seconds without seeing a comrade before calling out, and how far a call carries. */
+const MISSED = 70, EARSHOT = 60;
 const STAND = 1.66, LOW = 1.06, WALK = 1.15, SEARCH = 1.7, RUN = 3.9, FLEE = 4.5;
 
 /** One opponent: senses, memory, a small state machine and aimed fire. Randomness is seeded, so the same events give the same behaviour. */
@@ -32,6 +34,7 @@ export class EnemyBrain implements Body {
   /** Sees its target right now. */ sees = false; aiming = 0; crouching = false; flinch = 0;
   private since = 0; private leg = 0; private wait: number; private readonly rnd: () => number; private look: number | null = null; private face: number | null = null;
   private callIn = -1; private react = 0; private burst = 0; private pause = 0; private spot: CoverSpot | null = null; private peek = 0; private pressure = 0; private wary = 1; private target: Sightable | null = null; private noticed = new Set<string>(); private challenged = false; private moveFor = 0;
+  /** When each of the others was last seen, in seconds of this person's own time. */ private readonly lastSeen = new Map<string, number>(); private clock = 0; private called = -99; private wentRound = false;
 
   constructor(readonly def: EnemyDef, private readonly w: EnemyWorld, readonly vitals: Vitals) {
     const s = def.post, y = w.ground(s.x, s.z, 1e3); this.walk = new Walker(w.nav, w.ground, s.x, y, s.z, s.yaw); this.gun = new Firearm(def.weapon, 1e6);
@@ -74,7 +77,16 @@ export class EnemyBrain implements Body {
     for (const c of this.w.comrades()) if (c.state === 'incapacitated' && c !== this && !this.noticed.has(c.id)) { // finds somebody lying down
       const d = Math.hypot(c.pos.x - this.pos.x, c.pos.z - this.pos.z), ahead = -(c.pos.x - this.pos.x) * Math.sin(this.yaw) - (c.pos.z - this.pos.z) * Math.cos(this.yaw); if (d < 22 && (ahead > 0 || d < 4) && this.w.shots.clear(head, { x: c.pos.x, y: c.pos.y + 0.4, z: c.pos.z })) { this.noticed.add(c.id); if (!this.engaged) { this.awareness = 0.95; this.remember(this.known ?? c.pos, null); this.say('found'); this.to('investigating'); this.w.raise(this, c.pos); } }
     }
-    this.decide();
+    this.roll(dt, head); this.decide();
+  }
+  /** People on watch look out for each other. Somebody not seen for a long time is called; if nobody answers, somebody goes to look. */
+  private roll(dt: number, head: Vec3) {
+    this.clock += dt; if (this.engaged) return; const calm = this.state === 'idle' || this.state === 'patrol';
+    for (const c of this.w.comrades()) { if (c === this) continue; const d = this.walk.distanceTo(c.pos); if (!this.lastSeen.has(c.id) || (c.active && d < 45 && this.w.shots.clear(head, { x: c.pos.x, y: c.pos.y + c.eye * 0.8, z: c.pos.z }))) { this.lastSeen.set(c.id, this.clock); continue; }
+      if (!calm || this.noticed.has(c.id) || this.clock - this.lastSeen.get(c.id)! < MISSED || this.clock - this.called < 25) continue; this.called = this.clock; this.say('missing');
+      if (c.active && d < EARSHOT) { this.lastSeen.set(c.id, this.clock); continue; } // an answer comes back
+      const p = c.def.post; this.noticed.add(c.id); this.awareness = Math.max(this.awareness, 0.7); this.remember({ x: p.x, y: this.pos.y, z: p.z }, null); this.moveFor = 0; this.to('investigating'); return;
+    }
   }
   private decide() {
     const a = this.awareness, calm = this.state === 'idle' || this.state === 'patrol'; if (this.state === 'retreating') return;
@@ -88,7 +100,7 @@ export class EnemyBrain implements Body {
       else if (!this.sees && this.known && this.known.age > 6) { this.moveFor = 0; this.to('investigating'); }
     }
   }
-  private settle() { this.known = null; this.wary = 1.25; this.crouching = false; this.say('nothing'); this.to(this.def.route?.length ? 'patrol' : 'idle'); this.wait = 0; }
+  private settle() { this.known = null; this.wentRound = false; this.wary = 1.25; this.crouching = false; this.say('nothing'); this.to(this.def.route?.length ? 'patrol' : 'idle'); this.wait = 0; }
 
   /** Movement, posture and shooting, every step. */
   update(dt: number, others: readonly Neighbour[]) {
@@ -117,12 +129,17 @@ export class EnemyBrain implements Body {
     if (this.moveFor === 0) { this.moveFor = 1; this.walk.go(k.x, k.z, 1.2); }
     if (this.walk.moving) { this.look = null; return; }
     if (this.look === null) this.look = this.yaw; this.moveFor += dt; this.face = this.look + Math.sin((this.moveFor - 1) * 1.1) * 1.2; // stands and looks around
-    if (this.moveFor > 5 && this.since < this.w.rules.searchFor) { this.moveFor = 1; const a = this.rnd() * 6.28, r = 4 + this.rnd() * 6, p = this.w.nav.nearest(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r, 3); if (p) this.walk.go(p.x, p.z, 0.6); }
+    if (this.moveFor > 5 && this.since < this.w.rules.searchFor) { this.moveFor = 1; const team = this.w.comrades().filter((c) => c.state === 'investigating'), a = ((team.indexOf(this) + this.rnd() * 0.8) / team.length) * 6.28, r = 4 + this.rnd() * 6, p = this.w.nav.nearest(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r, 3); if (p) this.walk.go(p.x, p.z, 0.6); }
     else if (this.since >= this.w.rules.searchFor) { this.awareness = Math.min(this.awareness, 0.15); this.settle(); }
   }
   private fight(dt: number, toward: number | null) {
     const t = this.target, k = this.known; this.face = this.walk.moving && !this.sees ? null : toward; if (!k) { this.settle(); return; }
     if (this.react > 0) { this.react -= dt; if (this.state === 'alert' && this.react > this.w.rules.reaction * 0.5) return; }
+    // while the others hold, one steady person goes round the last known place instead of waiting in front of it
+    if (!this.wentRound && !this.sees && k.age > 3 && this.def.nerve >= 0.65 && this.w.comrades().some((c) => c !== this && c.active && c.engaged)) {
+      this.wentRound = true; const dx = k.x - this.pos.x, dz = k.z - this.pos.z, d = Math.hypot(dx, dz) || 1, s = this.rnd() < 0.5 ? 1 : -1;
+      for (const j of [s, -s]) { const p = this.w.nav.nearest(k.x - (dz / d) * 13 * j, k.z + (dx / d) * 13 * j, 3); if (p && this.walk.go(p.x, p.z, 0.8)) { this.spot = null; this.pause = 3; this.say('round'); if (this.state === 'cover') this.to('alert'); break; } }
+    }
     if (!this.spot && this.pause <= 0 && !this.walk.moving) { // choose cover once, then again when it stops working
       this.spot = findCover(this.w.nav, this.w.shots, this.w.ground, this.pos, k, { taken: this.w.comrades().filter((c) => c !== this && c.active && c.spot).map((c) => c.spot!) }); this.pause = 2.5;
       if (this.spot) { this.walk.go(this.spot.x, this.spot.z, 0.35); this.say('cover'); this.to('cover'); }

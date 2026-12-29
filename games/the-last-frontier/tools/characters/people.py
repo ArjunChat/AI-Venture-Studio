@@ -22,5 +22,8 @@ PEOPLE={
  'elder':dict(tall=1.66,macro=dict(gender=1,age=.90,muscle=.42,weight=.44,proportions=.42,height=.42),race=dict(caucasian=.5,african=.06,asian=.44),
    skin=SK+'old_asian_male',tone=(.72,.60,.50),con=1.25,brow='eyebrow011',hair='short04',beard=.4,moustache=1,grey=.85,
    t={'head/head-age-incr':.7,'head/head-fat-decr':.35,'nose/nose-volume-incr':.3,'nose/nose-point-down':.25,'nose/nose-hump-incr':.3,**B('cheek-volume-decr',.45),**B('cheek-bones-incr',.4),**E('eye-bag-incr',.6),**E('eye-eyefold-down',.6),'mouth/mouth-laugh-lines-in':.7,'neck/neck-double-incr':.2}),
+ 'signaller':dict(tall=1.70,macro=dict(gender=1,age=.40,muscle=.52,weight=.44,proportions=.6,height=.46),race=dict(caucasian=.2,african=.04,asian=.76),
+   skin=SK+'young_asian_male',tone=(.70,.56,.45),con=1.08,brow='eyebrow009',hair='short04',beard=.08,
+   t={'head/head-round':.35,'head/head-oval':.2,**B('cheek-bones-incr',.4),**B('cheek-volume-incr',.25),**E('eye-eyefold-down',.2),**E('eye-height2-decr',.15),'nose/nose-width3-incr':.2,'nose/nose-hump-decr':.2,'nose/nose-scale-vert-decr':.06,'chin/chin-width-incr':.12,'mouth/mouth-lowerlip-volume-incr':.12}),
 }
 HAIR={'bun':'hair01/hair/rehmanpolanski_hair_bun_brown/*.mhclo'}

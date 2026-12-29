@@ -8,7 +8,7 @@ import { partsFor, type Customization } from './Customization';
 /** Looks that belong to the person rather than to the outfit. */
 const LOOK: Record<string, { brow: string; lash: string; hair: string }> = {
   aditya: { brow: '009', lash: '01', hair: 'short02' }, nandita: { brow: '012', lash: '04', hair: 'bun' }, rohan: { brow: '009', lash: '01', hair: 'short04' },
-  vikram: { brow: '011', lash: '01', hair: 'short04' }, sentry: { brow: '009', lash: '01', hair: 'short04' }, elder: { brow: '011', lash: '01', hair: 'short04' },
+  vikram: { brow: '011', lash: '01', hair: 'short04' }, sentry: { brow: '009', lash: '01', hair: 'short04' }, elder: { brow: '011', lash: '01', hair: 'short04' }, signaller: { brow: '009', lash: '01', hair: 'short04' },
 };
 export interface Body { ankle: number; refAnkle: number; leg: number; eye: number; height: number; grey: number }
 const FAR_DROP = new Set(['brows', 'lashes', 'teeth', 'eyes', 'patch', 'mous']);

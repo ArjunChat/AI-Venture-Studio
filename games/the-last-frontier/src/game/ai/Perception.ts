@@ -4,7 +4,7 @@ import type { Vec3 } from '../combat/events';
 
 /** Somebody an enemy might notice. */
 export interface Sightable extends Body { speed: number; crouched: boolean; /** 1 for the player; squad members keep low and count for less. */ profile: number }
-export type NoiseKind = 'steps' | 'shot' | 'shout' | 'power' | 'impact';
+export type NoiseKind = 'steps' | 'shot' | 'shout' | 'power' | 'impact' | 'door';
 export interface Noise { at: Vec3; radius: number; kind: NoiseKind; by: string }
 
 /** One set of rules for every enemy. The help text in the game quotes these, so nothing here is hidden from the player. */

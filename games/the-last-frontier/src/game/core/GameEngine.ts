@@ -127,7 +127,7 @@ export class GameEngine {
   advanceDialogue(choice?: DialogueChoice) {
     const d = useGame.getState().dialogue, s = this.session; if (!d || !s) return;
     const line = d.lines[d.index]; if (line.choices && !choice) return;
-    if (choice?.flag) s.sim.narrative.flags.add(choice.flag);
+    if (choice && s.talking) s.sim.choose(choice, s.talking);
     const lines = choice ? [...d.lines.slice(0, d.index + 1), ...choice.reply, ...d.lines.slice(d.index + 1)] : d.lines;
     if (d.index + 1 < lines.length) { useGame.setState({ dialogue: { ...d, lines, index: d.index + 1 } }); this.perform(lines[d.index + 1]); return; }
     const t = s.talking; audio.stopVoice(); s.stage?.end(); s.stage = null; s.talking = null; s.view.framing = null; s.combat.hands.take(null); useGame.setState({ dialogue: null }); this.overlay(null); if (t) s.sim.endInteraction(t); this.syncMission();
@@ -160,7 +160,7 @@ export class GameEngine {
     useGame.setState({ dialogue: { targetId: i.target.id, title: i.target.label, kind: i.target.kind === 'npc' ? 'npc' : 'object', lines: i.lines, index: 0 } }); this.perform(i.lines[0]);
   }
 
-  private perform(line: DialogueLine) { audio.stopVoice(); if (!VOICE[line.text]?.audio) audio.dialogue(); const s = this.session; s?.stage?.line(line); if (s?.talking?.id === 'relay_console') s.combat.hands.take(line.speaker === displayName(getCharacter(s.sim.characterId)) ? 'mic' : null); } // the console is a radio: speak into it
+  private perform(line: DialogueLine) { audio.stopVoice(); if (!VOICE[line.text]?.audio) audio.dialogue(); const s = this.session; s?.stage?.line(line); if (s?.talking) s.sim.hear(line, s.talking); if (s?.talking?.id === 'relay_console') s.combat.hands.take(line.speaker === displayName(getCharacter(s.sim.characterId)) ? 'mic' : null); } // the console is a radio: speak into it
 
   // --- frame ---------------------------------------------------------------
   private step(dt: number) {

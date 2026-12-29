@@ -48,6 +48,7 @@ export function sanitizeOutfit(id: CharacterId, raw: unknown): Customization {
 /** Kit worn by people who are not playable. */
 export const NPC_OUTFITS: Record<string, Partial<Customization>> = {
   sentry: { ...base, vest: 'assault', headgear: 'turban', facialHair: 'full', knees: 'on', boots: 'black' },
+  signaller: { ...base, vest: 'rig', headgear: 'beanie', comms: 'on', scarf: 'on', gloves: 'half', belt: 'plain', boots: 'black' },
   elder: { ...base, uniform: 'homespun', vest: 'none', belt: 'none', headgear: 'topi', gloves: 'none', scarf: 'on', facialHair: 'moustache' },
 };
 

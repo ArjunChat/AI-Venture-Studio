@@ -17,7 +17,7 @@ export type MissionEvent =
 
 
 /** Side work that never blocks the mission. `opensAt` names the main objective that reveals it. */
-export interface OptionalDef { id: string; title: string; hint: string; opensAt: string; goal: { type: 'inspect'; object: string } | { type: 'plates'; count: number }; marker?: { x: number; z: number } }
+export interface OptionalDef { id: string; title: string; hint: string; opensAt: string; goal: { type: 'inspect'; object: string } | { type: 'plates'; count: number } | { /** Finished by what is said or decided. */ type: 'story' }; marker?: { x: number; z: number } }
 export type OptionalState = 'hidden' | 'open' | 'done';
 
 export interface MissionProgress { missionId: string; index: number; finished: boolean }

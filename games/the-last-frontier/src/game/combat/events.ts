@@ -10,7 +10,7 @@ export type CombatEvent =
   | { type: 'cue'; cue: WeaponCue; weapon: WeaponId }
   | { type: 'hurt'; id: string; amount: number; zone: Zone | null; by: string | null; from: Vec3 | null }
   | { type: 'down'; id: string; by: string | null }
-  | { type: 'up'; id: string }
+  | { type: 'up'; id: string; /** Who helped. Null when they got up alone. */ by: string | null }
   | { type: 'enemy'; id: string; state: string; from: string }
   | { type: 'alarm'; by: string; reached: number }
   | { type: 'order'; order: string; ok: boolean }

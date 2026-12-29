@@ -8,6 +8,7 @@ export class MissionManager {
   index = 0; finished = false;
   readonly discovered = new Set<LocationId>();
   /** Optional work already finished, and how many plates have been hit. */ readonly optionalDone = new Set<string>(); plates = 0;
+  /** The story may hold back optional work until it makes sense. */ gate: (id: string) => boolean = () => true; private readonly shown = new Set<string>();
   constructor(readonly def: MissionDef, private listener: MissionListener = {}) {}
 
   get current(): ObjectiveDef | null { return this.finished ? null : this.def.objectives[this.index]; }
@@ -38,10 +39,13 @@ export class MissionManager {
   }
 
   // --- optional work: tracked beside the main line, never in its way ---
-  optionalState(id: string): OptionalState { const o = this.def.optional?.find((x) => x.id === id); if (!o) return 'hidden'; if (this.optionalDone.has(id)) return 'done'; return this.finished || this.index >= this.def.objectives.findIndex((x) => x.id === o.opensAt) ? 'open' : 'hidden'; }
+  optionalState(id: string): OptionalState { const o = this.def.optional?.find((x) => x.id === id); if (!o) return 'hidden'; if (this.optionalDone.has(id)) return 'done'; if (!this.gate(id)) return 'hidden'; return this.finished || this.index >= this.def.objectives.findIndex((x) => x.id === o.opensAt) ? 'open' : 'hidden'; }
   get openOptional(): OptionalDef[] { return (this.def.optional ?? []).filter((o) => this.optionalState(o.id) === 'open'); }
-  finishOptional(id: string) { const o = this.def.optional?.find((x) => x.id === id); if (!o || this.optionalDone.has(id)) return false; this.optionalDone.add(id); this.listener.onOptional?.(o, 'done'); return true; }
-  private reveal(before: string[]) { for (const o of this.openOptional) if (!before.includes(o.id)) this.listener.onOptional?.(o, 'open'); }
+  finishOptional(id: string) { const o = this.def.optional?.find((x) => x.id === id); if (!o || this.optionalDone.has(id)) return false; this.shown.add(id); this.optionalDone.add(id); this.listener.onOptional?.(o, 'done'); return true; }
+  private reveal(before: string[]) { for (const o of this.openOptional) if (!before.includes(o.id) && !this.shown.has(o.id)) { this.shown.add(o.id); this.listener.onOptional?.(o, 'open'); } }
+  /** Announces work the story has just opened. The first call only takes stock, so a loaded game does not repeat itself. */
+  refresh() { if (this.fresh) { this.fresh = false; for (const o of this.openOptional) this.shown.add(o.id); } else this.reveal([]); }
+  private fresh = true;
 
   serialize(): MissionProgress { return { missionId: this.def.id, index: this.index, finished: this.finished }; }
   restore(p: MissionProgress, discovered: LocationId[]) {

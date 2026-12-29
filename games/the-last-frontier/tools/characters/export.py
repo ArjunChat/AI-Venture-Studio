@@ -58,6 +58,7 @@ def run(id):
         r=R['hair']; fr=np.clip((r['V'][:,2]-hc[2]-.02)/.055,0,1)*np.clip((r['V'][:,1]-hc[1])/.03,0,1); r['V']=r['V']+np.stack([0*fr,-.013*fr,.0045*fr],1); hn=vnormals(r['V'],r['Q']); parts['hair_a']=compact(r['V']+hn*.0022,dict(N=hn,W=r['W']),r['Q'])
     G=dict(vest_command=lambda:vest_command(f),vest_assault=lambda:vest_assault(f),vest_rig=lambda:vest_rig(f),pack_patrol=lambda:pack(f,'patrol',.050),pack_radio=lambda:pack(f,'radio',.050),pack_day=lambda:pack(f,'day',.050),belt=lambda:belt(f,False),belt_kit=lambda:belt(f),helmet=lambda:helmet(f),cap=lambda:cap(f),beanie=lambda:beanie(f),headset=lambda:headset(f),scarf=lambda:scarf(f),knees=lambda:kneepads(f),shafts=lambda:sh,gloves_full=lambda:gloves(f,True),gloves_half=lambda:gloves(f,False),patch=lambda:patch(f))
     if id=='sentry': G={k:G[k] for k in('vest_assault','belt_kit','shafts','gloves_half','patch','scarf','knees')}|dict(turban=lambda:turban(f))
+    if id=='signaller': G={k:G[k] for k in('vest_rig','belt','shafts','gloves_half','patch','scarf','beanie','cap','headset')}
     if id=='elder': G=dict(topi=lambda:topi(f),scarf=lambda:scarf(f),shafts=lambda:sh)
     gear={k:v() for k,v in G.items()}; ut=dict(V=V,N=uN,tri=tri(u['Q'])); hd=dict(V=b['V'],N=bN,tri=tri(Qh))
     ao([v for v in gear.values()],[ut,hd],20); parts.update(gear)

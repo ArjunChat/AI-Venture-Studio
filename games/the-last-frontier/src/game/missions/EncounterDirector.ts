@@ -18,6 +18,7 @@ export interface DirectorDeps { combat: CombatSystem; mission: MissionManager; n
 
 /** Places Mission 01's optional work into the general combat system: the range, the squad joining, and the junction with its outcomes. */
 export class EncounterDirector {
+  /** Told when a companion has looked at something on the player's behalf. */ onErrand: (target: string) => void = () => undefined;
   private readonly hit = new Set<string>(); private readonly revive = new Map<string, InteractTarget>(); private calm = 0; private saidDown = false;
   /** Set for one step when the game should keep a restart point. */ checkpoint = false;
   constructor(private readonly d: DirectorDeps) {
@@ -50,7 +51,7 @@ export class EncounterDirector {
     this.calm = c.contact ? 0 : this.calm + dt; if (this.saidDown && this.calm > 5) { this.saidDown = false; const s = c.squad.members.find((x) => !x.down); if (s) this.bark(s.name, DOWN_BARK); }
     for (const s of c.squad.members) { const t = this.revive.get(s.id)!, n = this.d.people.get(s.id)!; t.disabled = !s.down; t.label = s.name; t.x = s.pos.x; t.y = s.pos.y; t.z = s.pos.z; n.target.disabled = s.down || c.contact || s.speed > 0.3 || s.order !== 'follow'; if (s.down && this.calm > 10 && s.waiting > 12) this.raise(s.id); }
   }
-  private raise(id: string) { if (this.d.combat.health.revive(id)) this.d.combat.squad.get(id)?.say('up'); }
+  raise(id: string, by: string | null = null) { if (this.d.combat.health.revive(id, by ? 0.45 : 0.3, by)) this.d.combat.squad.get(id)?.say('up'); }
   private on(e: CombatEvent) {
     const { combat: c, mission: m } = this.d;
     if (e.type === 'plate') { if (m.optionalState('range') === 'open' && !this.hit.has(e.id)) { this.hit.add(e.id); m.plates = this.hit.size; if (this.hit.size >= RANGE.plates.length) m.finishOptional('range'); } }
@@ -63,7 +64,7 @@ export class EncounterDirector {
     const c = this.d.combat;
     if (target === 'weapon_rack') { c.arsenal.refill(); return 'loadout'; }
     if (target === 'junction_crate') { if (!c.arsenal.refill()) return null; c.emit({ type: 'notice', kind: 'info', title: 'Ammunition', text: 'Magazines filled from their stores.' }); return 'done'; }
-    if (target.startsWith('revive_')) { this.raise(target.slice(7)); return 'done'; }
+    if (target.startsWith('revive_')) { this.raise(target.slice(7), 'player'); return 'done'; }
     if (target === 'junction_generator') return this.cutPower() ? 'done' : null;
     return null;
   }
@@ -71,7 +72,7 @@ export class EncounterDirector {
   /** A companion carries out an errand. */
   delegated(target: string, by: string) {
     const m = this.d.combat.squad.get(by)!; if (target === 'junction_generator') { this.cutPower(); return; }
-    if (this.d.combat.contact) { m.say('cannot'); return; } this.d.mission.handle({ type: 'inspect', object: target }); this.bark(m.name, 'Copied. Dates, plate numbers, our own radio times. Somebody is keeping a diary of us.');
+    if (this.d.combat.contact) { m.say('cannot'); return; } this.d.mission.handle({ type: 'inspect', object: target }); this.onErrand(target); this.bark(m.name, 'Copied. Dates, plate numbers, our own radio times. Somebody is keeping a diary of us.');
   }
   /** Turns a line of sight into an order. */
   order(id: OrderId, from: Vec3, d: Vec3): boolean {
