@@ -1,6 +1,6 @@
 # Development status
 
-Campaign progression build, version 0.6.0. Mission 01 keeps its terrain, objectives, order, dialogue and ending. All four characters are playable, the game is first person only, and older saves still load. **Mission 01 is still the only mission.**
+Campaign progression build, version 0.6.1. Mission 01 keeps its terrain, objectives, order, dialogue and ending. All four characters are playable, the game is first person only, and older saves still load. **Mission 01 is still the only mission.**
 
 ## New in Stage 5, step 5.2: progression
 

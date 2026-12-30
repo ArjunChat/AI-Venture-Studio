@@ -31,3 +31,10 @@ export async function loadLayerStrip(path: string, layers: number, size: number,
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true; return t;
 }
+
+/** Frees the graphics memory of every model and picture kept for sharing. They stay ready in main memory, and go back to the graphics card when they are next drawn. */
+export async function releaseShared() {
+  const models = await Promise.allSettled(gltfs.values()), pictures = await Promise.allSettled(textures.values());
+  for (const g of models) if (g.status === 'fulfilled') g.value.scene.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); for (const m of [o.material].flat() as THREE.Material[]) for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose(); });
+  for (const t of pictures) if (t.status === 'fulfilled') t.value.dispose();
+}

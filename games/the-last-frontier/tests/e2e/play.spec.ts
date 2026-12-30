@@ -21,7 +21,7 @@ test('first person from the first frame, collision, map and pause', async ({ pag
   await newGame(page, 'Aditya Menon');
   // The camera is the player's eyes, and no key, scroll or stored setting takes it anywhere else.
   const behindTheEyes = async () => { const s = await state(page); expect(Math.hypot(s.cam[0] - s.x, s.cam[2] - s.z)).toBeLessThan(0.35); expect(Math.abs(s.cam[1] - s.y - s.eye)).toBeLessThan(0.25); expect(s.look[0]).toBeCloseTo(-Math.sin(s.yaw) * Math.cos(s.pitch), 1); expect(s.look[2]).toBeCloseTo(-Math.cos(s.yaw) * Math.cos(s.pitch), 1); return s; };
-  await behindTheEyes(); await expect(page.getByTestId('camera-mode')).toHaveCount(0); await place(page, 0, 110, 0.4); await page.waitForTimeout(600); const t = await behindTheEyes();
+  await behindTheEyes(); await expect(page.getByTestId('camera-mode')).toHaveCount(0); await place(page, 1, 130, 0.4); /* open road, away from the moments that lead the eyes */ await page.waitForTimeout(600); const t = await behindTheEyes();
   for (const k of ['KeyV', 'KeyT', 'KeyP', 'KeyO', 'Digit3']) { await page.keyboard.press(k); await behindTheEyes(); } await page.mouse.wheel(0, 900); await page.waitForTimeout(600); const f = await behindTheEyes(); for (const k of ['x', 'z', 'yaw'] as const) expect(f[k]).toBeCloseTo(t[k], 2);
   expect(await page.evaluate(() => { let shown = 0; window.__TLF__.engine.session.body.root.traverse((o: any) => { if (o.isMesh && o.visible && o.material.colorWrite !== false) shown++; }); return shown; }), 'the player’s own body is never drawn').toBe(0);
 

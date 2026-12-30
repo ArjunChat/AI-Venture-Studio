@@ -49,6 +49,8 @@ export class CombatPresenter {
     for (const f of made) { f.body.fallTo = f.brain.id.length % 2 ? 1 : -1; this.d.scene.add(f.body.root); this.foes.push(f); } this.loading = false;
   }
 
+  /** What it has put into the scene. */ get roots(): THREE.Object3D[] { return [this.fx.group, this.hands.holder, ...this.foes.map((f) => f.body.root)]; }
+
   // --- after each step of the rules -----------------------------------------
   step() { for (const e of this.d.sim.combat.events) this.on(e); if (!this.foes.length && this.d.sim.combat.enemies.list.length) void this.populate(); }
   private armed(id: string) { return this.squad.get(id) ?? this.foes.find((f) => f.brain.id === id)?.arms; }

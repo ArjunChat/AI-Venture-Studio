@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { releaseShared } from './assets';
 import type { DialogueChoice, DialogueLine } from '../../data/dialogue/mission01';
 import type { Vec2 } from '../../data/world/layout';
 import { VOICE } from '../../data/dialogue/voice';
@@ -75,7 +76,7 @@ export class GameEngine {
   /** Replaces the world with another place. The old one leaves the graphics card first, so two levels are never held at once. */
   private async enterLevel({ level: def, dress }: MissionPackage, report: (progress: number, label: string) => void) {
     const was = this.world.level.def; const same = was.id === def.id && this.world.dress === dress; if (same && this.standing) return;
-    if (!same || this.begun) { const s = useSettings.getState(); this.world.dispose(); forgetLevel(was); this.standing = false; this.world = new WorldManager(levelOf(def), s.quality, s.shadows, dress); this.sm.scene.add(this.world.group); }
+    if (!same || this.begun) { const s = useSettings.getState(); this.world.dispose(); if (!same) await releaseShared(); forgetLevel(was); this.standing = false; this.world = new WorldManager(levelOf(def), s.quality, s.shadows, dress); this.sm.scene.add(this.world.group); }
     this.begun = true; await this.world.load(this.sm.renderer, this.sm.scene, report); this.standing = true;
   }
 
@@ -117,7 +118,7 @@ export class GameEngine {
       const combat = await CombatPresenter.create({ sim, view, camera: this.sm.camera, scene: this.sm.scene, body, npcs, soft: this.world.weather.soft, glow: this.world.weather.glow, detail }, c.model); if (this.disposed) { combat.dispose(); sim.dispose(); return; }
       this.session = { sim, combat, lost: 0, wantCheckpoint: false, view, body, npcs, talking: null, stage: null, focus: { at: new THREE.Vector3(), fov: 50, lean: 0, near: 1 }, lastYaw: sim.player.bodyYaw, landed: 0, saveIn: 30, said: null, voice: null, free: null };
       view.update(sim.player, 1, 0.016, useSettings.getState().fov, 0); this.world.vegetation.update(this.sm.camera.position, 0, true);
-      useGame.setState({ progress: 0.85, loadingLabel: 'Compiling materials' }); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera);
+      useGame.setState({ progress: 0.85, loadingLabel: 'Compiling materials' }); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera); if (this.disposed) return; this.sm.warm([body.root, npcs.group, ...combat.roots]);
       this.syncMission(); this.publish(); this.input.clear(); this.input.takeLook();
       useGame.setState({ scene: null, phase: 'playing', missionId: sim.pkg.def.id, characterId, replaying: replay, dialogue: null, toasts: [] }); this.overlay(opening ? 'intro' : null);
       if (opening) { const g = sim.serialize(); await saveManager.begin(g, from); this.keep(g); }
