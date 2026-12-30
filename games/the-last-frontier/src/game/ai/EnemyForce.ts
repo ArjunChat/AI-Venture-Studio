@@ -1,3 +1,4 @@
+import type { Point } from './NavGrid';
 import type { Difficulty } from '../../data/combat/difficulty';
 import type { CombatEvent, Vec3 } from '../combat/events';
 import type { HealthSystem } from '../combat/Health';
@@ -21,7 +22,7 @@ export class EnemyForce {
       release: (e: EnemyBrain) => { this.shooters.delete(e); }, comrades: () => this.list,
     });
   }
-  spawn(defs: readonly EnemyDef[], saved: EnemySave = {}) { for (const d of defs) { if (this.list.some((e) => e.id === d.id)) continue; const e = new EnemyBrain(d, this.world, this.health.add(d.id, this.world.rules.enemyHealth)); if (saved[d.id]) e.settleAs(saved[d.id]); this.list.push(e); this.due.push(0); } }
+  /** Those who give up make for `exit`. */ spawn(defs: readonly EnemyDef[], exit: Point, saved: EnemySave = {}) { for (const d of defs) { if (this.list.some((e) => e.id === d.id)) continue; const e = new EnemyBrain(d, exit, this.world, this.health.add(d.id, this.world.rules.enemyHealth)); if (saved[d.id]) e.settleAs(saved[d.id]); this.list.push(e); this.due.push(0); } }
   clear() { for (const e of this.list) this.health.remove(e.id); this.list.length = 0; this.due.length = 0; this.shooters.clear(); }
   get(id: string) { return this.list.find((e) => e.id === id); }
   get active() { return this.list.filter((e) => e.active); }

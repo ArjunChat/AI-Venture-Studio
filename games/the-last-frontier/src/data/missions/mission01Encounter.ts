@@ -1,18 +1,16 @@
 import type { EnemyDef } from '../../game/ai/EnemyBrain';
-import type { CharacterId } from '../../game/characters/CharacterData';
+import type { EncounterDef, RangeDef } from '../../game/missions/MissionPackage';
 import type { OptionalDef } from '../../game/missions/types';
 
 /** Practice range inside the outpost: firing point, the box it may be used from, and the plates. */
-export const RANGE = { x: 13.4, z: 69, box: { x0: 10.5, x1: 16.6, z0: 66.6, z1: 71.6 }, plates: [{ id: 'plate_near', x: 24, z: 70.6 }, { id: 'plate_mid', x: 29.5, z: 67.6 }, { id: 'plate_far', x: 34.6, z: 69.6 }], radius: 0.24, height: 1.35 };
+export const RANGE: RangeDef & { x: number; z: number } = { x: 13.4, z: 69, optional: 'range', event: 'plates_done', watched: ['sentry', 'squad', 'fourth'], box: { x0: 10.5, x1: 16.6, z0: 66.6, z1: 71.6 }, plates: [{ id: 'plate_near', x: 24, z: 70.6 }, { id: 'plate_mid', x: 29.5, z: 67.6 }, { id: 'plate_far', x: 34.6, z: 69.6 }], radius: 0.24, height: 1.35 };
 /** Weapons stay on safe inside the wire, apart from the range. */
 export const SAFE_ZONE = { x: 0, z: 61, hx: 41, hz: 37 };
-export const JUNCTION = { x: 58, z: -44, /** The squad describes what it sees at this distance. */ notice: 66, exit: { x: 98, z: -26 } };
-/** Objectives a companion can be sent to deal with. */
-export const DELEGABLE = ['junction_generator', 'junction_ledger'];
+const JUNCTION_AT = { x: 58, z: -44 };
 
 export const OPTIONAL_01: OptionalDef[] = [
   { id: 'range', title: 'Check your weapons on the range', hint: 'Draw a weapon at the firing point, aim, and hit all three plates.', opensAt: 'speak_squad', goal: { type: 'plates', count: 3 }, marker: { x: RANGE.x, z: RANGE.z } },
-  { id: 'junction', title: 'Find out who is using the uncharted line', hint: 'Somebody is working in the open forest south of the relay road. Watch first. You can go round, go quietly or go in.', opensAt: 'locate_comms', goal: { type: 'inspect', object: 'junction_ledger' }, marker: { x: JUNCTION.x, z: JUNCTION.z } },
+  { id: 'junction', title: 'Find out who is using the uncharted line', hint: 'Somebody is working in the open forest south of the relay road. Watch first. You can go round, go quietly or go in.', opensAt: 'locate_comms', goal: { type: 'inspect', object: 'junction_ledger' }, marker: JUNCTION_AT },
   { id: 'word', title: 'Find out where the people of Sonapani went', hint: 'You gave Dhanraj Negi your word. The men who took his neighbours keep careful records.', opensAt: 'explore', goal: { type: 'story' } },
   { id: 'word_home', title: 'Tell Dhanraj Negi', hint: 'Forty-one people, alive, at the old school in Devgarh. He is waiting by his hearth in Sonapani.', opensAt: 'explore', goal: { type: 'story' }, marker: { x: -51.5, z: -38.5 } },
   { id: 'report', title: 'Report what you have found', hint: 'The duty officer can put your finds next to what is already known. What you hold back will be noticed.', opensAt: 'explore', goal: { type: 'story' }, marker: { x: -10.5, z: 64.5 } },
@@ -31,18 +29,23 @@ export const JUNCTION_CREW: EnemyDef[] = [
     lines: { suspicious: 'Hm.', nothing: 'Nothing.', contact: 'There!', cover: 'Moving.', retreat: 'Not worth it.', found: 'One of ours is down.', power: 'Go and look at it, somebody.', missing: 'Oi. Still alive over there?', round: 'Going round.' } },
 ];
 
-/** Said on first sight of the junction, so the player knows what is there and what the choices are. */
-export const JUNCTION_BRIEF: Record<CharacterId, string> = {
-  aditya: 'Four people, two rifles that I can see. We do not have to fight them. The relay road goes round.',
-  nandita: 'Four of them, and a cable that is on none of my maps. There will be a log. I would rather read it than shoot over it.',
-  rohan: 'Four men in our uniforms. Clean boots, all of them. Do we go in, or do we go round?',
-  vikram: 'Look at the boots. Clean. Those are the men the old one spoke about. Watch them walk before you decide anything.',
+export const JUNCTION: EncounterDef = {
+  id: 'junction', ...JUNCTION_AT, notice: 66, exit: { x: 98, z: -26 }, crew: JUNCTION_CREW,
+  /** Said on first sight, so the player knows what is there and what the choices are. */
+  brief: {
+    aditya: 'Four people, two rifles that I can see. We do not have to fight them. The relay road goes round.',
+    nandita: 'Four of them, and a cable that is on none of my maps. There will be a log. I would rather read it than shoot over it.',
+    rohan: 'Four men in our uniforms. Clean boots, all of them. Do we go in, or do we go round?',
+    vikram: 'Look at the boots. Clean. Those are the men the old one spoke about. Watch them walk before you decide anything.',
+  },
+  hint: 'Crouch and stay in the trees to keep out of sight. Switching off their generator draws one of them away. Leaving them alone is allowed.',
+  outcomes: {
+    unseen: { title: 'Nobody knew you were there', text: 'The list was copied and put back. The men at the junction are still guarding it.' },
+    seen: { title: 'Taken under their noses', text: 'They know somebody has read the list. No shot was fired at them.' },
+    fought: { title: 'The junction was taken by force', text: 'The men who were hurt will live. Whoever pays them knows by now.' },
+  },
+  downed: 'He is breathing. Tie the arm, leave him for the column.',
+  power: { object: 'junction_generator', place: 'generator' }, stores: { object: 'junction_crate', text: 'Magazines filled from their stores.' },
+  errands: { junction_ledger: 'Copied. Dates, plate numbers, our own radio times. Somebody is keeping a diary of us.' },
+  record: { decision: 'junction', place: 'junction', events: { unseen: 'crew_unseen', seen: 'crew_seen', fought: 'crew_fought', passed: 'crew_passed' } },
 };
-export const JUNCTION_HINT = 'Crouch and stay in the trees to keep out of sight. Switching off their generator draws one of them away. Leaving them alone is allowed.';
-export type Outcome = 'unseen' | 'seen' | 'fought';
-export const OUTCOMES: Record<Outcome, { title: string; text: string }> = {
-  unseen: { title: 'Nobody knew you were there', text: 'The list was copied and put back. The men at the junction are still guarding it.' },
-  seen: { title: 'Taken under their noses', text: 'They know somebody has read the list. No shot was fired at them.' },
-  fought: { title: 'The junction was taken by force', text: 'The men who were hurt will live. Whoever pays them knows by now.' },
-};
-export const DOWN_BARK = 'He is breathing. Tie the arm, leave him for the column.';

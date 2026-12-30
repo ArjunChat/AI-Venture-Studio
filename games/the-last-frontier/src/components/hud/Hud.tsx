@@ -1,4 +1,4 @@
-import { MISSION_01 } from '../../data/missions/mission01';
+import { useMission } from '../../app/mission';
 import { getCharacter } from '../../game/characters/CharacterData';
 import { useGame } from '../../store/gameStore';
 import { usePlayer } from '../../store/playerStore';
@@ -12,8 +12,8 @@ const CARDINAL: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE',
 const wrap = (d: number) => ((d + 540) % 360) - 180;
 
 function Compass() {
-  const { yaw, x, z } = usePlayer(), { objectiveIndex, finished } = useGame(), contacts = useCombat((c) => c.contacts), optional = useCombat((c) => c.optional), heading = ((-yaw * 180) / Math.PI + 360) % 360, W = 380, PX = W / 110;
-  const m = finished ? undefined : MISSION_01.objectives[objectiveIndex].marker, dist = m && Math.hypot(m.x - x, m.z - z), off = m && wrap((Math.atan2(m.x - x, -(m.z - z)) * 180) / Math.PI - heading);
+  const def = useMission(), { yaw, x, z } = usePlayer(), { objectiveIndex, finished } = useGame(), contacts = useCombat((c) => c.contacts), optional = useCombat((c) => c.optional), heading = ((-yaw * 180) / Math.PI + 360) % 360, W = 380, PX = W / 110;
+  const m = finished ? undefined : def.objectives[objectiveIndex].marker, dist = m && Math.hypot(m.x - x, m.z - z), off = m && wrap((Math.atan2(m.x - x, -(m.z - z)) * 180) / Math.PI - heading);
   return (
     <div className="absolute left-1/2 top-5 -translate-x-1/2 text-center" aria-label={`Heading ${Math.round(heading)} degrees`}>
       <svg width={W} height={52} viewBox={`${-W / 2} 0 ${W} 52`} className="max-w-[46vw]" style={{ maskImage: 'linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)' }}>
@@ -36,13 +36,13 @@ function Optional() { const list = useCombat((c) => c.optional), x = usePlayer((
 const Glasses = () => <svg data-testid="glasses" aria-hidden className="fade absolute inset-0 h-full w-full" viewBox="-160 -90 320 180" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="barrel"><stop offset=".9" stopColor="#fff" /><stop offset="1" stopColor="#000" /></radialGradient><mask id="barrels"><rect x="-400" y="-400" width="800" height="800" fill="#000" /><circle cx="-38" r="76" fill="url(#barrel)" style={{ mixBlendMode: 'lighten' }} /><circle cx="38" r="76" fill="url(#barrel)" style={{ mixBlendMode: 'lighten' }} /></mask><mask id="outside"><rect x="-400" y="-400" width="800" height="800" fill="#fff" /><g style={{ mixBlendMode: 'multiply' }}><rect x="-400" y="-400" width="800" height="800" fill="#fff" /></g><circle cx="-38" r="74" fill="#000" /><circle cx="38" r="74" fill="#000" /></mask></defs><rect x="-400" y="-400" width="800" height="800" fill="#040505" mask="url(#outside)" /><g stroke="#0b0d0c" strokeWidth=".35" opacity=".7"><path d="M-6 0H6M0 -4V4" />{[-24, -16, -8, 8, 16, 24].map((x) => <path key={x} d={`M${x} -1.5V1.5`} />)}</g></svg>;
 
 export function Hud() {
-  const s = useSettings(), armed = useCombat((c) => c.weapon !== null), scoped = useCombat((c) => c.scoped), side = { opacity: s.hudOpacity, transform: `scale(${s.hudScale})` }, p = usePlayer(), g = useGame(), showFps = s.showFps, c = getCharacter(g.characterId), o = MISSION_01.objectives[g.objectiveIndex], talking = g.overlay === 'dialogue', quiet = g.overlay !== null && !talking;
+  const def = useMission(), s = useSettings(), armed = useCombat((c) => c.weapon !== null), scoped = useCombat((c) => c.scoped), side = { opacity: s.hudOpacity, transform: `scale(${s.hudScale})` }, p = usePlayer(), g = useGame(), showFps = s.showFps, c = getCharacter(g.characterId), o = def.objectives[g.objectiveIndex], talking = g.overlay === 'dialogue', quiet = g.overlay !== null && !talking;
   return (
     <div className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`} data-testid="hud">
       {p.glasses && <Glasses />}
       <CombatHud />
       <Compass />
-      <div className={`text-lift absolute left-7 top-6 max-w-[21rem] origin-top-left ${scoped ? 'invisible' : ''}`} style={side}><div className="text-sm text-bone/80">{MISSION_01.title}</div>
+      <div className={`text-lift absolute left-7 top-6 max-w-[21rem] origin-top-left ${scoped ? 'invisible' : ''}`} style={side}><div className="text-sm text-bone/80">{def.title}</div>
         <div data-testid="objective" className="mt-1 border-l-2 border-brass pl-3"><div className="font-display text-[1.55rem] font-medium leading-tight">{g.finished ? 'Mission complete' : o.title}{!g.finished && g.objectiveCount && <span className="text-brass"> {g.objectiveCount[0]}/{g.objectiveCount[1]}</span>}</div><div className="mt-1 text-[.95rem] leading-snug text-bone/85">{g.finished ? 'The valley is open. Explore freely.' : g.hint || o.hint}</div></div>{!talking && <Optional />}</div>
       <div className="text-lift absolute right-7 top-6 text-right"><div data-testid="location" className="font-display text-2xl font-medium leading-tight">{p.location}</div><div className="text-sm tabular-nums text-bone/80">Elevation {Math.round(3180 + p.y)} m</div>{showFps && <div className="text-sm tabular-nums text-bone/80">{p.fps} fps</div>}</div>
       <div className="absolute right-7 top-28 flex w-80 flex-col gap-2.5" aria-live="polite">{g.toasts.map((t) => <div key={t.id} className={`enter border-r-2 bg-gradient-to-l from-ink/85 to-ink/0 py-2 pr-4 text-right ${t.kind === 'info' ? 'border-bone/50' : 'border-brass'}`}><div className="text-sm text-ash">{t.title}</div><div className="font-display text-xl font-medium leading-tight">{t.text}</div></div>)}</div>

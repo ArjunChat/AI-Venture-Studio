@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { engine } from '../../app/engineRef';
-import { MISSION_01 } from '../../data/missions/mission01';
+import { useMission } from '../../app/mission';
 import { renderMapCanvas, toMap } from '../../game/map/MapManager';
 import type { Level } from '../../game/world/Level';
 import { clamp } from '../../utils/math';
@@ -12,14 +12,14 @@ import { MenuButton } from '../ui/controls';
 let drawn: { of: Level; chart: HTMLCanvasElement } | null = null; // a level never changes, so its chart is drawn once
 const chartOf = (of: Level) => (drawn?.of === of ? drawn : (drawn = { of, chart: renderMapCanvas(of) })).chart;
 export function MapScreen() {
-  const level = engine().session!.sim.level, span = level.def.world.size, p = usePlayer(), g = useGame(), combat = useCombat(), host = useRef<HTMLDivElement>(null), holder = useRef<HTMLDivElement>(null), drag = useRef(false);
+  const def = useMission(), level = engine().session!.sim.level, span = level.def.world.size, p = usePlayer(), g = useGame(), combat = useCombat(), host = useRef<HTMLDivElement>(null), holder = useRef<HTMLDivElement>(null), drag = useRef(false);
   const [box, setBox] = useState({ w: 1, h: 1 }), [view, setView] = useState(() => ({ x: p.x, z: p.z, zoom: 1.5 }));
   useEffect(() => { const chart = chartOf(level); chart.className = 'h-full w-full'; holder.current!.append(chart); const el = host.current!, ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el);
     const wheel = (e: WheelEvent) => { e.preventDefault(); setView((v) => ({ ...v, zoom: clamp(v.zoom * Math.exp(-e.deltaY * 0.0012), 1, 6) })); }; el.addEventListener('wheel', wheel, { passive: false }); return () => { ro.disconnect(); el.removeEventListener('wheel', wheel); }; }, [level]);
   const size = Math.max(box.w, box.h) * view.zoom, half = span / 2, mx = half - (box.w / size) * half, mz = half - (box.h / size) * half, cx = clamp(view.x, -mx, mx), cz = clamp(view.z, -mz, mz);
   const [u, v] = toMap(cx, cz, span), left = box.w / 2 - u * size, top = box.h / 2 - v * size, at = (x: number, z: number) => { const [a, b] = toMap(x, z, span); return { left: a * size, top: b * size }; };
   const pan = (dx: number, dy: number) => setView((s) => ({ ...s, x: clamp(cx - (dx / size) * span, -half, half), z: clamp(cz - (dy / size) * span, -half, half) }));
-  const o = MISSION_01.objectives[g.objectiveIndex], goal = o.goal, open = !g.finished, survey = open && goal.type === 'discover' ? goal.anyOf.filter((l) => !g.discovered.includes(l)) : [];
+  const o = def.objectives[g.objectiveIndex], goal = o.goal, open = !g.finished, survey = open && goal.type === 'discover' ? goal.anyOf.filter((l) => !g.discovered.includes(l)) : [];
   const zoom = (k: number) => setView((s) => ({ ...s, zoom: clamp(s.zoom * k, 1, 6) }));
   const bar = [25, 50, 100].find((m) => (m / span) * size > 80) ?? 100;
   return (

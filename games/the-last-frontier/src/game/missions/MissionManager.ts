@@ -49,7 +49,7 @@ export class MissionManager {
 
   serialize(): MissionProgress { return { missionId: this.def.id, index: this.index, finished: this.finished }; }
   restore(p: MissionProgress, discovered: LocationId[]) {
-    if (p.missionId !== this.def.id) return;
+    if (p.missionId !== this.def.id) throw new Error(`Progress of ${p.missionId} does not belong to ${this.def.id}`);
     this.index = Math.max(0, Math.min(this.def.objectives.length - 1, Math.floor(p.index))); this.finished = p.finished;
     discovered.forEach((d) => this.discovered.add(d));
   }

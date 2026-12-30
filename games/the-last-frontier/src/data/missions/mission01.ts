@@ -19,6 +19,7 @@ export const MISSION_01: MissionDef = {
     { id: 'complete', title: 'Access the relay console', hint: 'Find out why Himshikhar went silent.', goal: { type: 'inspect', object: 'relay_console' }, marker: { x: 113.4, z: -108 } },
   ],
   optional: OPTIONAL_01,
+  defeat: ['is hurt and being carried back to the outpost. The relay is still silent.', 'You did not have to win that. The junction can be left alone, gone round, or taken without a shot.'],
   debrief: [
     'Himshikhar was not destroyed. It was switched off, from the inside, by someone holding valid credentials.',
     'The last outgoing packet was addressed to KESTREL. It was sent eleven hours after the team was declared overdue.',

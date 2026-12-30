@@ -17,7 +17,7 @@ export interface EnemyDef { id: string; name: string; trait: string; post: Enemy
 
 /** The parts of the game an enemy may use. It never sees where the player is; it only gets `threats` to test its senses on. */
 export interface EnemyWorld {
-  readonly nav: NavGrid; readonly shots: Ballistics; readonly ground: GroundAt; readonly rules: Difficulty; readonly exit: Point;
+  readonly nav: NavGrid; readonly shots: Ballistics; readonly ground: GroundAt; readonly rules: Difficulty;
   threats(): readonly Sightable[]; forest(x: number, z: number): number; emit(e: CombatEvent): void;
   shoot(by: EnemyBrain, gun: Firearm, at: Vec3, spread: number): void; raise(by: EnemyBrain, about: Vec3): void;
   /** Asks permission to shoot; only a few may do so at once. */ claim(by: EnemyBrain): boolean; release(by: EnemyBrain): void; comrades(): readonly EnemyBrain[];
@@ -36,7 +36,7 @@ export class EnemyBrain implements Body {
   private callIn = -1; private react = 0; private burst = 0; private pause = 0; private spot: CoverSpot | null = null; private peek = 0; private pressure = 0; private wary = 1; private target: Sightable | null = null; private noticed = new Set<string>(); private challenged = false; private moveFor = 0;
   /** When each of the others was last seen, in seconds of this person's own time. */ private readonly lastSeen = new Map<string, number>(); private clock = 0; private called = -99; private wentRound = false;
 
-  constructor(readonly def: EnemyDef, private readonly w: EnemyWorld, readonly vitals: Vitals) {
+  constructor(readonly def: EnemyDef, private readonly exit: Point, private readonly w: EnemyWorld, readonly vitals: Vitals) {
     const s = def.post, y = w.ground(s.x, s.z, 1e3); this.walk = new Walker(w.nav, w.ground, s.x, y, s.z, s.yaw); this.gun = new Firearm(def.weapon, 1e6);
     let h = 7; for (const c of def.id) h = (h * 31 + c.charCodeAt(0)) | 0; this.rnd = mulberry32(h); this.wait = s.wait * (0.6 + this.rnd() * 0.6); if (def.route?.length) this.state = 'patrol';
   }
@@ -96,7 +96,7 @@ export class EnemyBrain implements Body {
     else if (this.state === 'suspicious' && a < 0.2 && this.since > 2.2) this.settle();
     if (this.state === 'alert' || this.state === 'cover') {
       const group = this.w.comrades(), fallen = group.filter((c) => !c.active).length / group.length;
-      if (this.vitals.fraction < 0.3 * (1.3 - this.def.nerve) + 0.08 || fallen > this.def.nerve) { this.say('retreat'); this.to('retreating'); this.crouching = false; this.walk.go(this.w.exit.x, this.w.exit.z, 1.5); }
+      if (this.vitals.fraction < 0.3 * (1.3 - this.def.nerve) + 0.08 || fallen > this.def.nerve) { this.say('retreat'); this.to('retreating'); this.crouching = false; this.walk.go(this.exit.x, this.exit.z, 1.5); }
       else if (!this.sees && this.known && this.known.age > 6) { this.moveFor = 0; this.to('investigating'); }
     }
   }
@@ -113,7 +113,7 @@ export class EnemyBrain implements Body {
       case 'suspicious': this.face = toward; ready = 0.35; break;
       case 'investigating': ready = 0.6; speed = k && k.age < 4 && this.awareness > 0.85 ? SEARCH * 1.35 : SEARCH; this.search(dt); break;
       case 'alert': case 'cover': ready = 1; speed = RUN; this.fight(dt, toward); break;
-      case 'retreating': speed = FLEE; if (!this.walk.moving) { if (this.walk.distanceTo(this.w.exit) < 4 || this.walk.lost || this.since > 40) { this.to('gone'); return; } this.walk.go(this.w.exit.x, this.w.exit.z, 1.5); } break;
+      case 'retreating': speed = FLEE; if (!this.walk.moving) { if (this.walk.distanceTo(this.exit) < 4 || this.walk.lost || this.since > 40) { this.to('gone'); return; } this.walk.go(this.exit.x, this.exit.z, 1.5); } break;
     }
     this.aiming = damp(this.aiming, ready, 6, dt); this.eye = damp(this.eye, this.crouching ? LOW : STAND, 7, dt);
     this.walk.update(dt, (this.crouching ? Math.min(speed, 1.6) : speed) * this.w.rules.speed, this.face, others);

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { DialogueChoice, DialogueLine } from '../../data/dialogue/mission01';
 import type { Vec2 } from '../../data/world/layout';
 import { VOICE } from '../../data/dialogue/voice';
-import { MISSION_01 } from '../../data/missions/mission01';
+import { missionOf } from '../../app/mission';
+import { FIRST_MISSION } from '../../data/campaign/missions';
 import { useGame, type Overlay } from '../../store/gameStore';
 import { useWardrobe } from '../../store/wardrobeStore';
 import { usePlayer } from '../../store/playerStore';
@@ -23,7 +24,6 @@ import { ConversationStage } from '../narrative/ConversationStage';
 import { NPCManager } from '../npcs/NPCManager';
 import { NO_INTENT } from '../player/PlayerState';
 import { saveManager, type SaveGame } from '../save/SaveManager';
-import { SILENT_VALLEY } from '../../data/levels/silentValley';
 import { levelOf } from '../world/Level';
 import { QUALITY } from '../world/quality';
 import { WorldManager } from '../world/WorldManager';
@@ -33,11 +33,7 @@ import { SceneManager } from './SceneManager';
 import { Simulation } from './Simulation';
 
 interface Session { sim: Simulation; combat: CombatPresenter; /** Seconds since the player went down. */ lost: number; wantCheckpoint: boolean; view: PlayerCamera; /** The player's shadow. */ body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stage: ConversationStage | null; /** What the player's eyes rest on while talking or reading. */ focus: Framing; lastYaw: number; landed: number; saveIn: number }
-/** What the player's hands do with each thing in the valley. */
-const HANDS: Record<string, Gesture | Held> = { briefing_table: 'point', command_laptop: 'press', relay_console: 'press', junction_generator: 'press', severed_cable: 'touch', fallen_pole: 'touch', junction_box: 'touch', recon_fire: 'touch', village_hearth: 'touch', village_well: 'touch', recon_pack: 'take', junction_crate: 'take', weapon_rack: 'take', op_log: 'page', junction_ledger: 'page', binoculars: 'glasses' };
 const HELD: readonly string[] = ['page', 'glasses', 'mic'];
-/** What the binoculars at the outpost are turned to: x, height above the ground, z. */
-const VISTA = [[-20, 6, 30], [112, 30, -140]] as const;
 /** Hand signals that go with orders. */
 const SIGNAL: Record<OrderId, Gesture> = { follow: 'beckon', regroup: 'beckon', hold: 'fist', move: 'point', interact: 'point', cover: 'lower' };
 const FROZEN: Overlay[] = ['pause', 'settings', 'map', 'intro', 'complete', 'loadout', 'failed'];
@@ -52,7 +48,7 @@ export class GameEngine {
   constructor(canvas: HTMLCanvasElement) {
     const s = useSettings.getState();
     this.sm = new SceneManager(canvas, s.quality, s.shadows);
-    this.world = new WorldManager(levelOf(SILENT_VALLEY), s.quality, s.shadows); this.sm.scene.add(this.world.group);
+    this.world = new WorldManager(levelOf(FIRST_MISSION.level), s.quality, s.shadows); this.sm.scene.add(this.world.group);
     this.input = new InputManager(canvas, (a) => this.action(a), () => { if (useGame.getState().phase === 'playing' && !useGame.getState().overlay) this.pause(); });
     this.loop = new GameLoop((dt) => this.step(dt), (dt, a) => this.render(dt, a), () => !!this.session && !FROZEN.includes(useGame.getState().overlay));
     this.applySettings(s); this.unsub = useSettings.subscribe((n) => this.applySettings(n));
@@ -86,7 +82,7 @@ export class GameEngine {
       }, save, wardrobe[characterId], useSettings.getState().difficulty);
       const c = getCharacter(characterId), npcs = new NPCManager();
       useGame.setState({ progress: 0.6, loadingLabel: 'Assembling the task force' });
-      const [body] = await Promise.all([CharacterController.load(c.model, c.gender, sim.outfit, { detail: 'low' }), npcs.spawn(sim.narrative, sim.surfaceAt, wardrobe, detail)]);
+      const [body] = await Promise.all([CharacterController.load(c.model, c.gender, sim.outfit, { detail: 'low' }), npcs.spawn(sim.pkg.cast, sim.narrative, sim.surfaceAt, wardrobe, detail)]);
       if (this.disposed) { sim.dispose(); return; }
       body.asShadow(); this.sm.scene.add(body.root, npcs.group);
       const view = new PlayerCamera(this.sm.camera, sim.physics);
@@ -95,7 +91,7 @@ export class GameEngine {
       view.update(sim.player, 1, 0.016, useSettings.getState().fov, 0); this.world.vegetation.update(this.sm.camera.position, 0, true);
       useGame.setState({ progress: 0.85, loadingLabel: 'Compiling materials' }); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera);
       this.syncMission(); this.publish(); this.input.clear(); this.input.takeLook();
-      useGame.setState({ phase: 'playing', characterId, dialogue: null, toasts: [] }); this.overlay(save ? null : 'intro');
+      useGame.setState({ phase: 'playing', missionId: sim.pkg.def.id, characterId, dialogue: null, toasts: [] }); this.overlay(save ? null : 'intro');
       if (!save) { await this.save(); await saveManager.saveCheckpoint(sim.serialize()); }
     } catch (e) { console.error(e); this.endSession(); this.input.unlock(); useGame.setState({ phase: 'menu', screen: 'main', error: 'The mission could not be loaded. Check your connection and try again.' }); }
   }
@@ -154,15 +150,15 @@ export class GameEngine {
   }
   private interact() {
     const s = this.session!, now = s.sim.interaction.current; if (s.sim.player.down) return; const hands = s.combat.hands;
-    if (now?.kind === 'door') { const open = s.sim.useDoor(now); if (open !== null) { hands.gesture(open ? 'push' : 'pull'); sounds.play(now.id === 'door_relay' || now.id === 'door_command' ? 'door_steel' : 'door_wood', now); this.publish(); } return; }
-    if (now?.kind === 'action') { const r = s.sim.encounter.act(now.id); if (r) hands.gesture(now.id.startsWith('revive_') ? 'help' : (HANDS[now.id] as Gesture)); if (r === 'loadout') { audio.interact(); this.publish(); this.overlay('loadout'); return; } if (r === 'done') { if (now.id === 'junction_generator') sounds.play('power_down', now); else audio.interact(); this.publish(); return; } }
+    if (now?.kind === 'door') { const open = s.sim.useDoor(now); if (open !== null) { hands.gesture(open ? 'push' : 'pull'); sounds.play(s.sim.doors.get(now.id)?.def.mat === 'steel' ? 'door_steel' : 'door_wood', now); this.publish(); } return; }
+    if (now?.kind === 'action') { const r = s.sim.encounter.act(now.id); if (r) hands.gesture(now.id.startsWith('revive_') ? 'help' : (s.sim.pkg.hands[now.id] as Gesture)); if (r === 'loadout') { audio.interact(); this.publish(); this.overlay('loadout'); return; } if (r === 'done') { if (s.sim.pkg.encounters.some((e) => e.power?.object === now.id)) sounds.play('power_down', now); else audio.interact(); this.publish(); return; } }
     const i = s.sim.beginInteraction(); if (!i) return;
     audio.interact(); s.talking = i.target; this.overlay('dialogue');
-    s.stage = new ConversationStage(i.target.kind === 'npc' ? s.npcs.get(i.target.id) : null, i.target.label, { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); if (i.target.kind === 'npc') s.npcs.get(i.target.id)?.eyes(s.focus.at); else { s.focus.at.set(i.target.x, i.target.y + (i.target.height ?? 1), i.target.z); const h = HANDS[i.target.id]; if (h) { if (HELD.includes(h)) hands.take(h as Held); else hands.gesture(h as Gesture); } }
+    s.stage = new ConversationStage(i.target.kind === 'npc' ? s.npcs.get(i.target.id) : null, i.target.label, { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); if (i.target.kind === 'npc') s.npcs.get(i.target.id)?.eyes(s.focus.at); else { s.focus.at.set(i.target.x, i.target.y + (i.target.height ?? 1), i.target.z); const h = s.sim.pkg.hands[i.target.id]; if (h) { if (HELD.includes(h)) hands.take(h as Held); else hands.gesture(h as Gesture); } }
     useGame.setState({ dialogue: { targetId: i.target.id, title: i.target.label, kind: i.target.kind === 'npc' ? 'npc' : 'object', lines: i.lines, index: 0 } }); this.perform(i.lines[0]);
   }
 
-  private perform(line: DialogueLine) { audio.stopVoice(); if (!VOICE[line.text]?.audio) audio.dialogue(); const s = this.session; s?.stage?.line(line); if (s?.talking) s.sim.hear(line, s.talking); if (s?.talking?.id === 'relay_console') s.combat.hands.take(line.speaker === displayName(getCharacter(s.sim.characterId)) ? 'mic' : null); } // the console is a radio: speak into it
+  private perform(line: DialogueLine) { audio.stopVoice(); if (!VOICE[line.text]?.audio) audio.dialogue(); const s = this.session; s?.stage?.line(line); if (s?.talking) s.sim.hear(line, s.talking); if (s?.talking && s.talking.id === s.sim.pkg.radio) s.combat.hands.take(line.speaker === displayName(getCharacter(s.sim.characterId)) ? 'mic' : null); } // the console is a radio: speak into it
 
   // --- frame ---------------------------------------------------------------
   private step(dt: number) {
@@ -212,7 +208,7 @@ export class GameEngine {
   private attend(s: Session, t: InteractTarget, close: boolean, fov: number, dt: number): Framing {
     const f = s.focus, p = s.sim.player, eye = this.gaze.set(p.pos.x, p.pos.y + p.eye, p.pos.z); let quick = 4.2;
     if (t.kind === 'npc') { const body = s.npcs.get(t.id); if (body) f.at.lerp(body.eyes(this.up), 1 - Math.exp(-6 * dt)); this.up.set(0, 0.45, 0); f.fov = close ? 34 : Math.min(fov, 60); f.lean = close ? 0.35 : 0; f.near = 0.85; }
-    else if (t.id === 'binoculars') { const far = (useGame.getState().dialogue?.index ?? 0) === 0 ? VISTA[0] : VISTA[1]; f.at.set(far[0], this.world.level.terrain.heightAt(far[0], far[2]) + far[1], far[2]); f.fov = s.combat.hands.raisedGlasses ? 13 : fov; f.lean = 0; f.near = 1; quick = 2.6; }
+    else if (s.sim.pkg.views[t.id]) { const views = s.sim.pkg.views[t.id], far = views[Math.min(useGame.getState().dialogue?.index ?? 0, views.length - 1)]; f.at.set(far[0], this.world.level.terrain.heightAt(far[0], far[2]) + far[1], far[2]); f.fov = s.combat.hands.raisedGlasses ? 13 : fov; f.lean = 0; f.near = 1; quick = 2.6; }
     else { f.fov = close ? Math.min(fov, 58) : fov; f.lean = close ? 0.28 : 0; f.near = 0.75; quick = 3; }
     const dx = f.at.x - eye.x, dy = f.at.y - (t.kind === 'npc' ? 0.2 : 0) - eye.y, dz = f.at.z - eye.z, flat = Math.hypot(dx, dz); if (flat < 0.25) return f;
     p.yaw = dampAngle(p.yaw, Math.atan2(-dx, -dz), quick, dt); p.pitch = damp(p.pitch, clamp(Math.atan2(dy, flat), -1.1, 0.8), quick, dt); return f;
@@ -224,7 +220,7 @@ export class GameEngine {
     for (const t of s.sim.story.takeNews()) useGame.getState().toast('info', 'Field notes', t);
     s.combat.publish(this.publishIn); const m = s.sim.mission; if ((m.current && s.sim.story.hint(m.current.id, m.current.hint) !== useGame.getState().hint) || m.discovered.size !== useGame.getState().discovered.length || m.count?.[0] !== useGame.getState().objectiveCount?.[0]) this.syncMission();
   }
-  get marker() { return MISSION_01.objectives[useGame.getState().objectiveIndex].marker; }
+  get marker() { const g = useGame.getState(); return missionOf(g.missionId).def.objectives[g.objectiveIndex].marker; }
   get internals() { return { scene: this.sm, world: this.world, input: this.input }; }
   dispose() { this.disposed = true; this.loop.stop(); this.unsub(); this.abort.abort(); this.endSession(); this.input.dispose(); this.sm.dispose(); }
 }

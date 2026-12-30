@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { engine } from '../../app/engineRef';
 import { GAME } from '../../app/gameConfig';
-import { MISSION_01 } from '../../data/missions/mission01';
+import { missionOf } from '../../app/mission';
 import { getCharacter } from '../../game/characters/CharacterData';
 import { useGame, type MenuScreen } from '../../store/gameStore';
 import { MenuButton } from '../ui/controls';
@@ -21,7 +21,7 @@ export function MainMenu() {
           <p className="mb-4 max-w-sm text-lg leading-snug">Starting a new game replaces the saved game for {getCharacter(save!.characterId).name}.</p>
           <MenuButton autoFocus onClick={() => go('characters', true)}>Replace save and start</MenuButton><MenuButton back onClick={() => setConfirm(false)}>Keep my save</MenuButton>
         </> : <>
-          {save && <MenuButton autoFocus onClick={() => void engine().start(save.characterId, save)} note={`${getCharacter(save.characterId).shortRank} ${getCharacter(save.characterId).name}, ${save.mission.finished ? 'mission complete' : MISSION_01.objectives[Math.min(save.mission.index, 6)].title.toLowerCase()}`}>Continue</MenuButton>}
+          {save && <MenuButton autoFocus onClick={() => void engine().start(save.characterId, save)} note={`${getCharacter(save.characterId).shortRank} ${getCharacter(save.characterId).name}, ${save.mission.finished ? 'mission complete' : missionOf(save.mission.missionId).def.objectives[save.mission.index].title.toLowerCase()}`}>Continue</MenuButton>}
           <MenuButton autoFocus={!save} onClick={() => (save ? setConfirm(true) : go('characters', true))}>New Game</MenuButton>
           {!save && <MenuButton disabled onClick={() => {}} note="No saved game yet">Continue</MenuButton>}
           <MenuButton onClick={() => go('characters')} note={`${current.shortRank} ${current.name}`}>Character Selection</MenuButton>

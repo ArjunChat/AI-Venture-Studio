@@ -24,7 +24,7 @@ export interface Plate { id: string; x: number; y: number; z: number; radius: nu
 export interface CombatDeps {
   world: RAPIER.World; surfaces: ReadonlyMap<number, SurfaceKind>; player: PlayerController; nav: NavGrid; terrain: TerrainData; surfaceAt(x: number, z: number, near: number): number;
   difficulty: DifficultyId; trait: Trait; /** People who must never be hit. */ civilians(): Iterable<Body>;
-  /** The place forbids shooting here. */ safe(x: number, z: number): boolean; exit: { x: number; z: number }; handle(target: string, by: string): void; doorways: readonly { x: number; z: number }[];
+  /** The place forbids shooting here. */ safe(x: number, z: number): boolean; handle(target: string, by: string): void; doorways: readonly { x: number; z: number }[];
 }
 
 /** Everything about fighting that is the same in every mission: the player's weapons, shots, damage, noise, enemies and squad. Missions feed it people and read its events. */
@@ -42,7 +42,7 @@ export class CombatSystem {
     const ground = (x: number, z: number, near: number) => (near > 500 ? d.terrain.heightAt(x, z) : d.surfaceAt(x, z, near));
     const leader: Leader = { get raised() { return self.arsenal.weapon !== null && self.arsenal.aim > 0.5; }, pos: p.pos, get yaw() { return p.yaw; }, get speed() { return p.move.horizontalSpeed; }, get crouched() { return p.crouched; }, get vx() { return p.move.vx; }, get vz() { return p.move.vz; } };
     const base = { nav: d.nav, shots: this.shots, ground, emit: this.emit, get rules() { return self.rules; } };
-    this.enemies = new EnemyForce(Object.create(base, { exit: { value: d.exit }, threats: { value: () => this.seen }, forest: { value: d.terrain.forestDensity }, shoot: { value: (e: EnemyBrain, gun: Firearm, at: Vec3, s: number) => this.npcShot(e, gun, at, s, this.rules.incoming) } }), this.health, this.emit);
+    this.enemies = new EnemyForce(Object.create(base, { threats: { value: () => this.seen }, forest: { value: d.terrain.forestDensity }, shoot: { value: (e: EnemyBrain, gun: Firearm, at: Vec3, s: number) => this.npcShot(e, gun, at, s, this.rules.incoming) } }), this.health, this.emit);
     this.squad = new Squad(Object.create(base, { leader: { value: leader }, enemies: { value: () => this.enemies.list }, free: { value: () => this.weaponsFree }, doorways: { value: () => d.doorways }, aid: { value: (id: string, by: string) => { if (this.health.revive(id, 0.45, by)) this.squad.get(id)?.say('up'); } }, handle: { value: (t: string, by: { id: string }) => d.handle(t, by.id) }, shoot: { value: (m: Body, gun: Firearm, at: Vec3, s: number) => this.npcShot(m, gun, at, s, this.rules.squadDamage) } }), d.trait);
   }
   get difficulty() { return this.rules.id; }

@@ -7,7 +7,7 @@ export type ObjectiveGoal =
   | { type: 'discover'; anyOf: LocationId[]; count: number };
 
 export interface ObjectiveDef { id: string; title: string; hint: string; goal: ObjectiveGoal; marker?: { x: number; z: number } }
-export interface MissionDef { id: string; code: string; title: string; opening: string[]; objectives: ObjectiveDef[]; debrief: string[]; nextHook: string; optional?: OptionalDef[] }
+export interface MissionDef { id: string; code: string; title: string; opening: string[]; objectives: ObjectiveDef[]; /** Shown when the player goes down: what follows their name, and advice. */ defeat: [string, string]; debrief: string[]; nextHook: string; optional?: OptionalDef[] }
 
 export type MissionEvent =
   | { type: 'enter'; location: LocationId }

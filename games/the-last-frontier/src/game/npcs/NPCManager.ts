@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HABITS, NPCS, type NPCDef } from '../../data/world/npcs';
+import { HABITS, type NPCDef } from '../../data/world/npcs';
 import { dampAngle, wrapAngle } from '../../utils/math';
 import type { Expression } from '../characters/FaceController';
 import type { GroundFn } from '../characters/AnimationController';
@@ -21,8 +21,8 @@ const NOTICE = 7.5, GREET = 2.8;
 export class NPCManager {
   readonly group = new THREE.Group();
   private npcs: NPC[] = []; private readonly eye = new THREE.Vector3();
-  async spawn(narrative: NarrativeManager, ground: GroundFn, wardrobe: Partial<Record<CharacterId, Customization>>, detail: 'low' | 'full') {
-    this.npcs = await Promise.all(NPCS.map(async (def) => {
+  async spawn(cast: readonly NPCDef[], narrative: NarrativeManager, ground: GroundFn, wardrobe: Partial<Record<CharacterId, Customization>>, detail: 'low' | 'full') {
+    this.npcs = await Promise.all(cast.map(async (def) => {
       const id = def.role ? narrative[def.role] : null, c = id ? getCharacter(id) : null, model = c?.model ?? def.model!, outfit = id ? wardrobe[id] ?? DEFAULT_OUTFITS[id] : NPC_OUTFITS[model];
       const body = await CharacterController.load(model, c?.gender ?? def.gender!, outfit, { detail, emotes: true });
       body.ground = ground; this.group.add(body.root);

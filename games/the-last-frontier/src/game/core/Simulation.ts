@@ -1,13 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { DialogueChoice, DialogueLine } from '../../data/dialogue/mission01';
-import { MISSION_01 } from '../../data/missions/mission01';
-import { JUNCTION } from '../../data/missions/mission01Encounter';
+import { FIRST_MISSION, missionById } from '../../data/campaign/missions';
 import { SQUAD } from '../../data/combat/squad';
 import type { DifficultyId } from '../../data/combat/difficulty';
-import { INTERACTABLES } from '../../data/world/interactables';
 import { SILENT_VALLEY } from '../../data/levels/silentValley';
 import type { LocationId, WorldLocation } from '../../data/world/layout';
-import { NPCS } from '../../data/world/npcs';
 import { CombatSystem } from '../combat/CombatSystem';
 import type { Body } from '../combat/Ballistics';
 import { displayName, getCharacter, type CharacterId } from '../characters/CharacterData';
@@ -16,6 +13,7 @@ import { Doors } from '../interaction/Doors';
 import { InteractionManager, type InteractTarget } from '../interaction/InteractionManager';
 import { MissionManager } from '../missions/MissionManager';
 import { EncounterDirector } from '../missions/EncounterDirector';
+import { weaponsSafe, type MissionPackage } from '../missions/MissionPackage';
 import type { MissionDef, ObjectiveDef, OptionalDef, OptionalState } from '../missions/types';
 import { NarrativeManager } from '../narrative/NarrativeManager';
 import { gather, NPCMotion } from '../npcs/Patrol';
@@ -41,7 +39,7 @@ export const getNav = (def = SILENT_VALLEY) => levelOf(def).nav;
 
 /** Complete game rules with no rendering, audio or DOM. GameEngine presents it; tests play it directly. */
 export class Simulation {
-  readonly level = levelOf(SILENT_VALLEY); readonly terrain = this.level.terrain; readonly layout = this.level.layout;
+  readonly level; readonly terrain; readonly layout;
   readonly player: PlayerController;
   readonly mission: MissionManager;
   readonly narrative: NarrativeManager;
@@ -56,27 +54,29 @@ export class Simulation {
   private readonly bodies = new Set<number>();
   private lastZone: LocationId | null = null;
 
-  private constructor(readonly physics: PhysicsManager, readonly characterId: CharacterId, private events: SimulationEvents, difficulty: DifficultyId) {
+  private constructor(readonly physics: PhysicsManager, readonly pkg: MissionPackage, readonly characterId: CharacterId, private events: SimulationEvents, difficulty: DifficultyId) {
+    this.level = levelOf(pkg.level); this.terrain = this.level.terrain; this.layout = this.level.layout;
     this.outfit = { ...DEFAULT_OUTFITS[characterId] };
     const c = new CollisionManager(physics);
     c.addTerrain(this.terrain); c.addStatic(this.layout.colliders); c.addBounds(this.level.def.world.limit); this.doors = new Doors(this.layout.builder.doors, physics, c.surfaces); for (const d of this.doors.list) this.interaction.add(d.target);
-    this.doorways = this.layout.builder.doors.map((d) => ({ x: d.x, z: d.z })); this.narrative = new NarrativeManager(characterId);
-    this.mission = new MissionManager(MISSION_01, { onObjectiveComplete: (a, b) => this.events.onObjectiveComplete?.(a, b), onMissionComplete: (m) => this.events.onMissionComplete?.(m), onOptional: (o, st) => this.events.onOptional?.(o, st) });
-    physics.step(); for (const n of NPCS) {
+    this.doorways = this.layout.builder.doors.map((d) => ({ x: d.x, z: d.z })); this.narrative = new NarrativeManager(characterId, pkg.script);
+    this.mission = new MissionManager(pkg.def, { onObjectiveComplete: (a, b) => this.events.onObjectiveComplete?.(a, b), onMissionComplete: (m) => this.events.onMissionComplete?.(m), onOptional: (o, st) => this.events.onOptional?.(o, st) });
+    physics.step(); for (const n of pkg.cast) {
       const y = this.floorAt(n.x, n.z), collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z, height: 1.55 };
-      this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, target, collider, this.level.nav, this.surfaceAt));
+      this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, pkg.routines[n.id], target, collider, this.level.nav, this.surfaceAt));
     }
-    for (const o of INTERACTABLES) this.interaction.add({ ...o, kind: o.action ? 'action' : 'object', y: this.terrain.heightAt(o.x, o.z), height: o.y });
+    for (const o of pkg.objects) this.interaction.add({ ...o, kind: o.action ? 'action' : 'object', y: this.terrain.heightAt(o.x, o.z), height: o.y });
     physics.step();
     this.player = new PlayerController(physics, this.terrain);
     const { spawn } = this.level.def; this.player.teleport(spawn.x, spawn.z); this.player.yaw = this.player.bodyYaw = spawn.yaw;
     const civilians: Body[] = [...this.people.values()].map((n) => ({ id: n.def.id, side: 'civilian', get eye() { return n.low ? 1.06 : 1.66; }, get standing() { return !n.following; }, pos: n }));
-    this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: this.level.nav, terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: EncounterDirector.safe, exit: JUNCTION.exit, doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
-    this.encounter = new EncounterDirector({ combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt });
-    this.story = new StoryDirector({ mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: (id) => { const t = this.interaction.get(id); return !!t && this.inSight(t); } }); this.encounter.onErrand = (t) => this.story.inspected(t);
+    this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: this.level.nav, terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: (x, z) => weaponsSafe(pkg, x, z), doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
+    this.encounter = new EncounterDirector({ pkg, combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt });
+    this.story = new StoryDirector({ pkg, mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: (id) => { const t = this.interaction.get(id); return !!t && this.inSight(t); } }); this.encounter.onErrand = (t) => this.story.inspected(t);
   }
-  static async create(characterId: CharacterId, events: SimulationEvents = {}, save?: SaveGame, outfit?: Customization, difficulty: DifficultyId = 'regular') {
-    const s = new Simulation(await PhysicsManager.create(), characterId, events, difficulty);
+  static async create(characterId: CharacterId, events: SimulationEvents = {}, save?: SaveGame, outfit?: Customization, difficulty: DifficultyId = 'regular', mission?: MissionPackage) {
+    const pkg = mission ?? (save ? missionById(save.mission.missionId) : FIRST_MISSION); if (!pkg) throw new Error(`Unknown mission ${save!.mission.missionId}`);
+    const s = new Simulation(await PhysicsManager.create(), pkg, characterId, events, difficulty);
     if (outfit) s.outfit = sanitizeOutfit(characterId, outfit);
     if (save) s.restore(save);
     return s;

@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { NPCDef } from '../../data/world/npcs';
-import { ROUTINES, type Routine, type Station } from '../../data/story/routines';
+import type { Routine, Station } from '../../data/story/routines';
 import type { NavGrid, Point } from '../ai/NavGrid';
 import { Walker, type GroundAt, type Neighbour } from '../ai/Walker';
 import type { Vec3 } from '../combat/events';
@@ -15,8 +15,8 @@ export interface Surroundings { player: { x: number; z: number }; /** The missio
 export class NPCMotion {
   readonly walk: Walker; readonly routine: Routine; mood: NPCMood = 'routine'; /** Kneeling behind something. */ low = false; /** Somebody standing with them, for a word. */ company: NPCMotion | null = null;
   private at = 0; private wait: number; private near = 0; private alarm = 0; private react = 0; private source: Point | null = null; private flinch = 0; private hoped = 0; private owed = 0; private tick: number; private lead: { pos: Vec3; yaw: number; speed: number } | null = null; private led = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
-  constructor(readonly def: NPCDef, readonly target: InteractTarget, private readonly collider: RAPIER.Collider, nav: NavGrid, ground: GroundAt) {
-    const r = ROUTINES[def.id]; this.routine = { ...r, stations: r.stations.map((g) => (nav.walkable(g.x, g.z) ? g : { ...g, ...(nav.nearest(g.x, g.z, 2) ?? {}) })) }; this.walk = new Walker(nav, ground, def.x, target.y, def.z, def.yaw); this.wait = this.routine.stations[0].wait; this.tick = def.id.length;
+  constructor(readonly def: NPCDef, r: Routine, readonly target: InteractTarget, private readonly collider: RAPIER.Collider, nav: NavGrid, ground: GroundAt) {
+    this.routine = { ...r, stations: r.stations.map((g) => (nav.walkable(g.x, g.z) ? g : { ...g, ...(nav.nearest(g.x, g.z, 2) ?? {}) })) }; this.walk = new Walker(nav, ground, def.x, target.y, def.z, def.yaw); this.wait = this.routine.stations[0].wait; this.tick = def.id.length;
   }
   get x() { return this.lead ? this.led.x : this.walk.pos.x; } get y() { return this.lead ? this.led.y : this.walk.pos.y; } get z() { return this.lead ? this.led.z : this.walk.pos.z; }
   get yaw() { return this.lead ? this.led.yaw : this.walk.yaw; } get speed() { return this.lead ? this.led.speed : this.walk.speed; }
