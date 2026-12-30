@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../utils/math';
 import { loadLayerStrip } from '../core/assets';
 import type { QualityProfile } from './quality';
-import { naturalHeight, terrainMesh, type TerrainData } from './terrainData';
+import { terrainMesh, type TerrainData } from './terrainData';
 
 // Value noise read from a small lookup texture: far cheaper per pixel than hashing.
 const NOISE = /* glsl */ `
@@ -112,17 +112,17 @@ export function createTerrainMeshes(t: TerrainData, material: THREE.Material) {
   };
   for (let cj = 0; cj < t.n - 1; cj += CH) for (let ci = 0; ci < t.n - 1; ci += CH) {
     const list: number[] = [];
-    for (let j = cj; j < cj + CH; j++) for (let i = ci; i < ci + CH; i++) { const o = (j * (t.n - 1) + i) * 6; for (let k = 0; k < 6; k++) list.push(idx[o + k]); }
+    for (let j = cj; j < Math.min(cj + CH, t.n - 1); j++) for (let i = ci; i < Math.min(ci + CH, t.n - 1); i++) { const o = (j * (t.n - 1) + i) * 6; for (let k = 0; k < 6; k++) list.push(idx[o + k]); }
     add(list, true);
   }
   add(idx.slice((t.n - 1) ** 2 * 6), false);
 
   // Mountain ranges outside the playable square: progressively coarser grid with a hole in the middle.
-  const axis: number[] = []; for (let a = 0; a <= 200; a += 10) axis.push(a); for (let a = 200, s = 9; a < 3400; s = Math.min(s * 1.05, 52)) axis.push((a += s));
+  const hole = t.half - 10, axis: number[] = []; for (let a = 0; a <= t.half; a += 10) axis.push(a); for (let a = t.half, s = 9; a < 3400; s = Math.min(s * 1.05, 52)) axis.push((a += s));
   const full1 = [...axis.slice(1).reverse().map((a) => -a), ...axis], M = full1.length, fp = new Float32Array(M * M * 3), fi: number[] = [];
-  full1.forEach((z, j) => full1.forEach((x, i) => { fp.set([x, naturalHeight(x, z) - (Math.max(Math.abs(x), Math.abs(z)) < 195 ? 9 : 0), z], (j * M + i) * 3); }));
+  full1.forEach((z, j) => full1.forEach((x, i) => { fp.set([x, t.natural(x, z) - (Math.max(Math.abs(x), Math.abs(z)) < t.half - 5 ? 9 : 0), z], (j * M + i) * 3); }));
   for (let j = 0; j < M - 1; j++) for (let i = 0; i < M - 1; i++) {
-    if (full1[i] >= -190 && full1[i + 1] <= 190 && full1[j] >= -190 && full1[j + 1] <= 190) continue; // the 190-200 ring dips under the near mesh and closes the seam
+    if (full1[i] >= -hole && full1[i + 1] <= hole && full1[j] >= -hole && full1[j + 1] <= hole) continue; // the last ten metres dip under the near mesh and close the seam
     const a = j * M + i; fi.push(a, a + M, a + 1, a + 1, a + M, a + M + 1);
   }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setIndex(fi); fg.computeVertexNormals(); fg.setAttribute('aSplat', new THREE.BufferAttribute(new Float32Array(M * M * 3), 3));

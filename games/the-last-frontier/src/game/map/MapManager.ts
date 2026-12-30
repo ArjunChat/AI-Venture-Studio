@@ -1,14 +1,13 @@
-import { LOCATIONS, WORLD } from '../../data/world/layout';
 import { mulberry32 } from '../../utils/math';
-import type { WorldLayout } from '../world/structures';
-import type { TerrainData } from '../world/terrainData';
+import type { Level } from '../world/Level';
 
 /** World metres -> normalised map coordinates (0..1, north up). */
-export const toMap = (x: number, z: number): [number, number] => [(x + WORLD.size / 2) / WORLD.size, (z + WORLD.size / 2) / WORLD.size];
+export const toMap = (x: number, z: number, span: number): [number, number] => [(x + span / 2) / span, (z + span / 2) / span];
 
 /** Survey-style chart computed from the live terrain grid: hill-shade, contours, forest, roads and building footprints. */
-export function renderMapCanvas(t: TerrainData, layout: WorldLayout, size = 1400) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!, img = g.createImageData(size, size), step = WORLD.size / size, INT = 5;
+export function renderMapCanvas({ terrain: t, layout, def }: Level, size = 1400) {
+  const span = def.world.size;
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!, img = g.createImageData(size, size), step = span / size, INT = 5;
   const H = new Float32Array((size + 1) * (size + 1)); for (let j = 0; j <= size; j++) for (let i = 0; i <= size; i++) H[j * (size + 1) + i] = t.heightAt(i * step - t.half, j * step - t.half);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const k = j * (size + 1) + i, h = H[k], dx = (H[k + 1] - h) / step, dz = (H[k + size + 1] - h) / step, x = i * step - t.half, z = j * step - t.half;
@@ -19,13 +18,12 @@ export function renderMapCanvas(t: TerrainData, layout: WorldLayout, size = 1400
     img.data.set([r, gg, b, 255], (j * size + i) * 4);
   }
   g.putImageData(img, 0, 0);
-  const P = (x: number, z: number): [number, number] => { const [u, v] = toMap(x, z); return [u * size, v * size]; }, m = size / WORLD.size;
+  const P = (x: number, z: number): [number, number] => { const [u, v] = toMap(x, z, span); return [u * size, v * size]; }, m = size / span;
   const line = (pts: [number, number][], w: number, col: string, dash: number[] = []) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.lineJoin = g.lineCap = 'round'; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...P(...p)) : g.moveTo(...P(...p)))); g.stroke(); g.setLineDash([]); };
   const rnd = mulberry32(1); g.fillStyle = 'rgba(150,176,120,.32)'; for (const tr of layout.trees) { const [x, y] = P(tr.x, tr.z); g.beginPath(); g.arc(x, y, m * (1 + rnd()), 0, 7); g.fill(); }
   for (const r of t.roads) { const main = r.id === 'main'; line(r.pts, m * (main ? 6.5 : 2.2), 'rgba(16,18,16,.75)'); line(r.pts, m * (main ? 4.2 : 1.1), main ? '#c6b27e' : '#b8a679', main ? [] : [m * 4, m * 3]); }
-  g.strokeStyle = 'rgba(224,206,160,.85)'; g.lineWidth = m * 0.9; const [fx, fy] = P(-38, 27.5); g.strokeRect(fx, fy, 76 * m, 67 * m);
+  const yard = def.dressing.compound; if (yard) { g.strokeStyle = 'rgba(224,206,160,.85)'; g.lineWidth = m * 0.9; const [x, y] = P(yard.x, yard.z); g.strokeRect(x, y, yard.w * m, yard.d * m); }
   for (const f of layout.footprints) { const [x, y] = P(f.x, f.z); g.save(); g.translate(x, y); g.rotate(-f.yaw); g.fillStyle = f.kind === 'military' ? '#e4d5a8' : '#c08a5c'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = m * 0.4; g.fillRect((-f.w / 2) * m, (-f.d / 2) * m, f.w * m, f.d * m); g.strokeRect((-f.w / 2) * m, (-f.d / 2) * m, f.w * m, f.d * m); g.restore(); }
   g.strokeStyle = 'rgba(230,220,190,.12)'; g.lineWidth = 1; for (let i = 0; i <= 8; i++) { const p = (i / 8) * size; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, size); g.moveTo(0, p); g.lineTo(size, p); g.stroke(); }
   return c;
 }
-export const MAP_LOCATIONS = LOCATIONS.filter((l) => l.discoverable);

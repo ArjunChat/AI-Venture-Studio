@@ -1,26 +1,7 @@
-import { FORESTS, PADS, ROADS, WORLD, type Vec2 } from '../../data/world/layout';
-import { clamp, fbm, lerp, noise2, ridged, smoothstep } from '../../utils/math';
-
-/** Pure, deterministic terrain model. Rendering, physics, map and tests all sample the same grid. */
-const N = WORLD.size / WORLD.cell + 1;
-const HALF = WORLD.size / 2;
-
-const valleyAxis = (z: number) => 16 * Math.sin(z * 0.011) + 4;
-
-/** Continuous height of the untouched landscape, valid far beyond the playable area. */
-export function naturalHeight(x: number, z: number): number {
-  const side = Math.abs(x - valleyAxis(z));
-  const wall = Math.max(0, side - 82);
-  const head = Math.max(0, -z - 142);
-  const r = Math.hypot(Math.max(0, side - 60), Math.max(0, -z - 60), Math.max(0, z - 420) * 0.8);
-  let h = 14 + fbm(x * 0.011, z * 0.011, 4) * 9 + fbm(x * 0.05, z * 0.05, 3) * 1.5;
-  h += Math.min(wall * 0.2 + (wall * wall) / 260, 90 + wall * 0.32) + Math.min((head * head) / 90, 110 + head * 0.28);
-  const m = smoothstep(90, 980, r);
-  h += m * (ridged(x * 0.00135 + 3.1, z * 0.00135 + 7.7, 6) * 900 - 60);
-  h += smoothstep(60, 260, r) * ridged(x * 0.007, z * 0.007, 4) * 34;
-  h -= smoothstep(180, 900, z) * 40;
-  return h;
-}
+import { SILENT_VALLEY } from '../../data/levels/silentValley';
+import type { Pad, Vec2 } from '../../data/world/layout';
+import { clamp, lerp, noise2, smoothstep } from '../../utils/math';
+import { levelOf, type LevelDef } from './Level';
 
 export function sampleSpline(points: Vec2[], step = 1.5): Vec2[] {
   const out: Vec2[] = [];
@@ -40,40 +21,42 @@ export function sampleSpline(points: Vec2[], step = 1.5): Vec2[] {
 export interface RoadPath { id: string; width: number; pts: Vec2[]; heights: number[] }
 
 export interface TerrainData {
-  n: number; cell: number; half: number;
+  n: number; cell: number; /** Half the side length of the playable square, and how far a person may walk from the middle. */ half: number; limit: number;
   heights: Float32Array;
   /** Per node surface weights: road, packed dirt, forest floor. */
   road: Float32Array; dirt: Float32Array; forest: Float32Array;
   roads: RoadPath[];
   heightAt(x: number, z: number): number;
+  /** The untouched landscape, valid far beyond the playable square. */ natural(x: number, z: number): number;
   normalAt(x: number, z: number): [number, number, number];
   roadDistance(x: number, z: number): number;
   forestDensity(x: number, z: number): number;
   padWeight(x: number, z: number): number;
 }
 
-export function forestDensity(x: number, z: number) {
-  let d = 0;
-  for (const f of FORESTS) {
-    const r = Math.hypot((x - f.x) / f.rx, (z - f.z) / f.rz) + noise2(x * 0.045, z * 0.045) * 0.22;
-    d = Math.max(d, f.density * (1 - smoothstep(0.62, 1.05, r)));
-  }
-  return d;
-}
-
-const padWeightOf = (p: (typeof PADS)[number], x: number, z: number) => {
+const padWeightOf = (p: Pad, x: number, z: number) => {
   const dx = Math.max(0, Math.abs(x - p.x) - p.hx), dz = Math.max(0, Math.abs(z - p.z) - p.hz);
   return 1 - smoothstep(0, p.falloff, Math.hypot(dx, dz));
 };
 
-function build(): TerrainData {
-  const padY = PADS.map((p) => naturalHeight(p.x, p.z) + p.lift);
+/** Pure and deterministic. Rendering, physics, map and tests all sample the same grid. */
+export function buildTerrain({ world, pads, roads: tracks, forests, natural }: LevelDef): TerrainData {
+  const cell = world.cell, half = world.size / 2, N = world.size / cell + 1;
+  const forestDensity = (x: number, z: number) => {
+    let d = 0;
+    for (const f of forests) {
+      const r = Math.hypot((x - f.x) / f.rx, (z - f.z) / f.rz) + noise2(x * 0.045, z * 0.045) * 0.22;
+      d = Math.max(d, f.density * (1 - smoothstep(0.62, 1.05, r)));
+    }
+    return d;
+  };
+  const padY = pads.map((p) => natural(p.x, p.z) + p.lift);
   const padded = (x: number, z: number) => {
-    let h = naturalHeight(x, z);
-    PADS.forEach((p, i) => { h = lerp(h, padY[i], padWeightOf(p, x, z) * p.blend); });
+    let h = natural(x, z);
+    pads.forEach((p, i) => { h = lerp(h, padY[i], padWeightOf(p, x, z) * p.blend); });
     return h;
   };
-  const corePad = (x: number, z: number) => PADS.reduce((m, p) => Math.max(m, p.blend >= 1 && padWeightOf(p, x, z) >= 0.999 ? 1 : 0), 0);
+  const corePad = (x: number, z: number) => pads.reduce((m, p) => Math.max(m, p.blend >= 1 && padWeightOf(p, x, z) >= 0.999 ? 1 : 0), 0);
 
   const nearest = (path: RoadPath, x: number, z: number) => {
     let bd = Infinity, bh = 0;
@@ -88,7 +71,7 @@ function build(): TerrainData {
   };
 
   const roads: RoadPath[] = [];
-  for (const r of ROADS) {
+  for (const r of tracks) {
     const pts = sampleSpline(r.points);
     let heights = pts.map(([x, z]) => padded(x, z));
     if (roads[0]) heights[0] = nearest(roads[0], ...pts[0])[1]; // trails branch off the main road at its level
@@ -102,7 +85,7 @@ function build(): TerrainData {
 
   const heights = new Float32Array(N * N), road = new Float32Array(N * N), dirt = new Float32Array(N * N), forest = new Float32Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = i * WORLD.cell - HALF, z = j * WORLD.cell - HALF, k = j * N + i;
+    const x = i * cell - half, z = j * cell - half, k = j * N + i;
     let h = padded(x, z);
     const core = corePad(x, z);
     for (const p of roads) {
@@ -112,19 +95,19 @@ function build(): TerrainData {
       road[k] = Math.max(road[k], (1 - smoothstep(p.width * 0.75, p.width + 1.6, d)) * (p.id === 'main' ? 1 : 0.75));
     }
     heights[k] = h;
-    for (const p of PADS) dirt[k] = Math.max(dirt[k], padWeightOf(p, x, z) * (p.id === 'village' ? 0.75 : p.id === 'clearing' ? 0.3 : 1));
+    for (const p of pads) dirt[k] = Math.max(dirt[k], padWeightOf(p, x, z) * (p.dirt ?? 1));
     forest[k] = forestDensity(x, z);
   }
 
   const heightAt = (x: number, z: number) => {
-    const fx = clamp((x + HALF) / WORLD.cell, 0, N - 1.0001), fz = clamp((z + HALF) / WORLD.cell, 0, N - 1.0001);
+    const fx = clamp((x + half) / cell, 0, N - 1.0001), fz = clamp((z + half) / cell, 0, N - 1.0001);
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * N + i;
     const a = heights[k], b = heights[k + 1], c = heights[k + N], d = heights[k + N + 1];
     // Same triangle split as the render mesh and collider (diagonal b-c).
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
   return {
-    n: N, cell: WORLD.cell, half: HALF, heights, road, dirt, forest, roads, heightAt, forestDensity,
+    n: N, cell, half, limit: world.limit, natural, heights, road, dirt, forest, roads, heightAt, forestDensity,
     normalAt(x, z) {
       const e = 1.2, dx = heightAt(x + e, z) - heightAt(x - e, z), dz = heightAt(x, z + e) - heightAt(x, z - e);
       const l = Math.hypot(dx, 2 * e, dz);
@@ -135,12 +118,12 @@ function build(): TerrainData {
       for (const p of roads) for (const [px, pz] of p.pts) m = Math.min(m, (px - x) ** 2 + (pz - z) ** 2);
       return Math.sqrt(m);
     },
-    padWeight: (x, z) => PADS.reduce((m, p) => Math.max(m, padWeightOf(p, x, z)), 0),
+    padWeight: (x, z) => pads.reduce((m, p) => Math.max(m, padWeightOf(p, x, z)), 0),
   };
 }
 
-let cached: TerrainData | null = null;
-export const getTerrain = () => (cached ??= build());
+/** The ground of a level, or of the Silent Valley. */
+export const getTerrain = (level: LevelDef = SILENT_VALLEY) => levelOf(level).terrain;
 
 export function terrainMesh(t: TerrainData) {
   const positions = new Float32Array(t.n * t.n * 3), indices = new Uint32Array((t.n - 1) ** 2 * 6);

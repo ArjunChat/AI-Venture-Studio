@@ -5,9 +5,9 @@ import { JUNCTION } from '../../data/missions/mission01Encounter';
 import { SQUAD } from '../../data/combat/squad';
 import type { DifficultyId } from '../../data/combat/difficulty';
 import { INTERACTABLES } from '../../data/world/interactables';
-import { locationAt, SPAWN, type LocationId, type WorldLocation } from '../../data/world/layout';
+import { SILENT_VALLEY } from '../../data/levels/silentValley';
+import type { LocationId, WorldLocation } from '../../data/world/layout';
 import { NPCS } from '../../data/world/npcs';
-import { NavGrid } from '../ai/NavGrid';
 import { CombatSystem } from '../combat/CombatSystem';
 import type { Body } from '../combat/Ballistics';
 import { displayName, getCharacter, type CharacterId } from '../characters/CharacterData';
@@ -25,8 +25,7 @@ import { PlayerController } from '../player/PlayerController';
 import type { MoveIntent } from '../player/PlayerState';
 import { SAVE_VERSION, type SaveGame } from '../save/SaveManager';
 import { StoryDirector } from '../story/StoryDirector';
-import { buildWorldLayout, type WorldLayout } from '../world/structures';
-import { getTerrain, type TerrainData } from '../world/terrainData';
+import { levelOf } from '../world/Level';
 
 export interface SimulationEvents {
   onObjectiveComplete?(done: ObjectiveDef, next: ObjectiveDef | null): void;
@@ -36,14 +35,13 @@ export interface SimulationEvents {
   onDiscover?(l: WorldLocation): void;
 }
 
-let layoutCache: WorldLayout | null = null, navCache: NavGrid | null = null;
-export const getLayout = () => (layoutCache ??= buildWorldLayout(getTerrain()));
-export const getNav = () => (navCache ??= new NavGrid(getTerrain(), getLayout().colliders));
+/** Buildings and walkable ground of a level, or of the Silent Valley. */
+export const getLayout = (def = SILENT_VALLEY) => levelOf(def).layout;
+export const getNav = (def = SILENT_VALLEY) => levelOf(def).nav;
 
 /** Complete game rules with no rendering, audio or DOM. GameEngine presents it; tests play it directly. */
 export class Simulation {
-  readonly terrain: TerrainData = getTerrain();
-  readonly layout = getLayout();
+  readonly level = levelOf(SILENT_VALLEY); readonly terrain = this.level.terrain; readonly layout = this.level.layout;
   readonly player: PlayerController;
   readonly mission: MissionManager;
   readonly narrative: NarrativeManager;
@@ -61,19 +59,19 @@ export class Simulation {
   private constructor(readonly physics: PhysicsManager, readonly characterId: CharacterId, private events: SimulationEvents, difficulty: DifficultyId) {
     this.outfit = { ...DEFAULT_OUTFITS[characterId] };
     const c = new CollisionManager(physics);
-    c.addTerrain(this.terrain); c.addStatic(this.layout.colliders); c.addBounds(); this.doors = new Doors(this.layout.builder.doors, physics, c.surfaces); for (const d of this.doors.list) this.interaction.add(d.target);
+    c.addTerrain(this.terrain); c.addStatic(this.layout.colliders); c.addBounds(this.level.def.world.limit); this.doors = new Doors(this.layout.builder.doors, physics, c.surfaces); for (const d of this.doors.list) this.interaction.add(d.target);
     this.doorways = this.layout.builder.doors.map((d) => ({ x: d.x, z: d.z })); this.narrative = new NarrativeManager(characterId);
     this.mission = new MissionManager(MISSION_01, { onObjectiveComplete: (a, b) => this.events.onObjectiveComplete?.(a, b), onMissionComplete: (m) => this.events.onMissionComplete?.(m), onOptional: (o, st) => this.events.onOptional?.(o, st) });
     physics.step(); for (const n of NPCS) {
       const y = this.floorAt(n.x, n.z), collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z, height: 1.55 };
-      this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, target, collider, getNav(), this.surfaceAt));
+      this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, target, collider, this.level.nav, this.surfaceAt));
     }
     for (const o of INTERACTABLES) this.interaction.add({ ...o, kind: o.action ? 'action' : 'object', y: this.terrain.heightAt(o.x, o.z), height: o.y });
     physics.step();
     this.player = new PlayerController(physics, this.terrain);
-    this.player.teleport(SPAWN.x, SPAWN.z); this.player.yaw = this.player.bodyYaw = SPAWN.yaw;
+    const { spawn } = this.level.def; this.player.teleport(spawn.x, spawn.z); this.player.yaw = this.player.bodyYaw = spawn.yaw;
     const civilians: Body[] = [...this.people.values()].map((n) => ({ id: n.def.id, side: 'civilian', get eye() { return n.low ? 1.06 : 1.66; }, get standing() { return !n.following; }, pos: n }));
-    this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: getNav(), terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: EncounterDirector.safe, exit: JUNCTION.exit, doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
+    this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: this.level.nav, terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: EncounterDirector.safe, exit: JUNCTION.exit, doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
     this.encounter = new EncounterDirector({ combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt });
     this.story = new StoryDirector({ mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: (id) => { const t = this.interaction.get(id); return !!t && this.inSight(t); } }); this.encounter.onErrand = (t) => this.story.inspected(t);
   }
@@ -112,7 +110,7 @@ export class Simulation {
     return hit ? near + 0.5 - hit.timeOfImpact : near;
   };
   private trackLocation() {
-    const { x, z } = this.player.pos, loc = locationAt(x, z);
+    const { x, z } = this.player.pos, loc = this.level.locationAt(x, z);
     if (loc?.id !== this.lastZone) { this.lastZone = loc?.id ?? null; this.location = loc; this.events.onLocation?.(loc); }
     if (!loc) return;
     if (loc.discoverable && !this.mission.discovered.has(loc.id)) { this.events.onDiscover?.(loc); this.mission.handle({ type: 'discover', location: loc.id }); }

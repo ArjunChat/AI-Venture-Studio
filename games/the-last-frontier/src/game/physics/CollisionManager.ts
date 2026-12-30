@@ -1,7 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { SurfaceKind } from '../combat/events';
 import { surfaceOf } from '../combat/surfaces';
-import { WORLD } from '../../data/world/layout';
 import type { ColliderDef } from '../world/StructureBuilder';
 import { terrainMesh, type TerrainData } from '../world/terrainData';
 import type { PhysicsManager } from './PhysicsManager';
@@ -20,8 +19,8 @@ export class CollisionManager {
       const s = this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(...c.half).setTranslation(...c.pos).setRotation({ x: c.quat[0], y: c.quat[1], z: c.quat[2], w: c.quat[3] })); this.surfaces.set(s.handle, surfaceOf(c));
     }
   }
-  addBounds() {
-    const L = WORLD.limit, wall = (x: number, z: number, hx: number, hz: number) =>
+  addBounds(limit: number) {
+    const L = limit, wall = (x: number, z: number, hx: number, hz: number) =>
       this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, 400, hz).setTranslation(x, 100, z));
     wall(L + 2, 0, 2, L + 4); wall(-L - 2, 0, 2, L + 4); wall(0, L + 2, L + 4, 2); wall(0, -L - 2, L + 4, 2);
   }

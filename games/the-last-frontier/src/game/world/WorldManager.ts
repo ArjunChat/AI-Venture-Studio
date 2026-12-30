@@ -6,23 +6,23 @@ import { Lighting } from './Lighting';
 import { QUALITY, type QualityProfile } from './quality';
 import { createStructureMaterials, signTexture } from './materials';
 import { StructureBuilder, type DoorDef } from './StructureBuilder';
-import type { WorldLayout } from './structures';
 import { createTerrainMaterial, createTerrainMeshes } from './Terrain';
-import type { TerrainData } from './terrainData';
+import type { Level } from './Level';
 import { Vegetation } from './Vegetation';
 import { Weather } from './Weather';
 import { renderMapCanvas } from '../map/MapManager';
 
-/** Assembles everything visible in the Silent Valley from the shared layout data. */
+/** Assembles everything visible in a level from its definition. */
 export class WorldManager {
   readonly group = new THREE.Group();
   readonly vegetation = new Vegetation();
   readonly lighting: Lighting; readonly weather: Weather; readonly sky: THREE.Mesh;
-  private readonly profile: QualityProfile; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag!: THREE.Mesh; private brazier!: THREE.PointLight; private readonly leaves = new Map<string, THREE.Group>();
+  private readonly profile: QualityProfile; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag?: THREE.Mesh; private brazier?: THREE.PointLight; private readonly terrain; private readonly layout; private readonly leaves = new Map<string, THREE.Group>();
 
-  constructor(private terrain: TerrainData, private layout: WorldLayout, quality: SettingsQuality, shadows: boolean) {
+  constructor(readonly level: Level, quality: SettingsQuality, shadows: boolean) {
+    this.terrain = level.terrain; this.layout = level.layout;
     const Q = (this.profile = QUALITY[quality]); setAnisotropy(Q.anisotropy);
-    this.lighting = new Lighting(Q, shadows); this.weather = new Weather(terrain, Q.particles); this.sky = createSky(Q.shaderPrecisionClouds);
+    this.lighting = new Lighting(Q, shadows); this.weather = new Weather(level, Q.particles); this.sky = createSky(Q.shaderPrecisionClouds);
     this.group.add(this.sky, this.lighting.group, this.weather.group, this.vegetation.group);
   }
   async load(renderer: THREE.WebGLRenderer, scene: THREE.Scene, progress: (f: number, label: string) => void) {
@@ -33,7 +33,7 @@ export class WorldManager {
     progress(0.74, 'Planting the deodar forest'); await this.vegetation.build(this.terrain, this.layout.trees, this.profile);
   }
   private async buildStructures() {
-    const mats = await createStructureMaterials(), map = new THREE.CanvasTexture(renderMapCanvas(this.terrain, this.layout, 768)); map.colorSpace = THREE.SRGBColorSpace; mats.mapboard.map = map;
+    const mats = await createStructureMaterials(), map = new THREE.CanvasTexture(renderMapCanvas(this.level, 768)); map.colorSpace = THREE.SRGBColorSpace; mats.mapboard.map = map;
     for (const { cluster, mat, geometry } of this.layout.builder.geometries()) {
       const m = new THREE.Mesh(geometry, mats[mat]); m.name = `${cluster}:${mat}`; m.receiveShadow = true; m.castShadow = mat !== 'glass' && mat !== 'lamp' && mat !== 'rope' && mat !== 'solar'; m.matrixAutoUpdate = false; this.group.add(m); const s = geometry.boundingSphere!; this.cull(m, s.center, s.radius, Math.max(2, s.radius));
     }
@@ -46,8 +46,9 @@ export class WorldManager {
     const cv = new Float32Array(this.layout.coils.reduce((a, c) => a + (c.p.length - 1) * 6, 0)); let ci = 0; for (const { p } of this.layout.coils) for (let i = 1; i < p.length; i++) { p[i - 1].toArray(cv, ci); p[i].toArray(cv, ci + 3); ci += 6; }
     this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(cv, 3)), new THREE.LineBasicMaterial({ color: 0x6d6a63, transparent: true, opacity: 0.75 })));
     const t = this.terrain, L = this.lighting, y = (x: number, z: number) => t.heightAt(x, z);
-    L.addLamp(-20, y(-20, 62) + 2.7, 62, 0xffd9a8, 16, 11); L.addLamp(111, y(111, -106) + 2.7, -105.4, 0xcfe4ff, 26, 13); this.brazier = L.addLamp(this.weather.brazier.x, this.weather.brazier.y + 0.5, this.weather.brazier.z, 0xff8a3c, 14, 12); L.addLamp(-44.6, y(-45, -43) + 1.1, -44.6, 0xff9a50, 5, 7);
-    this.buildFlag(y(-7.5, 50));
+    for (const { at: [x, up, z], base, color, power, reach } of this.level.def.dressing.lamps) L.addLamp(x, y(base?.[0] ?? x, base?.[1] ?? z) + up, z, color, power, reach);
+    const f = this.weather.brazier; if (f) this.brazier = L.addLamp(f.x, f.y + 0.5, f.z, 0xff8a3c, 14, 12);
+    const flag = this.level.def.dressing.flag; if (flag) this.buildFlag(flag[0], y(...flag), flag[1]);
   }
   /** A door leaf with its battens, handles and hinges, in the leaf's own space so it can swing. */
   private hang(d: DoorDef, mats: Awaited<ReturnType<typeof createStructureMaterials>>) {
@@ -63,10 +64,10 @@ export class WorldManager {
     g.position.set(...d.hinge); g.rotation.y = d.yaw; this.group.add(g); this.leaves.set(d.id, g);
   }
   setDoors(list: readonly { def: { id: string }; yaw: number }[]) { for (const d of list) { const g = this.leaves.get(d.def.id); if (g) g.rotation.y = d.yaw; } }
-  private buildFlag(gy: number) { // original task-force pennant
+  private buildFlag(fx: number, gy: number, fz: number) { // original task-force pennant
     const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d')!; g.fillStyle = '#27343a'; g.fillRect(0, 0, 512, 320); g.fillStyle = '#c98a3a'; g.fillRect(0, 262, 512, 22);
     g.fillStyle = '#e8e0cc'; g.beginPath(); g.moveTo(120, 232); g.lineTo(226, 70); g.lineTo(276, 148); g.lineTo(308, 104); g.lineTo(392, 232); g.closePath(); g.fill(); g.fillStyle = '#27343a'; g.beginPath(); g.moveTo(226, 112); g.lineTo(196, 158); g.lineTo(224, 146); g.lineTo(236, 162); g.lineTo(250, 148); g.closePath(); g.fill();
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; this.flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5, 18, 6).translate(1.2, 0, 0), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 })); this.flag.position.set(-7.5, gy + 8.9, 50); this.flag.castShadow = true; this.group.add(this.flag);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; this.flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5, 18, 6).translate(1.2, 0, 0), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 })); this.flag.position.set(fx, gy + 8.9, fz); this.flag.castShadow = true; this.group.add(this.flag);
   }
   private async buildProps() {
     const byModel = new Map<string, THREE.Matrix4[]>(), q = new THREE.Quaternion(), e = new THREE.Euler();

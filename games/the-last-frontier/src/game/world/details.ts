@@ -1,5 +1,5 @@
-import * as THREE from 'three';
 import { ROADS } from '../../data/world/layout';
+import * as THREE from 'three';
 import { mulberry32 } from '../../utils/math';
 import type { MatName, StructureBuilder } from './StructureBuilder';
 import type { Footprint, Wire } from './structures';

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { DialogueChoice, DialogueLine } from '../../data/dialogue/mission01';
+import type { Vec2 } from '../../data/world/layout';
 import { VOICE } from '../../data/dialogue/voice';
 import { MISSION_01 } from '../../data/missions/mission01';
 import { useGame, type Overlay } from '../../store/gameStore';
@@ -22,13 +23,14 @@ import { ConversationStage } from '../narrative/ConversationStage';
 import { NPCManager } from '../npcs/NPCManager';
 import { NO_INTENT } from '../player/PlayerState';
 import { saveManager, type SaveGame } from '../save/SaveManager';
-import { getTerrain } from '../world/terrainData';
+import { SILENT_VALLEY } from '../../data/levels/silentValley';
+import { levelOf } from '../world/Level';
 import { QUALITY } from '../world/quality';
 import { WorldManager } from '../world/WorldManager';
 import { GameLoop } from './GameLoop';
 import { InputManager, type Action } from './InputManager';
 import { SceneManager } from './SceneManager';
-import { getLayout, Simulation } from './Simulation';
+import { Simulation } from './Simulation';
 
 interface Session { sim: Simulation; combat: CombatPresenter; /** Seconds since the player went down. */ lost: number; wantCheckpoint: boolean; view: PlayerCamera; /** The player's shadow. */ body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stage: ConversationStage | null; /** What the player's eyes rest on while talking or reading. */ focus: Framing; lastYaw: number; landed: number; saveIn: number }
 /** What the player's hands do with each thing in the valley. */
@@ -50,7 +52,7 @@ export class GameEngine {
   constructor(canvas: HTMLCanvasElement) {
     const s = useSettings.getState();
     this.sm = new SceneManager(canvas, s.quality, s.shadows);
-    this.world = new WorldManager(getTerrain(), getLayout(), s.quality, s.shadows); this.sm.scene.add(this.world.group);
+    this.world = new WorldManager(levelOf(SILENT_VALLEY), s.quality, s.shadows); this.sm.scene.add(this.world.group);
     this.input = new InputManager(canvas, (a) => this.action(a), () => { if (useGame.getState().phase === 'playing' && !useGame.getState().overlay) this.pause(); });
     this.loop = new GameLoop((dt) => this.step(dt), (dt, a) => this.render(dt, a), () => !!this.session && !FROZEN.includes(useGame.getState().overlay));
     this.applySettings(s); this.unsub = useSettings.subscribe((n) => this.applySettings(n));
@@ -175,14 +177,14 @@ export class GameEngine {
     if ((s.saveIn -= dt) < 0 && p.grounded) void this.save();
   }
   private surface(): Surface {
-    const { x, z, y } = this.session!.sim.player.pos;
-    for (const f of getLayout().footprints) { const dx = x - f.x, dz = z - f.z, c = Math.cos(f.yaw), n = Math.sin(f.yaw); if (Math.abs(dx * c - dz * n) < f.w / 2 && Math.abs(dx * n + dz * c) < f.d / 2) return f.kind === 'military' ? 'concrete' : 'wood'; }
-    if (y > getTerrain().heightAt(x, z) + 0.35) return 'wood';
-    return getTerrain().roadDistance(x, z) < 3.4 ? 'gravel' : 'earth';
+    const { x, z, y } = this.session!.sim.player.pos, { layout, terrain } = this.world.level;
+    for (const f of layout.footprints) { const dx = x - f.x, dz = z - f.z, c = Math.cos(f.yaw), n = Math.sin(f.yaw); if (Math.abs(dx * c - dz * n) < f.w / 2 && Math.abs(dx * n + dz * c) < f.d / 2) return f.kind === 'military' ? 'concrete' : 'wood'; }
+    if (y > terrain.heightAt(x, z) + 0.35) return 'wood';
+    return terrain.roadDistance(x, z) < 3.4 ? 'gravel' : 'earth';
   }
   private menuCamera(dt: number) {
-    const t = (this.menuTime += dt), T = getTerrain(), cam = this.sm.camera, a = Math.sin(t * 0.035);
-    cam.position.set(4 + a * 3, T.heightAt(3, 126) + 4.2 + Math.sin(t * 0.05) * 0.5, 125 + Math.cos(t * 0.03) * 2); cam.lookAt(-9 + a * 3, T.heightAt(0, 60) + 15, 30);
+    const t = (this.menuTime += dt), T = this.world.level.terrain, { eye, eyeBase, look, lookBase } = this.world.level.def.dressing.menu, cam = this.sm.camera, a = Math.sin(t * 0.035);
+    cam.position.set(eye[0] + a * 3, T.heightAt(...eyeBase) + eye[1] + Math.sin(t * 0.05) * 0.5, eye[2] + Math.cos(t * 0.03) * 2); cam.lookAt(look[0] + a * 3, T.heightAt(...lookBase) + look[1], look[2]);
     if (cam.fov !== 48) { cam.fov = 48; cam.updateProjectionMatrix(); }
   }
   private render(dt: number, alpha: number) {
@@ -200,17 +202,17 @@ export class GameEngine {
       s.stage?.update(wdt); s.npcs.update(wdt, s.sim.people, base, cam.position, npc?.id ?? null, QUALITY[set.quality].characterLod, (id) => s.sim.combat.squad.get(id), (id) => s.sim.story.mind(id)); s.combat.render(dt, wdt, set.cameraSway, QUALITY[set.quality].characterLod);
       if (npc) this.gaze.copy(s.focus.at).lerp(cam.position, 0.6).add(this.up); this.world.lighting.updateTorch(cam, p.torch, npc ? { from: this.gaze, to: s.focus.at } : null, dt);
       if ((this.publishIn -= dt) < 0) { this.publishIn = s.sim.combat.arsenal.weapon ? 0.05 : 0.1; this.publish(); }
-    } else if (g.phase !== 'loading') { this.menuCamera(dt); this.focus.set(0, getTerrain().heightAt(0, 86), 86); } else return;
+    } else if (g.phase !== 'loading') { this.menuCamera(dt); const [x, z] = this.world.level.def.dressing.menu.focus; this.focus.set(x, this.world.level.terrain.heightAt(x, z), z); } else return;
     cam.updateMatrixWorld(); this.world.weather.soft.scale.value = this.world.weather.glow.scale.value = this.sm.pointScale; this.world.update(wdt, cam.position, this.focus); if (this.session) this.world.setDoors(this.session.sim.doors.list);
-    const c = cam.position, d = (x: number, z: number) => Math.hypot(c.x - x, c.z - z);
-    audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(-28.9, 57.4), relay: d(113.4, -108.5), fire: d(6.6, 92.4) }, true);
+    const c = cam.position, from = this.world.level.def.dressing.sounds, d = (at?: Vec2) => (at ? Math.hypot(c.x - at[0], c.z - at[1]) : 1e4);
+    audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(from.generator), relay: d(from.relay), fire: d(from.fire) }, true);
     if (!(g.phase === 'menu' && g.screen === 'characters')) { this.sm.adapt(dt, set.adaptive); this.sm.render(dt); } // the character preview covers the scene
   }
   /** Turns the player's eyes to what they are dealing with: the other person's face, or the thing in front of them. */
   private attend(s: Session, t: InteractTarget, close: boolean, fov: number, dt: number): Framing {
     const f = s.focus, p = s.sim.player, eye = this.gaze.set(p.pos.x, p.pos.y + p.eye, p.pos.z); let quick = 4.2;
     if (t.kind === 'npc') { const body = s.npcs.get(t.id); if (body) f.at.lerp(body.eyes(this.up), 1 - Math.exp(-6 * dt)); this.up.set(0, 0.45, 0); f.fov = close ? 34 : Math.min(fov, 60); f.lean = close ? 0.35 : 0; f.near = 0.85; }
-    else if (t.id === 'binoculars') { const far = (useGame.getState().dialogue?.index ?? 0) === 0 ? VISTA[0] : VISTA[1]; f.at.set(far[0], getTerrain().heightAt(far[0], far[2]) + far[1], far[2]); f.fov = s.combat.hands.raisedGlasses ? 13 : fov; f.lean = 0; f.near = 1; quick = 2.6; }
+    else if (t.id === 'binoculars') { const far = (useGame.getState().dialogue?.index ?? 0) === 0 ? VISTA[0] : VISTA[1]; f.at.set(far[0], this.world.level.terrain.heightAt(far[0], far[2]) + far[1], far[2]); f.fov = s.combat.hands.raisedGlasses ? 13 : fov; f.lean = 0; f.near = 1; quick = 2.6; }
     else { f.fov = close ? Math.min(fov, 58) : fov; f.lean = close ? 0.28 : 0; f.near = 0.75; quick = 3; }
     const dx = f.at.x - eye.x, dy = f.at.y - (t.kind === 'npc' ? 0.2 : 0) - eye.y, dz = f.at.z - eye.z, flat = Math.hypot(dx, dz); if (flat < 0.25) return f;
     p.yaw = dampAngle(p.yaw, Math.atan2(-dx, -dz), quick, dt); p.pitch = damp(p.pitch, clamp(Math.atan2(dy, flat), -1.1, 0.8), quick, dt); return f;
@@ -218,7 +220,7 @@ export class GameEngine {
   private syncMission() { const m = this.session?.sim.mission; if (m) useGame.setState({ hint: m.current ? this.session!.sim.story.hint(m.current.id, m.current.hint) : '', objectiveIndex: m.index, objectiveCount: m.count, finished: m.finished, discovered: [...m.discovered], playSeconds: this.session!.sim.playSeconds }); }
   private publish() {
     const s = this.session; if (!s) return; const p = s.sim.player, i = s.sim.interaction.current, old = usePlayer.getState().prompt;
-    usePlayer.setState({ health: p.health, stamina: p.move.stamina, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, state: p.state, location: s.sim.location?.name ?? 'Silent Valley', prompt: i && (!s.sim.combat.contact || i.id.startsWith('revive_')) ? (old?.label === i.label && old.verb === i.verb ? old : { verb: i.verb, label: i.label }) : null, mouseFree: !this.input.locked, torch: p.torch, glasses: s.combat.hands.raisedGlasses, fps: Math.round(this.loop.fps) });
+    usePlayer.setState({ health: p.health, stamina: p.move.stamina, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, state: p.state, location: s.sim.location?.name ?? s.sim.level.def.name, prompt: i && (!s.sim.combat.contact || i.id.startsWith('revive_')) ? (old?.label === i.label && old.verb === i.verb ? old : { verb: i.verb, label: i.label }) : null, mouseFree: !this.input.locked, torch: p.torch, glasses: s.combat.hands.raisedGlasses, fps: Math.round(this.loop.fps) });
     for (const t of s.sim.story.takeNews()) useGame.getState().toast('info', 'Field notes', t);
     s.combat.publish(this.publishIn); const m = s.sim.mission; if ((m.current && s.sim.story.hint(m.current.id, m.current.hint) !== useGame.getState().hint) || m.discovered.size !== useGame.getState().discovered.length || m.count?.[0] !== useGame.getState().objectiveCount?.[0]) this.syncMission();
   }

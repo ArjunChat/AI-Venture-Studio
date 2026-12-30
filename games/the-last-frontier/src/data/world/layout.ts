@@ -1,15 +1,15 @@
-/** Geographic layout of the Silent Valley. World axes: +X east, +Z south, metres. Shared by terrain, physics, mission logic and map. */
+/** Geographic layout of the Silent Valley. World axes: +X east, +Z south, metres. The game reads it through data/levels/silentValley.ts. */
 export type Vec2 = [number, number];
 
 export const WORLD = { size: 400, cell: 2, limit: 188 };
 
-export interface Pad { id: string; x: number; z: number; hx: number; hz: number; falloff: number; lift: number; blend: number }
+export interface Pad { id: string; x: number; z: number; hx: number; hz: number; falloff: number; lift: number; blend: number; /** How much bare earth shows, 0 to 1. Fully trodden unless said otherwise. */ dirt?: number }
 export const PADS: Pad[] = [
   { id: 'fob', x: 0, z: 61, hx: 40, hz: 35, falloff: 16, lift: 0.4, blend: 1 },
-  { id: 'village', x: -60, z: -46, hx: 26, hz: 22, falloff: 18, lift: 1.5, blend: 0.86 },
+  { id: 'village', x: -60, z: -46, hx: 26, hz: 22, falloff: 18, lift: 1.5, blend: 0.86, dirt: 0.75 },
   { id: 'comms', x: 104, z: -104, hx: 21, hz: 18, falloff: 26, lift: 2, blend: 1 },
   { id: 'observation', x: 130, z: 22, hx: 10, hz: 9, falloff: 24, lift: 9, blend: 1 },
-  { id: 'clearing', x: -122, z: 56, hx: 7, hz: 7, falloff: 10, lift: 0, blend: 0.8 },
+  { id: 'clearing', x: -122, z: 56, hx: 7, hz: 7, falloff: 10, lift: 0, blend: 0.8, dirt: 0.3 },
 ];
 
 export interface Road { id: string; name: string; width: number; points: Vec2[] }
@@ -19,8 +19,8 @@ export const ROADS: Road[] = [
   { id: 'ridge', name: 'Ridge Trail', width: 1.3, points: [[-3, 8], [28, 2], [62, 4], [90, 18], [112, 24], [128, 22]] },
 ];
 
-export interface ForestPatch { x: number; z: number; rx: number; rz: number; density: number }
-export const FORESTS: ForestPatch[] = [
+export interface Forest { x: number; z: number; rx: number; rz: number; density: number }
+export const FORESTS: Forest[] = [
   { x: -128, z: 44, rx: 56, rz: 62, density: 1 },
   { x: -126, z: -92, rx: 52, rz: 50, density: 0.75 },
   { x: 78, z: -38, rx: 34, rz: 26, density: 0.5 },
@@ -43,7 +43,3 @@ export const LOCATIONS: WorldLocation[] = [
 ];
 
 export const SPAWN = { x: 5.5, z: 156, yaw: 0.05 };
-
-export function locationAt(x: number, z: number): WorldLocation | null {
-  return LOCATIONS.find((l) => (x - l.x) ** 2 + (z - l.z) ** 2 <= l.radius ** 2) ?? null;
-}

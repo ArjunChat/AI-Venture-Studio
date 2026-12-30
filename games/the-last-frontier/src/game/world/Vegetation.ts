@@ -4,7 +4,7 @@ import { ASSET_BASE, loadAssetTexture } from '../core/assets';
 import { SHARED } from './atmosphere';
 import type { QualityProfile } from './quality';
 import type { TreeInst } from './structures';
-import { naturalHeight, type TerrainData } from './terrainData';
+import type { TerrainData } from './terrainData';
 import { crossedQuads, treeGeometry, type TreeData } from './treeGeometry';
 
 const loadPlant = async (name: string, srgb: boolean) => { const t = await loadAssetTexture(`vegetation/${name}.webp`, srgb); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
@@ -72,8 +72,8 @@ export class Vegetation {
     // Forested slopes beyond the playable area: clustered stands that thin out towards the tree line and on cliffs.
     const rnd = mulberry32(99), outer = new Map<string, TreeInst[]>(); let n = 0;
     for (let i = 0; i < 90000 && n < Q.outerTrees; i++) {
-      const a = rnd() * Math.PI * 2, r = 205 + rnd() ** 1.35 * 560, x = Math.cos(a) * r, z = Math.sin(a) * r, s = rnd(), d = rnd(); if (Math.abs(x) < 198 && Math.abs(z) < 198) continue;
-      const y = naturalHeight(x, z), e = 4, sl = Math.hypot(naturalHeight(x + e, z) - y, naturalHeight(x, z + e) - y) / e, stand = 0.5 + 0.5 * Math.sin(x * 0.021 + 1 + Math.sin(z * 0.013) * 1.7) * Math.cos(z * 0.019 + Math.sin(x * 0.009) * 2);
+      const a = rnd() * Math.PI * 2, r = t.half + 5 + rnd() ** 1.35 * 560, x = Math.cos(a) * r, z = Math.sin(a) * r, s = rnd(), d = rnd(); if (Math.abs(x) < t.half - 2 && Math.abs(z) < t.half - 2) continue;
+      const y = t.natural(x, z), e = 4, sl = Math.hypot(t.natural(x + e, z) - y, t.natural(x, z + e) - y) / e, stand = 0.5 + 0.5 * Math.sin(x * 0.021 + 1 + Math.sin(z * 0.013) * 1.7) * Math.cos(z * 0.019 + Math.sin(x * 0.009) * 2);
       if (y > 235 || sl > 1.25 || d > (0.12 + stand * 1.1) * (1 - Math.max(0, (y - 120) / 125)) * (1.25 - sl * 0.75)) continue;
       const k = `${Math.floor(x / 190)},${Math.floor(z / 190)}`; (outer.get(k) ?? outer.set(k, []).get(k)!).push({ x, y: y - 0.4, z, s: 0.8 + s * 0.75, yaw: a * 40, kind: Math.floor(d * 97) % 4 }); n++;
     }
