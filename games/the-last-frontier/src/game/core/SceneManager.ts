@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { CAMERA } from '../../app/gameConfig';
 import type { SettingsQuality } from '../../store/settingsStore';
 import { FOG_COLOR, installAtmosphere, LIGHTING } from '../world/atmosphere';
+import { releaseEnvironment } from '../world/Environment';
 import { QUALITY, type QualityProfile } from '../world/quality';
 import { AmbientOcclusionPass } from './AmbientOcclusionPass';
 
@@ -62,6 +63,6 @@ export class SceneManager {
   dispose() {
     this.ro.disconnect(); this.composer?.dispose();
     this.scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m: THREE.Material) => m.dispose()); } });
-    this.scene.environment?.dispose(); this.renderer.dispose();
+    releaseEnvironment(this.scene); this.renderer.dispose();
   }
 }

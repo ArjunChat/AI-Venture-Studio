@@ -53,3 +53,6 @@ export const pair = (a: string, b: string) => [a, b].sort().join('|');
 /** Trust in words. The game never shows a number. */
 export type Band = 'cold' | 'wary' | 'steady' | 'firm' | 'close';
 export const band = (t: number): Band => (t < -25 ? 'cold' : t < 0 ? 'wary' : t < 26 ? 'steady' : t < 52 ? 'firm' : 'close');
+const MIDDLE: Record<Band, number> = { cold: -62.5, wary: -12.5, steady: 13, firm: 39, close: 76 };
+/** Trust between two missions: a third of the way to the middle of its band, so nobody changes their mind about the player overnight. */
+export const settle = (t: number) => t + (MIDDLE[band(t)] - t) / 3;

@@ -33,10 +33,15 @@ export function createSky(octaves: number) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), mat); sky.frustumCulled = false; sky.renderOrder = -10; sky.name = 'sky'; return sky;
 }
 
+const lights = new WeakMap<THREE.Scene, THREE.WebGLRenderTarget>();
+/** The picture belongs to a render target, and only freeing that frees its memory. */
+export function releaseEnvironment(scene: THREE.Scene) { lights.get(scene)?.dispose(); lights.delete(scene); scene.environment = null; }
+
 /** Image-based lighting from a CC0 Poly Haven HDRI, pre-filtered for PBR. Falls back to the procedural sky if it cannot load. */
 export async function applyEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene, sky: THREE.Mesh) {
-  const pm = new THREE.PMREMGenerator(renderer);
-  try { const hdr = await loadHDR('klippad_sunrise_1_1k.hdr'); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose(); }
-  catch { const s = new THREE.Scene(), c = sky.clone(); s.add(c); scene.environment = pm.fromScene(s, 0, 0.1, 100).texture; }
+  releaseEnvironment(scene); const pm = new THREE.PMREMGenerator(renderer); let light: THREE.WebGLRenderTarget;
+  try { const hdr = await loadHDR('klippad_sunrise_1_1k.hdr'); hdr.mapping = THREE.EquirectangularReflectionMapping; light = pm.fromEquirectangular(hdr); hdr.dispose(); }
+  catch { const s = new THREE.Scene(), c = sky.clone(); s.add(c); light = pm.fromScene(s, 0, 0.1, 100); }
+  scene.environment = light.texture; lights.set(scene, light);
   scene.environmentIntensity = LIGHTING.environment; scene.environmentRotation.y = 1.9; pm.dispose();
 }

@@ -18,7 +18,7 @@ function noiseTexture() {
 export async function createTerrainMaterial(quality: QualityProfile) {
   const size = quality.terrainTexture;
   const [alb, nr] = await Promise.all([loadLayerStrip('terrain_albedo.webp', 6, size, true), loadLayerStrip('terrain_nr.webp', 6, size, false)]);
-  const noise = noiseTexture(), m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.8 });
+  const noise = noiseTexture(), m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.8 }); m.addEventListener('dispose', () => { alb.dispose(); nr.dispose(); noise.dispose(); });
   m.defines = { ...m.defines, ...(quality.terrainSimple ? { TERRAIN_LOW: 1 } : {}) };
   m.onBeforeCompile = (s) => {
     s.uniforms.tAlb = { value: alb }; s.uniforms.tNR = { value: nr }; s.uniforms.tNoise = { value: noise };

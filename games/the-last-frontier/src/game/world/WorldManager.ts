@@ -89,4 +89,15 @@ export class WorldManager {
     const T = performance.now() / 1000; if (this.brazier) this.brazier.intensity = 12 + Math.sin(T * 11) * 2 + Math.sin(T * 23.7) * 2;
     if (this.flag) { const p = this.flag.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.6 - T * 5) * 0.13 * x); } p.needsUpdate = true; this.flag.geometry.computeVertexNormals(); this.flag.rotation.y = -0.35 + Math.sin(T * 0.3) * 0.15; }
   }
+  /** Takes the level out of the scene and frees its graphics memory. Pictures and models shared with the next level are sent to the graphics card again when they are drawn. */
+  dispose() { this.group.removeFromParent(); release(this.group); }
+}
+/** Frees everything below an object: shapes, materials, their pictures, instance data and shadow maps. */
+function release(root: THREE.Object3D) {
+  const materials = new Set<THREE.Material>();
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) { o.geometry.dispose(); for (const m of [o.material, o.customDepthMaterial].flat()) if (m) materials.add(m as THREE.Material); }
+    if (o instanceof THREE.Sprite) materials.add(o.material); if (o instanceof THREE.InstancedMesh) o.dispose(); if (o instanceof THREE.Light) o.dispose();
+  });
+  for (const m of materials) { for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose(); if (m instanceof THREE.ShaderMaterial) for (const u of Object.values(m.uniforms)) if (u.value instanceof THREE.Texture) u.value.dispose(); m.dispose(); }
 }

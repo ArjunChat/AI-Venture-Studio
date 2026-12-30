@@ -11,6 +11,7 @@ import type { EnemyDef } from '../ai/EnemyBrain';
 import type { Point } from '../ai/NavGrid';
 import type { CharacterId } from '../characters/CharacterData';
 import type { Gesture, Held } from '../firstperson/gestures';
+import type { CampaignView, Consequence, Facts, Setup } from '../campaign/progress';
 import type { LivingState, StoryDirector } from '../story/StoryDirector';
 import type { DecisionId, PlaceId } from '../story/WorldState';
 import type { LevelDef } from '../world/Level';
@@ -53,6 +54,8 @@ export interface MissionPackage {
   /** What the player's hands do with each thing. */ hands: Record<string, Gesture | Held>; /** A radio the player speaks into. */ radio?: string;
   /** What a pair of binoculars is turned to, line by line: x, height above the ground, z. */ views: Record<string, readonly (readonly [number, number, number])[]>;
   story: StoryRules;
+  /** How this mission begins after what came before. */ enter?(c: CampaignView): Setup;
+  /** What this mission writes down for those after it. Asked at every save, so it must follow from facts alone. */ leave?(f: Facts): Consequence;
 }
 /** Position in the main line of the last objective before the companions join; -1 when they are there from the start. */
 export const squadAfter = (p: MissionPackage) => p.def.objectives.findIndex((o) => o.id === p.squad.after);

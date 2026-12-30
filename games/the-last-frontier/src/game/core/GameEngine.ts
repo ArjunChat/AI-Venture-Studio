@@ -3,8 +3,8 @@ import type { DialogueChoice, DialogueLine } from '../../data/dialogue/mission01
 import type { Vec2 } from '../../data/world/layout';
 import { VOICE } from '../../data/dialogue/voice';
 import { missionOf } from '../../app/mission';
-import { FIRST_MISSION } from '../../data/campaign/missions';
-import { useGame, type Overlay } from '../../store/gameStore';
+import { FIRST_MISSION, missionById } from '../../data/campaign/missions';
+import { useGame, type MenuScreen, type Overlay } from '../../store/gameStore';
 import { useWardrobe } from '../../store/wardrobeStore';
 import { usePlayer } from '../../store/playerStore';
 import { useSettings, type Settings } from '../../store/settingsStore';
@@ -23,14 +23,15 @@ import type { InteractTarget } from '../interaction/InteractionManager';
 import { ConversationStage } from '../narrative/ConversationStage';
 import { NPCManager } from '../npcs/NPCManager';
 import { NO_INTENT } from '../player/PlayerState';
+import { advance, nextMission } from '../campaign/progress';
 import { saveManager, type SaveGame } from '../save/SaveManager';
-import { levelOf } from '../world/Level';
+import { forgetLevel, levelOf, type LevelDef } from '../world/Level';
 import { QUALITY } from '../world/quality';
 import { WorldManager } from '../world/WorldManager';
 import { GameLoop } from './GameLoop';
 import { InputManager, type Action } from './InputManager';
 import { SceneManager } from './SceneManager';
-import { Simulation } from './Simulation';
+import { finishedSave, Simulation } from './Simulation';
 
 interface Session { sim: Simulation; combat: CombatPresenter; /** Seconds since the player went down. */ lost: number; wantCheckpoint: boolean; view: PlayerCamera; /** The player's shadow. */ body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stage: ConversationStage | null; /** What the player's eyes rest on while talking or reading. */ focus: Framing; lastYaw: number; landed: number; saveIn: number }
 const HELD: readonly string[] = ['page', 'glasses', 'mic'];
@@ -40,7 +41,7 @@ const FROZEN: Overlay[] = ['pause', 'settings', 'map', 'intro', 'complete', 'loa
 
 /** Presents the Simulation: rendering, input, audio and the bridge to the UI stores. */
 export class GameEngine {
-  private readonly sm: SceneManager; private readonly world: WorldManager; private readonly input: InputManager; private readonly loop: GameLoop;
+  private readonly sm: SceneManager; private world: WorldManager; /** Building the world was begun, and it stands complete. */ private begun = false; private standing = false; private readonly input: InputManager; private readonly loop: GameLoop;
   session: Session | null = null;
   private readonly focus = new THREE.Vector3(); private readonly gaze = new THREE.Vector3(); private readonly up = new THREE.Vector3(0, 0.45, 0); private publishIn = 0; private menuTime = 0; private disposed = false;
   private readonly unsub: () => void; private readonly abort = new AbortController();
@@ -58,28 +59,51 @@ export class GameEngine {
   }
   private applySettings(s: Settings) { this.sm.setResolution(s.resolution); this.sm.renderer.shadowMap.enabled = s.shadows; this.world.lighting.sun.castShadow = s.shadows; this.input.crouchToggleMode = s.crouchToggle; if (!s.crouchToggle) this.input.crouchToggled = false; this.input.aimToggleMode = s.aimToggle; this.input.bind(s.bindings); const c = this.session?.sim.combat; if (c && c.difficulty !== s.difficulty) c.setDifficulty(s.difficulty); audio.setLevels(s); }
 
-  /** Loads the valley and shows the menu. */
+  /** Loads the place of the saved game, or the valley, and shows the menu. */
   async boot() {
     const report = (progress: number, loadingLabel: string) => useGame.setState({ progress, loadingLabel });
-    report(0.05, 'Surveying terrain'); await new Promise((r) => setTimeout(r, 30));
-    await this.world.load(this.sm.renderer, this.sm.scene, report);
+    report(0.05, 'Surveying terrain'); const { save, trouble } = await saveManager.recover(), replay = await saveManager.loadReplay(); if (this.disposed) return; await new Promise((r) => setTimeout(r, 30));
+    await this.enterLevel(missionOf(save?.mission.missionId ?? '').level, report);
     if (this.disposed) return;
-    report(0.9, 'Compiling materials'); this.sm.resize(); this.menuCamera(0); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera);
-    const { save, trouble } = await saveManager.recover(); if (this.disposed) return;
-    this.loop.start(); report(1, 'Ready'); useGame.setState({ phase: 'menu', screen: 'main', save, trouble, characterId: save?.characterId ?? useGame.getState().characterId });
+    report(0.9, 'Compiling materials'); this.sm.resize(); this.menuCamera(0); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera); if (this.disposed) return;
+    this.loop.start(); report(1, 'Ready'); useGame.setState({ phase: 'menu', screen: 'main', save, trouble, replay, characterId: save?.characterId ?? useGame.getState().characterId });
+  }
+  /** Replaces the world with another place. The old one leaves the graphics card first, so two levels are never held at once. */
+  private async enterLevel(def: LevelDef, report: (progress: number, label: string) => void) {
+    const was = this.world.level.def; if (was.id === def.id && this.standing) return;
+    if (was.id !== def.id || this.begun) { const s = useSettings.getState(); this.world.dispose(); forgetLevel(was); this.standing = false; this.world = new WorldManager(levelOf(def), s.quality, s.shadows); this.sm.scene.add(this.world.group); }
+    this.begun = true; await this.world.load(this.sm.renderer, this.sm.scene, report); this.standing = true;
   }
 
-  async start(characterId: CharacterId, save?: SaveGame) {
+  /** Continues a save, or begins a new campaign without one. */
+  start(characterId: CharacterId, save?: SaveGame) { return this.play(characterId, { save }); }
+  /** Goes on to the mission after the finished one. Nothing is written before the new place stands, so if it cannot be loaded the finished save is still there. */
+  async advance() {
+    const s = this.session; if (s?.sim.replay) return false; if (s) await this.save(); const from = s ? s.sim.serialize() : useGame.getState().save; if (!from?.mission.finished) return false; const next = nextMission(from.mission.missionId); if (!next) return false;
+    const done = await finishedSave(from); await this.play(done.characterId, { save: advance(done, next), from: done }); return true;
+  }
+  /** Plays a finished mission again as it was when it began, on the side. The campaign is only read. */
+  async replay(mission: string) {
+    if (this.session && !this.session.sim.replay) await this.save(); const campaign = await saveManager.loadGame(), pkg = missionById(mission); if (!campaign || !pkg || !campaign.campaign.completed.some((c) => c.id === mission)) return false;
+    const begin = pkg === FIRST_MISSION ? undefined : await saveManager.loadStart(mission); if (begin === null) return false;
+    await this.play(campaign.characterId, { save: begin, replay: true, opening: true }); return true;
+  }
+  /** Goes on with a replay that was left. */
+  async resumeReplay() { const r = await saveManager.loadReplay(); if (r) await this.play(r.characterId, { save: r }); }
+  async dropReplay() { await saveManager.dropReplay(); useGame.setState({ replay: null }); }
+
+  /** `from` is the finished save that led to this mission; `opening` says that `save` is the first moment of one. */
+  private async play(characterId: CharacterId, { save, replay = save?.replay ?? false, from, opening = !save || !!from }: { save?: SaveGame; replay?: boolean; from?: SaveGame; opening?: boolean }) {
     await useWardrobe.getState().hydrate(); const wardrobe = useWardrobe.getState().outfits, detail = QUALITY[useSettings.getState().quality].characterDetail;
     this.input.lock(); useGame.setState({ phase: 'loading', progress: 0.3, loadingLabel: `Deploying ${getCharacter(characterId).name}` }); this.endSession();
     try {
-      const st = useGame.getState;
+      const st = useGame.getState; await this.enterLevel((save ? missionOf(save.mission.missionId) : FIRST_MISSION).level, (p, loadingLabel) => useGame.setState({ progress: p * 0.6, loadingLabel })); if (this.disposed) return;
       const sim = await Simulation.create(characterId, {
         onObjectiveComplete: (o, next) => { audio.objective(); this.syncMission(); st().toast('objective', 'Objective complete', o.title); if (next) setTimeout(() => this.session && st().toast('info', 'New objective', next.title), 900); if (this.session) this.session.wantCheckpoint = true; },
         onMissionComplete: () => { audio.missionComplete(); this.syncMission(); void this.save(); setTimeout(() => { if (this.session?.sim === sim) this.overlay('complete'); }, 1500); },
         onOptional: (o, state) => { if (state === 'open') setTimeout(() => this.session?.sim === sim && st().toast('info', 'Optional', o.title), 2600); else { audio.objective(); st().toast('objective', 'Optional objective complete', o.title); if (this.session) this.session.wantCheckpoint = true; } },
         onDiscover: (l) => st().toast('discovery', 'Location discovered', l.name),
-      }, save, wardrobe[characterId], useSettings.getState().difficulty);
+      }, save, wardrobe[characterId], useSettings.getState().difficulty, undefined, replay);
       const c = getCharacter(characterId), npcs = new NPCManager();
       useGame.setState({ progress: 0.6, loadingLabel: 'Assembling the task force' });
       const [body] = await Promise.all([CharacterController.load(c.model, c.gender, sim.outfit, { detail: 'low' }), npcs.spawn(sim.pkg.cast, sim.narrative, sim.surfaceAt, wardrobe, detail)]);
@@ -91,9 +115,9 @@ export class GameEngine {
       view.update(sim.player, 1, 0.016, useSettings.getState().fov, 0); this.world.vegetation.update(this.sm.camera.position, 0, true);
       useGame.setState({ progress: 0.85, loadingLabel: 'Compiling materials' }); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera);
       this.syncMission(); this.publish(); this.input.clear(); this.input.takeLook();
-      useGame.setState({ phase: 'playing', missionId: sim.pkg.def.id, characterId, dialogue: null, toasts: [] }); this.overlay(save ? null : 'intro');
-      if (!save) { await this.save(); await saveManager.saveCheckpoint(sim.serialize()); }
-    } catch (e) { console.error(e); this.endSession(); this.input.unlock(); useGame.setState({ phase: 'menu', screen: 'main', error: 'The mission could not be loaded. Check your connection and try again.' }); }
+      useGame.setState({ phase: 'playing', missionId: sim.pkg.def.id, characterId, replaying: replay, dialogue: null, toasts: [] }); this.overlay(opening ? 'intro' : null);
+      if (opening) { const g = sim.serialize(); await saveManager.begin(g, from); this.keep(g); }
+    } catch (e) { console.error(e); this.endSession(); this.input.unlock(); useGame.setState({ phase: 'menu', screen: 'main', replaying: false, error: 'The mission could not be loaded. Check your connection and try again.' }); }
   }
   private endSession() { const s = this.session; if (!s) return; this.session = null; this.input.menuOpen = false; s.combat.dispose(); s.npcs.dispose(); s.body.dispose(); s.sim.dispose(); }
 
@@ -104,16 +128,22 @@ export class GameEngine {
   }
   pause() { audio.ui('back'); this.overlay('pause'); void this.save(); }
   resume() { audio.ui('click'); this.overlay(null); }
-  async quitToMenu() { await this.save(); this.overlay(null); this.endSession(); this.input.enabled = false; this.input.unlock(); useGame.setState({ phase: 'menu', screen: 'main', save: await saveManager.loadGame(), dialogue: null, toasts: [] }); }
+  async quitToMenu(screen: MenuScreen = 'main') {
+    await this.save(); const r = this.session?.sim; if (r?.replay && r.mission.finished) await saveManager.dropReplay(); // its result is kept, and there is nothing left to go on with
+    this.overlay(null); this.endSession(); this.input.enabled = false; this.input.unlock(); useGame.setState({ phase: 'menu', screen, replaying: false, save: await saveManager.loadGame(), replay: await saveManager.loadReplay(), dialogue: null, toasts: [] });
+  }
   async save() {
     const s = this.session; if (!s || !s.sim.canSave) return false; // a fight or a defeat is never written down
-    const g = s.sim.serialize(), ok = await saveManager.saveGame(g); useGame.setState({ save: g, trouble: null, savedAt: Date.now() }); s.saveIn = 30; return ok;
+    const g = s.sim.serialize(), ok = await saveManager.saveGame(g); if (g.replay) await saveManager.finishReplay(g); this.keep(g); s.saveIn = 30; return ok;
   }
+  /** What the interface knows about the last save. A replay never takes the campaign's place there either. */
+  private keep(g: SaveGame) { useGame.setState(g.replay ? { replay: g, savedAt: Date.now() } : { save: g, trouble: null, savedAt: Date.now() }); }
   /** Keeps a restart point as soon as it is quiet. */
   private async checkpoint() { const s = this.session!; s.wantCheckpoint = false; await saveManager.saveCheckpoint(s.sim.serialize()); await this.save(); }
   /** Back to the last checkpoint, or to the start of the mission. */
   async restart(from: 'checkpoint' | 'mission') {
-    const s = this.session; if (!s) return; const id = s.sim.characterId, c = from === 'checkpoint' ? await saveManager.loadCheckpoint() : null; await this.start(id, c?.characterId === id ? c : undefined);
+    const s = this.session; if (!s) return; const { characterId: id, replay, pkg } = s.sim, c = from === 'checkpoint' ? await saveManager.loadCheckpoint(replay) : null; if (c?.characterId === id) { await this.play(id, { save: c }); return; }
+    const first = pkg === FIRST_MISSION ? null : await saveManager.loadStart(pkg.def.id); await this.play(id, { save: first ?? undefined, replay, opening: true });
   }
   equip(id: WeaponId) { const s = this.session; if (!s) return; s.sim.combat.arsenal.equip(id); audio.interact(); s.combat.hands.gesture('take'); if (!s.sim.combat.arsenal.active) this.input.selectWeapon('primary'); this.overlay(null); this.input.selectWeapon('primary'); s.wantCheckpoint = true; }
   private menu(open: boolean) { this.input.menuOpen = open; if (useCombat.getState().menu !== open) useCombat.setState({ menu: open }); }

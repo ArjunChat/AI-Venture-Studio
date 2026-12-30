@@ -8,6 +8,7 @@ import type { LocationId, WorldLocation } from '../../data/world/layout';
 import { CombatSystem } from '../combat/CombatSystem';
 import type { Body } from '../combat/Ballistics';
 import { CampaignState } from '../campaign/CampaignState';
+import { settled } from '../campaign/progress';
 import { displayName, getCharacter, type CharacterId } from '../characters/CharacterData';
 import { DEFAULT_OUTFITS, sanitizeOutfit, type Customization } from '../characters/Customization';
 import { Doors } from '../interaction/Doors';
@@ -51,6 +52,7 @@ export class Simulation {
   readonly people = new Map<string, NPCMotion>();
   location: WorldLocation | null = null;
   playSeconds = 0;
+  /** Played again on the side. It is written into every save, and nothing marked with it can reach the campaign. */ replay = false;
   outfit: Customization;
   private readonly doorways: { x: number; z: number }[]; private social = 0;
   private readonly bodies = new Set<number>();
@@ -76,10 +78,10 @@ export class Simulation {
     this.encounter = new EncounterDirector({ pkg, combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt });
     this.story = new StoryDirector({ pkg, mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: (id) => { const t = this.interaction.get(id); return !!t && this.inSight(t); } }); this.encounter.onErrand = (t) => this.story.inspected(t);
   }
-  static async create(characterId: CharacterId, events: SimulationEvents = {}, save?: SaveGame, outfit?: Customization, difficulty: DifficultyId = 'regular', mission?: MissionPackage) {
+  static async create(characterId: CharacterId, events: SimulationEvents = {}, save?: SaveGame, outfit?: Customization, difficulty: DifficultyId = 'regular', mission?: MissionPackage, replay = save?.replay ?? false) {
     const pkg = mission ?? (save ? missionById(save.mission.missionId) : FIRST_MISSION); if (!pkg) throw new Error(`Unknown mission ${save!.mission.missionId}`);
     const s = new Simulation(await PhysicsManager.create(), pkg, characterId, events, difficulty);
-    if (outfit) s.outfit = sanitizeOutfit(characterId, outfit);
+    s.replay = replay; if (outfit) s.outfit = sanitizeOutfit(characterId, outfit);
     if (save) s.restore(save);
     return s;
   }
@@ -137,11 +139,11 @@ export class Simulation {
   }
 
   serialize(): SaveGame {
-    const p = this.player;
+    const p = this.player, world = this.story.serialize();
     return {
       version: SAVE_VERSION, savedAt: Date.now(), playSeconds: this.playSeconds, characterId: this.characterId, customization: { ...this.outfit },
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.move.stamina },
-      mission: this.mission.serialize(), discovered: [...this.mission.discovered], flags: [...this.narrative.flags], doors: this.doors.serialize(), combat: this.encounter.serialize(), world: this.story.serialize(), campaign: this.campaign.serialize(),
+      mission: this.mission.serialize(), discovered: [...this.mission.discovered], flags: [...this.narrative.flags], doors: this.doors.serialize(), combat: this.encounter.serialize(), world, campaign: settled(this.campaign.serialize(), world, this.pkg), ...(this.replay ? { replay: true as const } : {}),
     };
   }
   private restore(s: SaveGame) {
@@ -153,3 +155,6 @@ export class Simulation {
   }
   dispose() { this.physics.dispose(); }
 }
+
+/** A finished save with everything that follows from finishing it written down, whatever version it comes from. Saves from before Stage 4 have no story of their own yet; loading them works it out. */
+export async function finishedSave(save: SaveGame): Promise<SaveGame> { const s = await Simulation.create(save.characterId, {}, save); s.story.update(1, null); const g = { ...s.serialize(), savedAt: save.savedAt }; s.dispose(); return g; }

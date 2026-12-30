@@ -13,7 +13,7 @@ export interface DialogueState { targetId: string; title: string; kind: 'npc' | 
 interface GameState {
   phase: Phase; progress: number; loadingLabel: string; error: string | null;
   screen: MenuScreen; startAfterSelect: boolean; overlay: Overlay;
-  characterId: CharacterId; missionId: string; save: SaveGame | null; /** Why the last save is not what is offered. */ trouble: Recovered['trouble'];
+  characterId: CharacterId; missionId: string; save: SaveGame | null; /** A replay that was left before its end. */ replay: SaveGame | null; /** What is being played is a replay. */ replaying: boolean; /** Why the last save is not what is offered. */ trouble: Recovered['trouble'];
   objectiveIndex: number; /** Advice for the current objective, shaped by what has happened. */ hint: string; objectiveCount: [number, number] | null; finished: boolean; playSeconds: number;
   discovered: LocationId[]; dialogue: DialogueState | null; toasts: Toast[]; savedAt: number;
   toast(kind: Toast['kind'], title: string, text: string): void;
@@ -21,6 +21,6 @@ interface GameState {
 let nextToast = 1;
 export const useGame = create<GameState>((set) => ({
   phase: 'loading', progress: 0, loadingLabel: 'Starting', error: null, screen: 'main', startAfterSelect: false, overlay: null,
-  characterId: 'aditya', missionId: '', save: null, trouble: null, objectiveIndex: 0, hint: '', objectiveCount: null, finished: false, playSeconds: 0, discovered: [], dialogue: null, toasts: [], savedAt: 0,
+  characterId: 'aditya', missionId: '', save: null, replay: null, replaying: false, trouble: null, objectiveIndex: 0, hint: '', objectiveCount: null, finished: false, playSeconds: 0, discovered: [], dialogue: null, toasts: [], savedAt: 0,
   toast(kind, title, text) { const id = nextToast++; set((s) => ({ toasts: [...s.toasts.slice(-2), { id, kind, title, text }] })); setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 5200); },
 }));
