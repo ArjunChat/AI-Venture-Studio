@@ -44,7 +44,7 @@ def run(id):
     r=R['eyes']; W=np.zeros((len(r['V']),len(names)+2)); L=r['V'][:,0]>0; W[L,len(names)]=1; W[~L,len(names)+1]=1; c=compact(r['V'],dict(N=vnormals(r['V'],r['Q']),W=W),r['Q']); parts['eyes']=c
     EYE[0]=eyes['L'][1]; bake_skin(id,p); mk=[np.asarray(x) for x in Image.open(OUT+'facemask.png').split()]; hv=b['V'][w[:,hb]>.5]; hc=np.array([0,eyes['L'][1]+.02,(hv[:,2].max()+hv[:,2].min())/2]); down=lambda q:np.array([0,-1,.25])*np.ones((len(q),1))+np.stack([q[:,0]*2,0*q[:,0],0*q[:,0]],1)
     ey=eyes['L'][1]; R2=dict(R); R2['body']=dict(b,Q=b['Q'])
-    if id!='nandita':
+    if p['hair']!='bun':
         parts['hair_crop']=cards(R2,1,.017,.0085,5200,1,head_grain(hc),.24,mk[2])
         top=lambda q:.014+.022*np.clip((q[:,1]-hc[1]-.012)/.055,0,1)
         def swept(q):
@@ -53,12 +53,16 @@ def run(id):
         parts['mous']=cards(R2,1,.011,.0045,520,2,lambda q:np.stack([np.sign(q[:,0])*(.5+np.abs(q[:,0])*22),-np.ones(len(q)),.2*np.ones(len(q))],1),.22,mk[1])
         bm=np.maximum(mk[0],mk[1]); parts['beard']=cards(R2,1,.020,.0068,2600,4,down,.30,bm)
         if id=='sentry': parts['beard_full']=cards(R2,1,.040,.0085,3000,6,down,.34,bm)
-    if id=='nandita':
+    if p['hair']=='bun':
         edge=np.clip(255-np.abs(mk[2].astype(float)-150)*2.4,0,255); edge[:, :]=edge*.8; parts['hair_line']=cards(R2,1,.034,.0075,1500,9,lambda q:np.stack([-(q-hc)[:,0]*.3,.75*np.ones(len(q)),-1.1*np.ones(len(q))],1),.10,edge)
         r=R['hair']; fr=np.clip((r['V'][:,2]-hc[2]-.02)/.055,0,1)*np.clip((r['V'][:,1]-hc[1])/.03,0,1); r['V']=r['V']+np.stack([0*fr,-.013*fr,.0045*fr],1); hn=vnormals(r['V'],r['Q']); parts['hair_a']=compact(r['V']+hn*.0022,dict(N=hn,W=r['W']),r['Q'])
     G=dict(vest_command=lambda:vest_command(f),vest_assault=lambda:vest_assault(f),vest_rig=lambda:vest_rig(f),pack_patrol=lambda:pack(f,'patrol',.050),pack_radio=lambda:pack(f,'radio',.050),pack_day=lambda:pack(f,'day',.050),belt=lambda:belt(f,False),belt_kit=lambda:belt(f),helmet=lambda:helmet(f),cap=lambda:cap(f),beanie=lambda:beanie(f),headset=lambda:headset(f),scarf=lambda:scarf(f),knees=lambda:kneepads(f),shafts=lambda:sh,gloves_full=lambda:gloves(f,True),gloves_half=lambda:gloves(f,False),patch=lambda:patch(f))
     if id=='sentry': G={k:G[k] for k in('vest_assault','belt_kit','shafts','gloves_half','patch','scarf','knees')}|dict(turban=lambda:turban(f))
     if id=='signaller': G={k:G[k] for k in('vest_rig','belt','shafts','gloves_half','patch','scarf','beanie','cap','headset')}
+    k_=p.get('kit')
+    if k_=='worn': G={k:G[k] for k in('belt','shafts','gloves_half','patch','scarf','beanie')}
+    if k_=='patient': G=dict(bandage=lambda:bandage(f),scarf=lambda:scarf(f),shafts=lambda:sh)
+    if k_=='villager': G=dict(topi=lambda:topi(f),beanie=lambda:beanie(f),scarf=lambda:scarf(f),shafts=lambda:sh)
     if id=='elder': G=dict(topi=lambda:topi(f),scarf=lambda:scarf(f),shafts=lambda:sh)
     gear={k:v() for k,v in G.items()}; ut=dict(V=V,N=uN,tri=tri(u['Q'])); hd=dict(V=b['V'],N=bN,tri=tri(Qh))
     ao([v for v in gear.values()],[ut,hd],20); parts.update(gear)

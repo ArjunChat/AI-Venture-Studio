@@ -25,5 +25,18 @@ PEOPLE={
  'signaller':dict(tall=1.70,macro=dict(gender=1,age=.40,muscle=.52,weight=.44,proportions=.6,height=.46),race=dict(caucasian=.2,african=.04,asian=.76),
    skin=SK+'young_asian_male',tone=(.70,.56,.45),con=1.08,brow='eyebrow009',hair='short04',beard=.08,
    t={'head/head-round':.35,'head/head-oval':.2,**B('cheek-bones-incr',.4),**B('cheek-volume-incr',.25),**E('eye-eyefold-down',.2),**E('eye-height2-decr',.15),'nose/nose-width3-incr':.2,'nose/nose-hump-decr':.2,'nose/nose-scale-vert-decr':.06,'chin/chin-width-incr':.12,'mouth/mouth-lowerlip-volume-incr':.12}),
+ # Mission 02
+ 'dar':dict(tall=1.76,kit='worn',macro=dict(gender=1,age=.64,muscle=.60,weight=.44,proportions=.55,height=.55),race=dict(caucasian=.82,african=.04,asian=.14),
+   skin=SK+'middleage_caucasian_male',tone=(.72,.585,.49),con=1.22,brow='eyebrow009',hair='short04',beard=.9,moustache=1,grey=.22,
+   t={'head/head-oval':.35,'head/head-fat-decr':.3,'nose/nose-scale-vert-incr':.28,'nose/nose-hump-incr':.45,'nose/nose-width1-decr':.1,**B('cheek-bones-incr',.45),**B('cheek-volume-decr',.4),**E('eye-bag-incr',.5),**E('eye-eyefold-down',.4),**E('eye-height2-decr',.2),'chin/chin-height-incr':.15,'mouth/mouth-laugh-lines-in':.4,'mouth/mouth-upperlip-volume-decr':.25,'forehead/forehead-temple-decr':.2}),
+ 'karan':dict(tall=1.68,kit='patient',macro=dict(gender=1,age=.46,muscle=.62,weight=.46,proportions=.56,height=.44),race=dict(caucasian=.32,african=.04,asian=.64),
+   skin=SK+'young_asian_male',tone=(.64,.51,.42),con=1.12,brow='eyebrow009',hair='short02',beard=.22,
+   t={'head/head-square':.35,'head/head-oval':.1,**B('cheek-bones-incr',.3),**B('cheek-volume-decr',.15),**E('eye-eyefold-down',.3),**E('eye-bag-incr',.3),'nose/nose-width3-incr':.3,'nose/nose-volume-incr':.15,'nose/nose-point-down':.1,'chin/chin-width-incr':.25,'chin/chin-prominent-incr':.12,'mouth/mouth-scale-horiz-incr':.12}),
+ 'pema':dict(tall=1.60,kit='villager',macro=dict(gender=.0,age=.66,muscle=.52,weight=.54,proportions=.55,height=.42),race=dict(caucasian=.18,african=.03,asian=.79),
+   skin=SK+'middleage_asian_female',tone=(.66,.535,.445),con=1.1,brow='eyebrow012',hair='bun',beard=0,
+   t={'head/head-round':.45,**B('cheek-bones-incr',.45),**B('cheek-volume-incr',.2),**E('eye-eyefold-down',.3),**E('eye-bag-incr',.2),'nose/nose-width3-incr':.2,'nose/nose-hump-decr':.15,'nose/nose-scale-vert-decr':.05,'chin/chin-width-incr':.1,'mouth/mouth-laugh-lines-in':.35,'mouth/mouth-lowerlip-volume-incr':.1}),
+ 'gonbo':dict(tall=1.71,kit='villager',macro=dict(gender=1,age=.78,muscle=.55,weight=.42,proportions=.45,height=.47),race=dict(caucasian=.26,african=.05,asian=.69),
+   skin=SK+'middleage_asian_male',tone=(.50,.385,.30),con=1.35,brow='eyebrow011',hair='short04',beard=.25,moustache=1,grey=.45,
+   t={'head/head-rectangular':.4,'head/head-age-incr':.45,'head/head-fat-decr':.3,**B('cheek-bones-incr',.55),**B('cheek-volume-decr',.35),**E('eye-bag-incr',.4),**E('eye-eyefold-down',.55),**E('eye-height2-decr',.3),'nose/nose-hump-incr':.15,'nose/nose-width3-incr':.3,'chin/chin-prominent-incr':.2,'mouth/mouth-laugh-lines-in':.6,'mouth/mouth-scale-horiz-incr':.15}),
 }
 HAIR={'bun':'hair01/hair/rehmanpolanski_hair_bun_brown/*.mhclo'}

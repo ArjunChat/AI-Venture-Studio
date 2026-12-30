@@ -6,7 +6,7 @@ def make(id,clothes=()):
     b=H.create_human(macro_detail_dict=m)
     for t,w in p['t'].items(): T.load_target(b,MH+'/mpfb/data/targets/'+t+'.target.gz',weight=w)
     r=H.add_builtin_rig(b,'game_engine')
-    A={'eyes':SYS+'eyes/high-poly/high-poly.mhclo','brows':SYS+f"eyebrows/{p['brow']}/{p['brow']}.mhclo",'lashes':SYS+'eyelashes/eyelashes0%d/eyelashes0%d.mhclo'%((1,1) if id!='nandita' else (4,4)),'teeth':SYS+'teeth/teeth_base/teeth_base.mhclo'}
+    A={'eyes':SYS+'eyes/high-poly/high-poly.mhclo','brows':SYS+f"eyebrows/{p['brow']}/{p['brow']}.mhclo",'lashes':SYS+'eyelashes/eyelashes0%d/eyelashes0%d.mhclo'%((1,1) if p['macro']['gender']>.5 else (4,4)),'teeth':SYS+'teeth/teeth_base/teeth_base.mhclo'}
     if p['hair']: A['hair']=glob.glob(P+HAIR[p['hair']])[0] if p['hair'] in HAIR else SYS+f"hair/{p['hair']}/{p['hair']}.mhclo"
     A.update(clothes); kind=dict(eyes='Eyes',brows='Eyebrows',lashes='Eyelashes',teeth='Teeth',hair='Hair'); out={'body':b,'rig':r}
     for k,f in A.items():

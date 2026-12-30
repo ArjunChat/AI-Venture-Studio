@@ -47,7 +47,7 @@ def vnormals(V,polys):
     return N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-12)
 CL={'uniform':SYS+'clothes/male_casualsuit01/male_casualsuit01.mhclo','boots':SYS+'clothes/shoes03/shoes03.mhclo'}
 def build(id,clothes=CL):
-    p=PEOPLE[id]; g='f' if id=='nandita' else 'm'; o=make(id,clothes); rig=o['rig']
+    p=PEOPLE[id]; g='f' if p['macro']['gender']<.5 else 'm'; o=make(id,clothes); rig=o['rig']
     J={INV[b.name]:bl2g(b.head_local) for b in rig.data.bones if b.name in INV}
     N,D,Rw=solve(J,g); names=list(MAP); R={}
     Vb,Wb,Pb=arrays(o['body'])

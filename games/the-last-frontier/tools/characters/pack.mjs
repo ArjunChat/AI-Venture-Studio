@@ -13,7 +13,7 @@ const OUT = path.resolve(import.meta.dirname, '../../public/assets/characters');
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const CARDS = /^(hair_crop|hair_line|beard|mous)/, NEAR = { teeth: 0.3, hands: 0.85, gloves_full: 0.85, gloves_half: 0.85, vest_command: 0.8, vest_assault: 0.75, vest_rig: 0.8, uniform: 0.8 }, NO_LOD = new Set(['brows', 'lashes', 'eyes', 'teeth', 'patch']);
-for (const id of ids.length ? ids : ['aditya', 'nandita', 'rohan', 'vikram', 'sentry', 'elder']) {
+for (const id of ids.length ? ids : ['aditya', 'nandita', 'rohan', 'vikram', 'sentry', 'elder', 'signaller', 'dar', 'karan', 'pema', 'gonbo']) {
   const meta = JSON.parse(readFileSync(`${WORK}/${id}.json`, 'utf8')), raw = readFileSync(`${WORK}/${id}.bin`), ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length);
   const f32 = ([o, n]) => new Float32Array(ab, o, n), u16 = ([o, n]) => new Uint16Array(ab, o, n), u32 = ([o, n]) => new Uint32Array(ab, o, n);
   const doc = new Document(), buf = doc.createBuffer(), root = doc.createNode('person').setExtras(meta.info), nodes = new Map();
@@ -39,7 +39,7 @@ for (const id of ids.length ? ids : ['aditya', 'nandita', 'rohan', 'vikram', 'se
     add(name, idx, p.morph);
     if (NO_LOD.has(name)) continue;
     let low;
-    if (CARDS.test(name) || (name.startsWith('hair_a') && id !== 'nandita')) low = idx.filter((_, i) => Math.floor(i / 12) % 3 === 0); // every third strand card
+    if (CARDS.test(name) || (name.startsWith('hair_a') && !meta.parts.hair_line)) low = idx.filter((_, i) => Math.floor(i / 12) % 3 === 0); // every third strand card
     else [low] = MeshoptSimplifier.simplify(idx, pos, 3, Math.floor(idx.length * (name === 'uniform' ? 0.22 : 0.28) / 3) * 3, 0.03, []);
     add(`${name}_lod1`, low);
   }

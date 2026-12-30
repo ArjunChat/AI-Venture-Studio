@@ -207,6 +207,8 @@ def turban(f):
     h.dome(m,.0065,rim,WOOL,.5,44,2.3,.012,.010,b); return m.out()
 def topi(f):
     m=Mesh(); h=Head(f); e=h.eye[1]; rim=rimf(e+.055,e+.040,e+.028); P,D=h.dome(m,.007,rim,WOOL,.55,14,3.6,.016,.003,flat=3); Q=np.stack([P[-6],P[-5],P[-4],P[-3],P[-2],P[-1]])[:, [(j-9)%40 for j in range(19)]]; DD=np.stack([U3(D[-3])]*6)[:, [(j-9)%40 for j in range(19)]]; slab(m,Q,DD,.004,WOOL,.95,h.W,.004); return m.out()
+def bandage(f):
+    m=Mesh(); h=Head(f); e=h.eye[1]; rim=rimf(e+.030,e+.022,e+.004); P,D=h.dome(Mesh(),.0055,rim,WOOL,.9,24,2.2,.004,0,lambda a,t:.0016*math.sin(t*46+a*.7)); k=slice(-11,None); slab(m,P[k],np.stack([U3(D[-4])]*11),.0035,WOOL,.92,h.W,.004,True); return m.out()
 def headset(f,over=.022):
     m=Mesh(); h=Head(f); e=h.eye[1]; Z=h.c[2]-.004; E=[]
     for sg in(-1,1):
