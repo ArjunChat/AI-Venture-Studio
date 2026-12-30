@@ -2,7 +2,7 @@
 
 ## Audit
 
-Version 0.5.0 at `e4c2750`. Type check, lint, build, 160 unit tests and 29 browser tests passed on that commit; no game code has changed since.
+Version 0.5.0 at `e4c2750`, before step 5.1. Type check, lint, build, 160 unit tests and 29 browser tests passed on that commit. **The right-hand column is what step 5.1 set out to change; see [Built in step 5.1](#built-in-step-51).**
 
 | System | Ready to carry a campaign | Has to change |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ type MissionId = 'm01_silent_valley' | 'm02_ghost_signal' | 'm03_forgotten_stati
 // Extends WorldState. Everything is a named fact.
 interface CampaignSave {
   mission: MissionId;                                   // being played, or next
-  completed: { id: MissionId; at: number; summary: string[] }[];
+  completed: { id: MissionId; at: number }[];           // no stored text: summaries are written from facts, so wording can improve
   evidence: Record<EvidenceId, 'held' | 'copied' | 'given' | 'lost'>;
   people: Record<CastId, 'with_us' | 'elsewhere' | 'hurt' | 'held' | 'lost'>;
   villagers: 'devgarh' | 'home' | 'school' | 'ridge';
@@ -97,10 +97,26 @@ interface MissionPackage {
 | Mission start | A snapshot at each mission's start enables "Replay from here" |
 | Replay | Continuing from an earlier mission replaces what came after, says so first, and keeps the replaced campaign as one backup |
 | Limits | Topic and event limits raised to 4,000, with a test that a full campaign survives |
-| Damaged save | Falls back to the checkpoint, then the mission start, then a new game, and tells the player which |
+| Damaged save | Is set aside, not overwritten. Falls back to the checkpoint, later also to the mission start, and tells the player |
+| Newer save, older game | From version 2 on it is recognised, set aside and named as such, and no older progress is offered in its place |
 | Older game, newer save | Treated as missing by 0.5.0, as any unknown version is. Cannot be changed in released code. Stated in the notes |
 
-**Tests:** the 16 saves already in `tests/fixtures/old-saves.json` plus four real 0.5.0 saves must load, finish Mission 01 **and** start Mission 02 with the right people and facts.
+**Tests:** the 16 saves already in `tests/fixtures/old-saves.json` plus eleven real 0.5.0 saves load, keep every fact and finish Mission 01 (done in 5.1), **and** start Mission 02 with the right people and facts (5.2 and 5.3).
+
+## Built in step 5.1
+
+| Part | Where | Now true |
+| --- | --- | --- |
+| Level | `game/world/Level.ts`, `data/levels/silentValley.ts` | Terrain, buildings, path grid, map, weather and lights are given a `LevelDef`. Several can exist at once and be let go |
+| Mission | `game/missions/MissionPackage.ts`, `data/missions/mission01Package.ts`, `data/campaign/missions.ts` | `Simulation`, the engine and the interface work for whatever package they are given |
+| Encounters | `EncounterDef` | Any number per mission, each with its own people, notices, outcomes and way out |
+| Story rules | `StoryRules` in `mission01Story.ts` | `StoryDirector` names no place, person or event of Mission 01, except when it reads saves from before 0.5 |
+| Campaign | `game/campaign/CampaignState.ts` | Beside `WorldState`, holding only what that does not: missions done, evidence, whereabouts, villagers, ending |
+| Saves | `game/save/migrate.ts`, `SaveManager.recover` | Version 2, backup of the old file, fallback, message in the menu |
+
+**Not built yet, on purpose:** `enter`, `leave`, `when`, `next` and `SceneDef` belong to 5.2, because nothing can use them before. The building code of the valley (`structures.ts`, `details.ts`, `junction.ts`) stays its own; a new level brings its own builder and shares `StructureBuilder`.
+
+**How it was proven:** a small invented mission on an invented level, in `tests/unit/secondMission.ts`, runs, fights, finishes, saves and loads without touching the valley's data.
 
 ## Campaign interface
 
@@ -122,7 +138,7 @@ Every step ends with all checks passing, a playable build, updated documents and
 
 | Step | Contents | Size | Done when |
 | --- | --- | --- | --- |
-| **5.1 Foundation** | `LevelDef`, `MissionPackage`, encounters as data, save version 2 | Large | Mission 01 is byte-identical in terrain and paths. All 189 existing tests pass unchanged |
+| **5.1 Foundation** (built) | `LevelDef`, `MissionPackage`, encounters as data, save version 2 | Large | Mission 01 is byte-identical in terrain and paths. All 189 existing tests pass unchanged |
 | **5.2 Progression** | Level change, mission starts, campaign screen, record, scenes, Mission 01's three clues | Large | Finish M1, continue into an empty M2 level, reload, replay |
 | **5.3 Mission 02** | Meadow, receiver, Sanyal, Dar, patrol | Large | All branches played through headless as all four characters |
 | **5.4 Mission 03** | Underground building parts, station, water, five people | Very large | As above, plus no route needs combat |

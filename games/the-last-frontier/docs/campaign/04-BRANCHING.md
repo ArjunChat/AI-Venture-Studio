@@ -52,13 +52,13 @@ flowchart TD
 | `briefing` | 2 | open, guarded | Bearings to take, size of patrol, whether your route is on their sheet | Sanyal's willingness to turn. Proof of the distribution list | At the gauge hut |
 | `stanzin` | 2 | vouched, relieved | Who is on the set tonight | The old line in M5 | M2 start |
 | `dar` | 2 | called, clinic, sheltered | Lift or long carry. An early blast | A witness, two injured tunnellers, Sarita's greeting, Sanyal's conscience | Sunrise |
-| `station_entry` | 3 | invited, unnoticed, forced | A different first act | Pant's trust. Knowing the shaft means the last person can live | Meeting Pant |
+| `station_entry` | 3 | invited, unnoticed, forced | A different first act | Pant's trust. First chance to find the shaft | Meeting Pant |
 | `pant` | 3 | working, held, arrested | He goes on, sits down or is led out | Release and the Cold Stair need him | The water |
 | `water` | 3 | door, archive | Which room you run to. The other is gone | The gauge gallery and holding the door, or originals | Surface |
 | `order` | 4 | obeyed, refused, in_writing | The rest of the mission | Sanyal's stance, everybody's opinion | The road goes |
 | `shelter` | 4 | home, school, ridge | Where the evening is played | Who is in the water's way. Cold on the ridge has a price | The road goes |
 | `truth` | 4 | told, calmed | A hall that argues, or one that is quiet | Whether they move when warned | The road goes |
-| `guard` | 4 | squad, fourth, nobody | Goodbye to one companion | Squad in M5, Rohan's or Vikram's arc | M6 |
+| `guard` | 4 | squad, fourth, nobody | Goodbye to one companion | Squad in M5, Rohan's or Vikram's arc. Nobody is left below if the water comes | M6 |
 | `lepcha` | 4 | freed, left | Risk in the depot | A witness, and Kestrel's report | M4 end |
 | `drawing` | 5 | shown, withheld | Pant stops, or goes on wrongly | Whether a release drains or drowns | M6 |
 | `warning` | 5 | silent, opened, line | A siren, a blast, or neither | The door, lives below | M6 |
@@ -77,6 +77,36 @@ flowchart TD
 | `report`, `borrowed_radio` | What Nandita has worked out by M2, and how strong the case against Stanzin looks |
 | `relay_plan`, `approach`, `witness` | Who speaks first, who expects to be overruled, and where Dhanraj is on Day 2 |
 
+## When somebody can die
+
+A main character can die. The rules, all checked by the model:
+
+1. **Never off screen, never by surprise.** It happens in M6, in the player's presence, after the risk has been said aloud and the player has chosen. Between missions people can be hurt, held or elsewhere, never dead.
+2. **Every death has named causes the player decided on,** and the debriefing names them in plain words.
+3. **There is always another choice** in the finale. In almost every campaign at least one of them costs no life.
+
+### Whoever winds the door shut
+
+If Door Four is open or sprung, it can only be closed from the wet side. The way back is the ventilation shaft.
+
+| Chance to know it | Signs | If found |
+| --- | --- | --- |
+| **M3, on foot** | A lamp flame that leans the wrong way in the gauge gallery. A cold draught and dry leaves on the floor where no leaf can fall. Eleven metres on the wall plan that Meher's measurements do not have. Any one is enough | The grille is cleared from inside. The last person **walks out** |
+| **M5, second chance** | Meher's air readings do not add up: air leaves the station somewhere. A round hole in the snow above the deodars that never freezes over | Known, not cleared. The last person gets out **injured** |
+| **M6, by being told** | Pant, if he is there: "I drew it. I never climbed it." | The same |
+
+Only when Pant was arrested **and** Sanyal was not won over **and** both chances were missed is there no known way out. Then Meher says so before anybody goes: "There is no other side to this." Whoever goes, goes knowing it. The player can go, let a companion go who offers, or leave the door and empty the valley.
+
+### The people below
+
+If the valley floods, it matters where people slept and how they were prepared. Any of these helps, and each is explained when it is decided.
+
+| They sleep on the ridge | Told the truth **and** warned | Told, **or** warned, **or** one of us beside them | None of these |
+| --- | --- | --- | --- |
+| Out of its way | Leave in time | Leave late. Injuries, everything lost | **Lives are lost** |
+
+The number still below is spoken before the final choice, and holding or closing the door would keep every one of them alive.
+
 ## The three endings
 
 No points are added up. An ending is a set of facts. These are the only ones that count:
@@ -86,30 +116,27 @@ No points are added up. An ending is a set of facts. These are the only ones tha
 | Can the lake be released? | Pant is present: not arrested, or brought back by Sanyal as an ally |
 | Will the release run safely? | He has been shown the true drawing |
 | Can the lake be held? | Door Four was closed in M3 and the relay stayed off in M5 |
-| Will people move in time? | They sleep on the ridge, **or** they were told the truth and then warned |
-| Can the last person get out? | Somebody found the shaft |
+| Will people move in time? | The ridge, the truth, the warning, one of us with them |
+| Can the last person get out? | The shaft: found in M3, found in M5, or told by Pant |
 | What becomes known? | Something **written** (archive or certificate) and a **voice** (Dar, Lepcha or Sanyal). Both: public. One: disputed. Neither: sealed |
 
-### Ending A: The lake comes down slowly
+### How they differ
 
-The cut is moved forty metres. Chhaya Tal drains over nine days into the Kharak gorge. Pant is right at last, because somebody told him he was wrong.
-**Cost:** the lower fields of Sonapani, and Pant's freedom. If people had been sent home, the last hour is spent getting them out, and they do not forget it. If the record is sealed, the official cause is "seasonal melt", and the player hears it read aloud.
-**Justified by:** listening to an inconvenient person and then contradicting him.
+| | A: The lake comes down slowly | B: Quiet water | C: Door Four | C: The valley empties |
+| --- | --- | --- | --- | --- |
+| **Reached by** | Release, with the true drawing shown | Hold a door that is shut and unsprung | Close it from the wet side | Leave, or release blind |
+| **Civilians** | All safe. They come home to less land | All safe. They come home and sleep badly | All safe. They come home to a debt | Safe, moved in time, injured or lives lost, by what was prepared |
+| **Main characters** | All alive. Pant gives himself up | All alive. Meher stays with the gauge | Whoever wound the door walks out, is injured, or is lost | All alive. They carry what they left |
+| **Evidence** | Works and tunnels can be entered. What was saved is confirmed on the spot | Everything still lies behind a sealed door. Only what was carried out counts | The tunnels are under water for good. Only what was carried out counts | Washed out. Only what was carried out is left |
+| **The valley's future** | No lake, no danger. The lower fields are gone | Whole, with a lake above it and somebody who must watch it every year | Whole. The passage is closed for ever and the lake finds its old way over the pass | Outpost, junction and Sonapani are gone. People begin again at Devgarh |
+| **If the truth is public** | An inquiry, with Pant as accused and as witness. Seven names are read out | An inquiry before anything has happened. The lake is drained by order, next summer | The army names the seven, and an eighth if there is one | The flood is called what it was: preventable |
+| **If it is disputed** | Two reports that contradict each other | "Further study." The gauge stays manned | A decoration, and a reason that is not quite true | A court case that will take ten years |
+| **If it is sealed** | "Seasonal melt." The player hears it read aloud | The plug is certified a second time | "An accident during maintenance" | "A natural disaster" |
+| **Justified by** | Listening to an inconvenient person, then contradicting him | Protecting what is in front of you when you do not know enough to do more | One person's risk instead of everybody's | Refusing to ask that of anybody |
 
-### Ending B: Quiet water
+**A** is the only ending that removes the danger, and the only one that takes land. **B** is the only one in which nothing visible happens, so it depends most on what can be proven. **C** is not a punishment screen: it can be reached with the truth fully told and nobody lost.
 
-Door Four holds. The immediate danger is over. The lake is still there.
-**Cost:** nobody can say when it will matter again. With a public record, an inquiry opens and Saral's name is on it. With a sealed one, the plug is certified a second time. Relationships carry the weight of what was not finished: Meher does not come down with the others; she stays with the gauge.
-**Justified by:** protecting what is in front of you when you do not know enough to do more.
-
-### Ending C: Door Four, or The valley empties
-
-- **Door Four.** The door is open or sprung, the plug is failing, and somebody winds the door shut from the wet side. It can be the player, Pant, or a companion who offers, and who offers follows from their arc. If the shaft was found, that person is met again, injured, in the epilogue. If not, there is an eighth name. The valley stands.
-- **The valley empties.** Everybody is brought out who will come. Water takes the outpost, the junction and Sonapani. Whether it takes people depends on where they slept and what they had been told.
-
-**Justified by:** being left with only costly answers, or choosing one to spare somebody else.
-
-C is not a punishment screen. It can be reached with the truth fully told and nobody lost.
+If people had been sent home before a release, the last hour is spent getting them off the lower fields, and they do not forget it. In B relationships carry the weight of what was not finished.
 
 ### Epilogue
 
@@ -121,11 +148,14 @@ The same walk every time, through Mission 01's valley, with different things in 
 
 | Checked | Result |
 | --- | --- |
-| Combinations of decisions | 1,029,120 |
+| Combinations of decisions | 3,087,360 |
 | Dead ends | 0 |
 | Fewest options in the finale | 2 |
-| Ending states that differ in facts | 24 (A 3, B 3, C 18) |
+| Ending states that differ in facts | 100 (A 8, B 4, C 88) |
 | Endings open when M2 begins | All three, whatever happened in M1 |
+| Combinations in which somebody dies | 136,880 (4.4 percent), all in ending C, each with every cause listed above |
+| Final situations in which every choice costs a life | 1,600 of 1,087,488 (0.15 percent). Pant arrested, Sanyal not won over, the door left open, both chances for the shaft missed, people below neither told, warned nor accompanied |
+| Contradictions between ending, survival, civilians, valley, evidence and public record | 0. The script stops at the first one |
 | Endings open when M5 begins | Always C. A or B or both in 90 percent of combinations. In the other 10 percent only the two forms of C remain |
 
-The last row is a deliberate consequence: arresting Pant, letting Door Four go and not winning Sanyal leaves nobody to release the lake and nothing to hold it. The M5 briefing says so plainly. The percentages count combinations, not likely players.
+That last share is a deliberate consequence: arresting Pant, letting Door Four go and not winning Sanyal leaves nobody to release the lake and nothing to hold it. The M5 briefing says so plainly. The percentages count combinations, not likely players.

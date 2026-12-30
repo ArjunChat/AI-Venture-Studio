@@ -28,6 +28,7 @@ keyboard, mouse -> InputManager -> MoveIntent
 | `src/game/player`, `physics`, `camera` | Movement rules, Rapier capsule, collision set-up, `PlayerCamera` (the only camera in play) and `HeadMotion` |
 | `src/game/firstperson` | `ViewModel` (own arms, weapon, inspection, sway), hand gestures, things held in hand, `closeUp` depth |
 | `src/game/characters` | Modular character models, outfits, animation state machine, foot placement, face control |
+| `src/game/campaign` | `CampaignState`: missions done, evidence, who is where. Only what `WorldState` does not hold |
 | `src/game/story` | `Mind` (one person's memories, trust and mood), `WorldState` (the lasting record), `StoryDirector` (the only writer of both) |
 | `src/data/story` | Who thinks what of which event, finds, remarks, overheard talk, routines, briefing texts |
 | `src/game/npcs` | `Patrol` (routines and reactions, part of the rules) and `NPCManager` (how they look, turn and react) |
@@ -37,13 +38,15 @@ keyboard, mouse -> InputManager -> MoveIntent
 | `src/game/ai` | `NavGrid` and `Walker` (path finding), `Perception`, `Cover`, `EnemyBrain`, `EnemyForce` |
 | `src/game/squad` | Orders, formation, cover and support fire |
 | `src/game/effects`, `audio`, `map`, `save` | Pooled particles, synthesised sound, chart drawing, IndexedDB |
+| `src/data/levels`, `missions`, `campaign` | One `LevelDef` per level, one `MissionPackage` per mission, and the list of missions |
 | `src/data` | Characters, mission, dialogue, world layout, weapons, difficulty, controls and sounds as plain data |
 | `src/store` | `gameStore` (screens, mission view), `playerStore` (HUD telemetry at 10 Hz), `combatStore` (combat HUD), `settingsStore`, `wardrobeStore` (outfits) |
 | `tools` | Offline asset pipeline, see [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) |
 
 ## Decisions worth knowing
 
-- **One layout, many readers.** `data/world/layout.ts` places pads, roads, forests and locations. Terrain, physics, mission triggers and the map all read it, so the map always matches the ground.
+- **A mission is a package on a level.** `MissionPackage` holds everything one mission is made of, `LevelDef` everything one place is made of. The rules, the engine and the interface receive them and import neither. A test runs an invented mission on an invented level to keep it so.
+- **One layout, many readers.** `data/world/layout.ts`, through `data/levels/silentValley.ts`, places pads, roads, forests and locations. Terrain, physics, mission triggers and the map all read it, so the map always matches the ground.
 - **Imperative Three.js for the world, React Three Fiber for the character preview.** The valley has its own fixed-step loop and hundreds of pooled objects; React adds nothing there. The preview is a small declarative scene and suits R3F and drei.
 - **One canvas for menu and game.** The menu background is the live valley.
 - **Coordinates.** Metres; +X east, +Z south. Yaw 0 faces north and positive yaw turns left.
@@ -56,7 +59,7 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **People move by the rules, not by the renderer.** Routines run in `Simulation` on the same path-finding grid as everybody else, and a test walks every leg. People stop when the player is near, return to their post when the mission needs them, and take cover from shots they could hear. Beyond 85 m they are updated every sixth step.
 - **Outfits are data.** `Customization.ts` maps choices to mesh parts and materials and repairs unknown values. The wardrobe has its own storage key, so trying clothes cannot change a mission save.
 - **Quality tiers** rebuild the engine from the main menu only. Resolution, shadows, field of view and sound change live.
-- **Saves are parsed, not trusted.** `parseSave` rejects anything malformed. A bad save counts as no save; bad settings fall back key by key. If IndexedDB is blocked, the session continues in memory.
+- **Saves are parsed, not trusted.** `parseSave` rejects anything malformed. Positions, places and progress are checked against the mission they were saved in. Older formats go through `migrate.ts`, one pure step per version, and the last file in the old format is kept once. A save that cannot be read is set aside, the checkpoint is offered and the menu says so; bad settings fall back key by key. If IndexedDB is blocked, the session continues in memory.
 
 ## Combat, enemies and squad
 
@@ -67,7 +70,7 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **States:** idle, patrol, suspicious, investigating, alert, cover, retreating, incapacitated, gone. Randomness is seeded, so a test replays exactly.
 - **Path finding** uses a grid built once from the same colliders the player walks into. It has no entry for a wall, so nobody can plan a way through one.
 - **The squad never blocks.** Companions have no collider against the player, step aside, and get up by themselves after a quiet spell. If one is following, far behind and no path to the player exists, they are placed on walkable ground behind the player's back; this is the only teleport, and `fallbacks` counts it.
-- **The encounter is data plus a director.** `mission01Encounter.ts` lists people, posts, routes and lines. `EncounterDirector` opens it, records the outcome and asks for checkpoints. Weapons and AI know nothing about the mission.
+- **The encounter is data plus a director.** `mission01Encounter.ts` lists people, posts, routes and lines. `EncounterDirector` runs any number of them, opens each, records the outcome and asks for checkpoints. Weapons and AI know nothing about the mission.
 - **Weapons in hands.** The motion library has no weapon clips. `ArmRig` solves both arms onto the weapon after the walking animation has run, so legs and arms stay independent.
 - **The player's hands** are the character's own arms, sleeves and gloves. `ViewModel` poses them in the eye's own space, places them at half scale close to the lens and gives them the nearest part of the depth range (`closeUp`), so they never sink into a wall and need no second render pass.
 - **Inspection is a rule, its look is not.** `Arsenal` keeps the progress and ends it on anything urgent; `handling.ts` and `gestures.ts` turn progress into poses.
@@ -77,7 +80,7 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **One path in.** Something happens, `StoryDirector.happen` records it, and everybody who was there forms an opinion from `TEMPER` in `data/story/people.ts`. No code knows a character's name; how they differ is data. Hearing about something counts for 70 percent of seeing it.
 - **Lines carry effects.** A dialogue line or choice may have an `effect`: a find, an event, a decision, a change in trust. Effects apply when the line is spoken, so nothing is learned from a conversation that was never had.
 - **Conversations are chosen, not scripted.** `data/dialogue/living.ts` lists topics with a condition and a weight. The mission's own script always comes first, then the heaviest topic that fits, then up to three questions the player may ask, then small talk in a tone that follows trust.
-- **`WorldState` is what Stage 5 will branch on:** decisions with fixed answers, outcomes, places, status of people, finds, minds and bonds. It holds facts and no rules.
+- **`WorldState` is what the campaign branches on:** decisions with fixed answers, outcomes, places, status of people, finds, minds and bonds. It holds facts and no rules.
 - **Optional work can depend on the story.** `MissionManager.gate` asks the director whether it is on offer.
 - **Old saves** have no `world`. The director works out what the flags and progress prove. `parseWorld` repairs a damaged one entry by entry.
 - **Judgement in the squad** lives in `Squad.ts` with its distances in `SENSE`: shelter, first aid, doorways, line of fire, sighting reports. An order always overrides it.
@@ -91,9 +94,10 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **Recorded sounds:** set `sample` on an entry in `data/audio/sounds.ts`; the synthesised version is then no longer used.
 - **New conversation:** add a `Topic` in `data/dialogue/living.ts`. Every way through must set `effect.topic` to its id unless it may repeat; a test checks this.
 - **New resident:** an entry in `data/world/npcs.ts`, a routine in `data/story/routines.ts`, a temper in `data/story/people.ts`.
-- **Another encounter:** write `EnemyDef` entries and spawn them from a director. Balance lives in `data/combat/difficulty.ts`.
+- **Another encounter:** add an `EncounterDef` to the mission's `encounters`. Balance lives in `data/combat/difficulty.ts`.
 
-- **New mission:** add a `MissionDef` in `data/missions`, dialogue in `data/dialogue`, targets in `data/world/interactables.ts`. `Simulation` currently loads `MISSION_01`; choosing between missions is Stage 5 work.
+- **New mission:** write a `MissionPackage` in `data/missions` and add it to `data/campaign/missions.ts`. Its id is what saves refer to and must not change. Going from one mission to the next is step 5.2.
+- **New level:** write a `LevelDef` in `data/levels` with a `build` function that returns its buildings, trees and props.
 - **New character model:** follow the contract in [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) and name the file in `data/characters`.
 - **Recorded voices:** add an entry to `data/dialogue/voice.ts`, see [docs/VOICE_PIPELINE.md](docs/VOICE_PIPELINE.md).
 - **Debugging:** open the game with `?debug` to get `window.__TLF__` (engine and stores). The browser tests use it.

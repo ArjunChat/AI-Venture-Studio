@@ -54,6 +54,23 @@ As the player character, Vikram is recognised by Sarita, and the player decides 
 
 He reported everything and was believed about nothing. Vouching for him in M2 costs something and is the only way to warn Devgarh without radio in M5. He speaks the last line of the campaign in every ending.
 
+## What each one carries in every mission
+
+At most two are in the field with the player, but nobody drops out of the story. The table names what only this person brings, in whichever position they are. As the player character it is a scene or an action of their own, as a companion they do it beside the player, and as duty officer or on the telephone they do it from there.
+
+| | Aditya | Nandita | Rohan | Vikram |
+| --- | --- | --- | --- | --- |
+| **M1** | Plans the relay approach | Reads the pattern in the reports | Kestrel are his friends | Knows the tape, says half |
+| **M2** | Decides how a wounded man crosses under fire | Draws the bearings, stands against Sanyal over Stanzin | Carries Dar, slowly | Reads the ravine and the ice; Sarita |
+| **M3** | The initials | Matches the typing, withdraws her theory | Runs for the hatch, finds Joshi | The seven names |
+| **M4** | An order he would have given last week. Leads the gate team | Opens the office files, confronts Sanyal | First command: the 41 and the river road | Dhanraj and the coffins. Turns the drivers, who know him |
+| **M5** | Holds the tunnel mouth, counts people out | Finds what Saral changed in the firing plan | Meher asks him to wait | Leads the stair in the dark |
+| **M6** | Has to let somebody choose | Writes what will be known | Offers to take the door, for a good or a bad reason | Offers to take the door, for an old one |
+
+**If somebody stays behind or is hurt** they keep a part: Rohan with the villagers in M4 is on the line in M5 and M6, and is the reason they get out in time. **If somebody is lost in M6** the others speak of them in the epilogue in their own way, and no line is spoken as if they were there.
+
+**Kept as they are:** voices, habits and manner from Mission 01. An arc may change what somebody decides. It does not change how they talk.
+
 ## How they stand with each other
 
 | Pair | Beginning | Tested by | Can become |
