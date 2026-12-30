@@ -106,7 +106,7 @@ function settlement(b: StructureBuilder, t: TerrainData, wires: Wire[], fp: Foot
       b.at(0.7, 0, 0, PI / 2, () => b.wall('planks', 6.2, 2.5, 0.08, [{ x: -1.2, w: 1.15, h: 2.05, kind: 'door' }]));
       b.gable('slate', 9.4, 7, 1.7, 2.55, 0.6, 0.14); b.box('planks', [9.2, 0.07, 6.8], [0, 2.5, 0], loose); for (let i = 0; i < 6; i++) b.box('bark', [0.14, 0.16, 6.7], [-4 + i * 1.6, 2.36, 0], loose);
       // ward: mattress, blanket, drip stand, curtain, chart
-      b.box('canvas', [0.84, 0.13, 1.85], [3.1, 0.42, -1.2], loose); b.sheetAt('fieldgreen', [3.1, 0.59, -0.95], 0.98, 1.35, (u, v) => 0.025 * Math.sin(v * 9 + u * 4) + 0.1 * Math.sin(u * PI)); b.box('cloth_white', [0.5, 0.1, 0.32], [3.1, 0.56, -1.95], loose);
+      b.box('canvas', [0.84, 0.13, 1.85], [3.1, 0.42, -1.2], loose); b.sheetAt('fieldgreen', [3.1, 0.59, -0.95], 0.98, 1.35, (u, v) => 0.02 * Math.sin(v * 9 + u * 4) + (0.17 + 0.1 * Math.exp(-(((v - 0.86) / 0.13) ** 2))) * Math.max(0, Math.sin(u * PI)) ** 0.7); b.box('cloth_white', [0.5, 0.1, 0.32], [3.1, 0.56, -1.95], loose);
       b.cyl('steel', 0.012, 0.012, 1.75, [2.35, 0, -2.0], 6); b.bar('steel', [2.22, 1.75, -2.0], [2.48, 1.75, -2.0], 0.01, 4); b.box('white', [0.09, 0.17, 0.03], [2.46, 1.55, -2.0], loose);
       b.sheetUp('cloth_white', [3.35, 1.95, 0.15], 1.3, 1.45, 0); b.bar('steel', [2.5, 1.97, 0.15], [4.25, 1.97, 0.15], 0.012, 5);
       b.sign(['HEALTH POST KUHASA', 'OPEN MAY TO OCTOBER', 'BOIL THE WATER', 'BRING THE CHILD, NOT ONLY THE CARD'], 1.15, 0.62, [-3.0, 1.55, -3.075], 0, 'board'); b.box('lamp', [0.1, 0.1, 0.1], [-2.6, 2.05, -0.4], loose); b.bar('rope', [-2.6, 2.15, -0.4], [-2.6, 2.4, -0.4], 0.008, 3);
@@ -130,7 +130,7 @@ function lookout(b: StructureBuilder, t: TerrainData) {
   b.group('m2_lookout', -120, y, -58, 0, () => {
     const ring = (n: number, a0: number, a1: number, h: number) => { for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / (n - 1); for (let k = 0; k < h; k++) stone(b, [Math.cos(a) * 3.1 + Math.sin(i * 3 + k) * 0.05, 0.13 + k * 0.21, Math.sin(a) * 2.7], [0.34 + ((i + k) % 3) * 0.05, 0.15, 0.27], a + k); b.at(Math.cos(a) * 3.1, 0, Math.sin(a) * 2.7, -a + PI / 2, () => b.solid([0.7, h * 0.21, 0.4], [0, 0, 0])); } };
     ring(26, -1.5, 1.0, 4); ring(16, 1.9, 3.5, 5);
-    b.at(-1.6, 0, -0.6, 0.5, () => { b.sheet('net', 3.6, 3, (u, v) => 1.75 - (v < 0.5 ? (0.5 - v) * 0.9 : 0) - Math.sin(u * PI) * -0.1 - (u - 0.5) ** 2 * 1.4, 12, 8); for (const [px, pz] of [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.2], [1.4, 1.2]]) b.cyl('bark', 0.025, 0.03, 1.5, [px, 0, pz], 6); }); bedroll(b, -1.7, -0.7, 0.5, true, 'olive');
+    b.at(-1.6, 0, -0.6, 0.5, () => { b.sheet('net', 3.8, 3.2, (u, v) => 2.2 - (v < 0.5 ? (0.5 - v) * 0.9 : 0) - Math.sin(u * PI) * -0.1 - (u - 0.5) ** 2 * 1.4, 12, 8); for (const [px, pz] of [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.2], [1.4, 1.2]]) b.cyl('bark', 0.025, 0.03, 1.95, [px, 0, pz], 6); }); bedroll(b, -1.7, -0.7, 0.5, true, 'olive');
   });
 }
 function oldWorks(b: StructureBuilder, t: TerrainData, fp: Footprint[]) {

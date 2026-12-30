@@ -98,7 +98,8 @@ export class PlayerController {
     if (this.grounded && !this.lift && !this.jumped && far > 1e-3 && Math.hypot(d.x, d.z) < far * 0.5) { const h = this.ledge(want.x / far, want.z / far); if (h) this.lift = { to: this.pos.y + h + 0.03, left: 0.5 }; }
     if (this.lift) d = this.climb(want, far, dt);
     const fall = -m.vy, was = this.grounded;
-    this.grounded = (this.lift !== null || this.kcc.computedGrounded()) && m.vy <= 0.01;
+    // Held up between a step and a door frame, the solver finds no ground, yet nobody falls while they are not moving. Without this the fall would add up and hurt.
+    const held = !this.jumped && m.vy < -2 && d.y > m.vy * dt * 0.2; this.grounded = (held || this.lift !== null || this.kcc.computedGrounded()) && m.vy <= 0.01;
     this.pos.x += d.x; this.pos.y += d.y; this.pos.z += d.z;
     if (m.vy > 0 && d.y < m.vy * dt * 0.4) m.vy = 0; // bumped a ceiling
     // Bleed off velocity that collisions absorbed, so animation and momentum match real motion.

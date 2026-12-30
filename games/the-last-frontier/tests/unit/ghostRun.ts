@@ -47,9 +47,9 @@ export class GhostRun {
   /** Turns to whichever companion is nearer. */
   squad(...choices: RegExp[]) {
     const { s } = this, p = s.player.pos; run(s, 2);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       const near = () => [...s.combat.squad.members].sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) - Math.hypot(b.pos.x - p.x, b.pos.z - p.z))[0], m = near(), q = Array.from({ length: 24 }, (_, k) => ({ x: m.pos.x + Math.cos(k * 0.262) * 1.3, z: m.pos.z + Math.sin(k * 0.262) * 1.3 })).filter((o) => NAV.walkable(o.x, o.z) && NAV.straight(o.x, o.z, m.pos.x, m.pos.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (q && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) > 1.8) this.go(q.x, q.z, 0.4);
-      for (let w = 0; w < 10; w++) { const n = near(); if (this.sees(n.id)) return this.press(n.id, ...choices); } // stands still until somebody has come to rest
+      for (let w = 0; w < 10; w++) { const n = near(); if (Math.hypot(n.pos.x - p.x, n.pos.z - p.z) > 1.9) walkTo(s, n.pos.x, n.pos.z, 1.7, 1); if (this.sees(n.id)) return this.press(n.id, ...choices); } // stands still until somebody has come to rest
     }
     expect.fail(`nobody to talk to at ${p.x.toFixed(1)},${p.z.toFixed(1)}: ${s.combat.squad.members.map((m) => `${m.id} ${m.pos.x.toFixed(1)},${m.pos.z.toFixed(1)} ${s.people.get(m.id)!.target.disabled}`)} sees ${s.interaction.current?.id}`);
   }

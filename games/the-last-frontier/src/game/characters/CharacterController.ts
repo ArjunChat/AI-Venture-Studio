@@ -55,7 +55,7 @@ export class CharacterController {
   private settleBack() {
     const lean = 0.52, hips = this.model.bones.get('b_Hips') ?? this.model.bones.get('b_Pelvis')!; this.tilt.position.set(0, 0, 0); this.tilt.rotation.set(lean, 0, 0); this.root.updateWorldMatrix(true, true);
     const p = this.root.worldToLocal(hips.getWorldPosition(new THREE.Vector3())); this.tilt.position.set(-p.x, -p.y + 0.1, -p.z);
-    this.bend(1, (by, side) => { by('b_LThigh', side, 1.98); by('b_RThigh', side, 1.88); by('b_LCalf', side, -0.12); by('b_RCalf', side, -0.3); by('b_Spine', side, 0.1); by('b_Neck', side, -0.22); by('b_LUpperArm', side, 0.62); by('b_RUpperArm', side, 0.5); by('b_LForearm', side, 0.62); by('b_RForearm', side, 0.8); });
+    this.bend(1, (by, side) => { by('b_LThigh', side, 1.05); by('b_RThigh', side, 1.08); by('b_LCalf', side, -0.08); by('b_RCalf', side, -0.12); by('b_Spine', side, 0.1); by('b_Neck', side, -0.22); by('b_LUpperArm', side, 0.62); by('b_RUpperArm', side, 0.5); by('b_LForearm', side, 0.62); by('b_RForearm', side, 0.8); });
   }
   /** Turns bones about the body's own sides and front, on top of the pose they have. */
   private bend(k: number, pose: (by: (n: string, axis: THREE.Vector3, a: number) => void, side: THREE.Vector3, front: THREE.Vector3) => void) {

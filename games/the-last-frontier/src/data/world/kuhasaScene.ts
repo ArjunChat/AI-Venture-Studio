@@ -24,9 +24,9 @@ export const OBJECTS_02: InteractableDef[] = [
 /** Who is up there this morning. yaw follows the player convention: 0 faces north (-Z). */
 export const CAST_02: NPCDef[] = [
   { id: 'officer', label: '', x: -55.6, z: 163.2, yaw: 0.6, role: 'officer' }, { id: 'squad', label: '', x: -62.6, z: 163.6, yaw: -0.9, role: 'squad' }, { id: 'fourth', label: '', x: -64.6, z: 161.8, yaw: -2.4, role: 'fourth' },
-  { id: 'karan', label: 'Wounded Man', x: -18.9, z: -105.75, yaw: Math.PI, model: 'karan', gender: 'm', seat: 0.94 },
+  { id: 'karan', label: 'Wounded Man', x: -18.9, z: -105.5, yaw: Math.PI, model: 'karan', gender: 'm', seat: 0.74 },
   { id: 'pema', label: 'Pema Lhamo', x: -20.1, z: -103.4, yaw: -0.7, model: 'pema', gender: 'f' },
-  { id: 'gonbo', label: 'Gonbo', x: -32.9, z: -92.9, yaw: -1.1, model: 'gonbo', gender: 'm' },
+  { id: 'gonbo', label: 'Gonbo', x: -33.7, z: -93.1, yaw: -1.3, model: 'gonbo', gender: 'm' },
   { id: 'dar', label: 'Man in the Lookout', x: -121.4, z: -57.6, yaw: -1.6, model: 'dar', gender: 'm' },
 ];
 /** Small things that belong to the mission and not to the ground. None of them can be walked into. */

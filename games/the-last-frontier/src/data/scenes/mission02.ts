@@ -6,7 +6,7 @@ const by = (who: CharacterId, m: Partial<Record<CharacterId, string>>) => m[who]
 /** Short passages of Mission 02, seen through the player's own eyes. Nothing in them is needed to go on. */
 export const SCENES_02: SceneDef[] = [
   { // the road head, an hour and a half before sunrise
-    id: 'k_arrival', at: { x: -58.5, z: 172, r: 9 }, fade: true, when: (s) => s.objective === 'm2_brief' && s.seconds < 5,
+    id: 'k_arrival', at: { x: -58.5, z: 172, r: 9 }, fade: true, when: (s) => s.objective === 'm2_brief',
     beats: ({ officer }) => [
       { look: [-30, 46, -190], wait: 3.2 },
       { look: 'officer', wait: 0.8 },
@@ -16,7 +16,7 @@ export const SCENES_02: SceneDef[] = [
   { // the first sight of the camp
     id: 'k_camp_seen', at: { x: -44, z: 52, r: 17 }, delay: 0.6, when: (s) => s.objective === 'm2_search' && s.joined,
     beats: ({ squad, fourth }) => [
-      { look: [-42.6, 0.8, 54], wait: 1.4 },
+      { look: [-45, 1.1, 41], wait: 1.8 },
       { look: 'squad', say: { who: 'squad', emotion: 'concerned', gesture: 'talk', text: by(squad, { vikram: 'No dog, no smoke, nobody to ask what we want. I do not like walking into somebody\'s kitchen.', rohan: 'Hello? Kestrel? Meher? Sorry. I had to try it once.' }) } },
       { look: 'fourth', say: { who: 'fourth', emotion: 'focused', gesture: 'talkFirm', text: by(fourth, { rohan: 'I wanted to call out. I got as far as the breath.', aditya: 'Two and two. Nothing gets moved until it has been looked at.' }) }, wait: 0.4 },
     ],

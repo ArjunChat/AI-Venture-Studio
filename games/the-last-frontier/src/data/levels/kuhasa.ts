@@ -17,7 +17,7 @@ function natural(x: number, z: number): number {
 
 /** Civil twilight: the east is pale, the valley still blue, and the first stars are going. */
 const BEFORE_DAWN: Air = {
-  sun: { dir: [0.8, 0.34, -0.36], color: [0.62, 0.74, 1], power: 1.7 }, fill: { sky: 0x93a9cc, ground: 0x44464a, power: 1.55 }, environment: 0.5, exposure: 1.3,
+  sun: { dir: [0.8, 0.34, -0.36], color: [0.62, 0.74, 1], power: 1.7 }, fill: { sky: 0x87a0cc, ground: 0x44464a, power: 1.55 }, environment: 0.5, exposure: 1.0,
   haze: { ground: 0.0014, uniform: 0.0005, falloff: 0.026, base: 74, cool: [0.15, 0.205, 0.3], warm: [0.4, 0.35, 0.4], share: [0.04, 0.5] },
   sky: { low: [0.3, 0.37, 0.48], high: [0.035, 0.07, 0.15], glow: [0.66, 0.47, 0.42], band: [0.14, 0.85], halo: [0.7, 0.5, 0.42], disc: [0.25, 0], lit: [0.34, 0.37, 0.46], dark: [0.12, 0.15, 0.22], blush: [0.62, 0.36, 0.3], veil: [0.42, 0.42, 0.5], cloud: [0.44, 0.78, 0.6, 0.3], stars: 0.7 },
 };
@@ -61,7 +61,7 @@ export const KUHASA: LevelDef = {
   ],
   relief: [66, 66],
   light: { from: BEFORE_DAWN, to: SUNRISE, picture: 'qwantani_dawn', turn: 0.6 },
-  ground: { snow: [172, 300], hollows: [66, 96, 0.9], rock: [168, 330], grass: [1.04, 0.92, 0.66], canopy: [84, 124] }, plants: { treeline: [128, 122], tint: [1.06, 0.86, 0.66], bushes: 0.55, grass: 2.4, dry: 0.3, bare: (x, z) => Math.abs(z - STREAM(x)) < 3.4 || FLOORS.some((f) => Math.abs(x - f.x) < f.hx + 0.8 && Math.abs(z - f.z) < f.hz + 0.8) || (Math.abs(x - 62) < 5.4 && Math.abs(z + 120) < 3.6) },
+  ground: { snow: [172, 300], hollows: [66, 96, 0.9], rock: [168, 330], grass: [1.04, 0.92, 0.66], canopy: [84, 124] }, plants: { treeline: [128, 122], tint: [0.86, 0.82, 0.8], bushes: 0.55, grass: 2.4, dry: 0.3, bare: (x, z) => Math.abs(z - STREAM(x)) < 3.4 || FLOORS.some((f) => Math.abs(x - f.x) < f.hx + 0.8 && Math.abs(z - f.z) < f.hz + 0.8) || (Math.abs(x - 62) < 5.4 && Math.abs(z + 120) < 3.6) },
   gravel: (x, z) => 1 - smoothstep(2.6, 6, Math.abs(z - STREAM(x))), loading: ['Raising the stone houses', 'Growing the high meadow'],
   dressing: {
     lamps: [

@@ -12,7 +12,7 @@ export const ROUTINES_02: Record<string, Routine> = {
     { place: 'the ward', x: -20.1, z: -103.4, yaw: -0.7, wait: 38, habits: ['thoughtful', 'look2'] }, { place: 'the stove', x: -23.6, z: -102.3, yaw: 1.1, wait: 26, habits: ['dust', 'touchFace'], when: (s) => !!s.decided('yard') }, { place: 'the desk', x: -24.2, z: -105.4, yaw: 0.9, wait: 24, habits: ['thoughtful'], when: (s) => !!s.decided('yard') },
   ], danger: { x: -20.1, z: -103.0, yaw: -0.7, low: true, react: 0.7, speed: 2 } },
   gonbo: { pace: 0.8, stations: [ // stays by his fire and counts
-    { place: 'the fire', x: -32.9, z: -92.9, yaw: -1.1, wait: 44, habits: ['waiting', 'dust'] }, { place: 'the pen', x: -34.2, z: -85.8, yaw: 0.5, wait: 30, habits: ['look', 'idle3'] }, { place: 'the lookout path', x: -47.4, z: -97.4, yaw: 1.2, wait: 20, habits: ['look2', 'waiting'], when: (s) => s.did('dar_heard') },
+    { place: 'the fire', x: -33.7, z: -93.1, yaw: -1.3, wait: 44, habits: ['waiting', 'dust'] }, { place: 'the pen', x: -34.2, z: -85.8, yaw: 0.5, wait: 30, habits: ['look', 'idle3'] }, { place: 'the lookout path', x: -47.4, z: -97.4, yaw: 1.2, wait: 20, habits: ['look2', 'waiting'], when: (s) => s.did('dar_heard') },
   ], danger: { x: -36.4, z: -96.4, yaw: 2.2, low: true, react: 0.8, speed: 2.2 } },
   dar: { pace: 1, stations: [ // where he is depends on what was decided about him
     { place: 'the lookout', x: -121.4, z: -57.6, yaw: -1.6, wait: 60, habits: ['look', 'look2'], when: (s) => !s.decided('dar') || s.decided('dar') === 'called' },

@@ -10,7 +10,7 @@ const save = (g: GhostRun) => parseSave(JSON.parse(JSON.stringify(g.s.serialize(
 
 describe('Mission 02 on foot', () => {
   it.each(WHO)('%s can play it from the road head to the headwall without a shot', async (id) => {
-    r = await GhostRun.start(id); playGhostSignal(r); expect(r.done).toEqual(ALL); expect(r.completed).toBe(true); expect(r.s.story.decided('yard')).toBe('unseen'); expect(r.s.story.decided('searchers')).toBe('passed'); expect(r.s.story.did('gunfire')).toBe(false); expect(r.s.story.did('first_shot')).toBe(true); expect(r.said.join(' ')).not.toMatch(/undefined|null|\[object/);
+    r = await GhostRun.start(id); const falls: number[] = [], hurt = r.s.player.onFall; r.s.player.onFall = (n) => { falls.push(n); hurt(n); }; playGhostSignal(r); expect(falls, 'nobody is hurt by standing in a doorway').toEqual([]); expect(r.done).toEqual(ALL); expect(r.completed).toBe(true); expect(r.s.story.decided('yard')).toBe('unseen'); expect(r.s.story.decided('searchers')).toBe('passed'); expect(r.s.story.did('gunfire')).toBe(false); expect(r.s.story.did('first_shot')).toBe(true); expect(r.said.join(' ')).not.toMatch(/undefined|null|\[object/);
     expect(r.s.combat.enemies.list.every((e) => e.state !== 'incapacitated')).toBe(true);
   }, 60_000);
   it('the searchers can be sent home by telephone, and then the men at the door believe you', async () => {
