@@ -1,6 +1,28 @@
 # Development status
 
-Mission 03 build, version 0.8.0. **Three missions can be played: The Silent Valley, Ghost Signal and The Forgotten Station.** Missions 04 to 06 do not exist. All four characters are playable in each, the game is first person only, and saves of every earlier version still load.
+Mission 04 build, version 0.9.0. **Four missions can be played: The Silent Valley, Ghost Signal, The Forgotten Station and Lines of Trust.** Missions 05 and 06 do not exist. All four characters are playable in each, the game is first person only, and saves of every earlier version still load.
+
+## New in Stage 5, step 5.5: Mission 04, Lines of Trust
+
+What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/02-MISSIONS.md#mission-04-lines-of-trust).
+
+### Fully implemented
+
+- **Devgarh,** a river town with a school, clinic, shop, block office, bus stand, houses, fields, footbridge, works yard, sawmill and threshing floors. Six buildings can be walked into. Grey afternoon, dusk and night follow the story.
+- **Rain,** seen, heard, and kept out by roofs.
+- **11 main and 6 optional objectives,** and five campaign decisions: the order, the shelter, what people are told, Captain Lepcha, and who stays behind. Three pieces of evidence.
+- **Two encounters** that can be passed unseen, talked through or fought. What can be said depends on what was found, on who is present, and on what happened before.
+- **Sixteen people, of the town, of Sonapani and of the army,** with daily rounds, small talk and remarks, who take cover from shots and are somewhere else when the story has moved them.
+- **Things that come and go.** Lorries drive off or turn up only while nobody is looking, and people can then walk where they stood.
+- **Three faults fixed for every mission.** Somebody pressed against an open door could be held fast; a player could stick on the edge of a sill; people caught on a corner now find their way round it.
+
+### Partially implemented
+
+- **Forty-one people** are spoken of; seven of them are seen. The others are in the hall, asleep, or behind the bend.
+- **Lorries do not drive.** They are there, or they have left.
+- **The road going** is a sound, a shaken view and a scene at the footbridge. It is out of sight from there.
+- **Rain** has no splashes, and clothes do not get wet. Puddles are flat, dark patches.
+- **The walk from the sawmill** is not shown. The people wait out of sight and arrive ahead of the player.
 
 ## New in Stage 5, step 5.4: Mission 03, The Forgotten Station
 

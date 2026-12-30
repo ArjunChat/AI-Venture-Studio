@@ -31,7 +31,9 @@ export const FORESTS: Forest[] = [
 
 export type LocationId = 'fob' | 'briefing' | 'village' | 'forest' | 'comms' | 'observation' | 'road'
   | 'coldfire' | 'cutting' | 'ledge' | 'spine' | 'listening' | 'bunks' | 'orderly' | 'sickroom' | 'machines' | 'gauges' | 'drawings' | 'lowgallery' | 'wetchamber' | 'gaugegallery'
-  | 'roadhead' | 'cairn' | 'camp' | 'gauge' | 'bridge' | 'settlement' | 'clinic' | 'hide' | 'cache';
+  | 'roadhead' | 'cairn' | 'camp' | 'gauge' | 'bridge' | 'settlement' | 'clinic' | 'hide' | 'cache'
+  | 'kitchen' | 'school' | 'bazaar' | 'stand' | 'mill' | 'floors' | 'terraces' | 'cut' | 'depot' | 'depot_office' | 'cold_store'
+  | 'gallery_one' | 'gauge_end' | 'core_shed' | 'relay_hut' | 'office_five' | 'crest' | 'lookout' | 'chain' | 'stairfoot' | 'shed' | 'works';
 export interface WorldLocation { id: LocationId; name: string; grid: string; x: number; z: number; radius: number; description: string; discoverable: boolean }
 /** Ordered from most to least specific: the first match wins. */
 export const LOCATIONS: WorldLocation[] = [

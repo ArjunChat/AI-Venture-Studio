@@ -93,12 +93,13 @@ export class StoryDirector implements LivingState {
     if ((goal?.type === 'talk' && goal.npc === npc) || this.rules.scripted?.(this, npc)) return null; const t = this.context(npc, who), list = this.topics(t), forced = list.find((x) => !x.ask); if (forced) return forced.lines(t);
     const tone = t.band === 'cold' || t.band === 'wary' ? 'cool' : t.band === 'steady' ? 'plain' : 'warm', speech = this.rules.speech?.[who], mood = this.world.minds[who], asks = list.filter((x): x is Topic & { ask: string } => !!x.ask).slice(0, 3);
     if (asks.length) return [{ speaker: t.me, text: speech?.openers[tone] ?? OPENERS[who as ValleyPerson]?.[tone] ?? 'Yes?', emotion: mood.strength > 0.3 ? mood.mood : 'neutral', strength: 0.6, gesture: 'talkRelaxed', choices: [...asks.map((x) => ({ label: x.ask, reply: x.lines(t) })), LEAVE] }];
-    const pool = speech?.small[tone] ?? SMALL_TALK[who as ValleyPerson]?.[tone]; if (!pool) return null; return [{ speaker: t.me, text: pool[t.times % pool.length], emotion: mood.strength > 0.3 ? mood.mood : tone === 'cool' ? 'concerned' : 'neutral', strength: 0.55, gesture: tone === 'cool' ? 'talk' : 'talkRelaxed' }];
+    const pool = speech?.small[tone] ?? SMALL_TALK[who as ValleyPerson]?.[tone]; if (!pool?.length) return null; return [{ speaker: t.me, text: pool[t.times % pool.length], emotion: mood.strength > 0.3 ? mood.mood : tone === 'cool' ? 'concerned' : 'neutral', strength: 0.55, gesture: tone === 'cool' ? 'talk' : 'talkRelaxed' }];
   }
   /** What the player notices in a thing because of what they already know. */
   notice(object: string, lines: DialogueLine[]) { return this.rules.notice?.(this, object, lines) ?? lines; }
   /** Where the player is, by the name of the place. */ get here() { return this.place; } /** Somebody is fighting. */ get contact() { return this.d.combat.contact; }
   /** The people of an encounter are sent home by somebody other than the player. */ sendAway(encounter: string) { this.d.encounter.settle(encounter, false); }
+  /** Whoever is still standing about there has been told to go. */ dismiss(encounter: string) { this.d.encounter.dismiss(encounter); }
   /** Counts the visit. */ met(npc: string) { this.world.talks.set(npc, (this.world.talks.get(npc) ?? 0) + 1); }
 
   /** People who are waited for at their post although the mission does not name them. */
@@ -144,7 +145,7 @@ export class StoryDirector implements LivingState {
     const { people, player: { pos }, combat: c, mission: m } = this.d; if (this.talk) { const t = this.talk; if (c.contact || Math.hypot(pos.x - t.at.x, pos.z - t.at.z) > 18) { this.talk = null; return; } if ((t.wait -= dt) > 0) return; const l = t.lines.shift(); if (!l) { this.talk = null; this.overhearIn = 25; return; } t.wait = 1.6 + l[1].length * 0.045; c.emit({ type: 'bark', speaker: l[0], text: l[1] }); return; }
     if ((this.overhearIn -= dt) > 0 || this.hush) return; this.overhearIn = 1; const state = Object.assign(Object.create(this) as LivingState, { finished: m.finished });
     for (const x of this.rules.overheard) { if (this.world.topics.has(`overheard_${x.id}`) || !(x.when?.(state) ?? true)) continue; const [a, b] = x.between.map((id) => people.get(id)); if (!a || !b || a.company !== b || b.company !== a || Math.hypot(a.x - pos.x, a.z - pos.z) > 13) continue;
-      this.world.topics.add(`overheard_${x.id}`); const names = x.between.map((id) => this.name(this.who(id)!)); this.talk = { lines: x.lines.map(([w, t]) => [names[w], t]), wait: 0.6, at: { x: a.x, z: a.z } }; return; }
+      this.world.topics.add(`overheard_${x.id}`); const names = x.between.map((id) => { const w = this.who(id); return w ? this.name(w) : people.get(id)!.def.label; }); this.talk = { lines: x.lines.map(([w, t]) => [names[w], t]), wait: 0.6, at: { x: a.x, z: a.z } }; return; }
   }
   private speak(dt: number) {
     const { combat: c } = this.d, next = this.queue[0]; this.quiet -= dt;
@@ -161,6 +162,7 @@ export class StoryDirector implements LivingState {
 
   // --- what the rest of the game reads ----------------------------------------------------------------------------
   hint(objective: string, or: string) { return this.rules.hints[objective]?.find((h) => h.when(this))?.text ?? or; }
+  /** Where the objective of the moment leads. */ get marker() { const o = this.d.mission.current; return o ? this.rules.marker?.(this, o.id) ?? o.marker : undefined; }
   carried() { return this.rules.carried.filter((c) => c.when(this)).map((c) => c.text); }
   notes() { return [...this.world.intel].map((id) => ({ id, ...INTEL[id] })); }
   /** The people who matter to the mission and how they stand with the player. */

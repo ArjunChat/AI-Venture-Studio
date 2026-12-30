@@ -32,7 +32,7 @@ export class WorldManager {
   /** Shows the hour at once, as after loading. */
   setHour(t: number) { this.towards = this.hour = t; this.light(); }
   /** Redrawn in small steps, so the shadows do not creep with every frame. */
-  private light() { const h = Math.round(this.hour * 240) / 240, u = this.level.def.under, k = Math.round(this.deep * 60) / 60; if ((h === this.shown && k === this.sunk) || !this.stage) return; this.shown = h; this.sunk = k; const open = between(...this.hours, h), a = u && k ? between(open, u.light, k) : open; breathe(a); paintSky(this.sky, a); this.lighting.set(a); this.stage.scene.environmentIntensity = a.environment; this.stage.renderer.toneMappingExposure = a.exposure; }
+  private light() { const h = Math.round(this.hour * 240) / 240, u = this.level.def.under, k = Math.round(this.deep * 60) / 60; if ((h === this.shown && k === this.sunk) || !this.stage) return; this.shown = h; this.sunk = k; const open = between(...this.hours, h), a = u && k ? between(open, u.light, k) : open; breathe(a); paintSky(this.sky, a); this.weather.falling?.tint(a.sky.low, 0.55); this.lighting.set(a); this.stage.scene.environmentIntensity = a.environment; this.stage.renderer.toneMappingExposure = a.exposure; }
   async load(renderer: THREE.WebGLRenderer, scene: THREE.Scene, progress: (f: number, label: string) => void) {
     progress(0.12, 'Reading sky and light'); this.stage = { renderer, scene }; this.setHour(this.towards); await applyEnvironment(renderer, scene, this.sky, this.level.def.light?.picture, this.level.def.light?.turn);
     progress(0.24, 'Raising the mountains'); this.group.add(createTerrainMeshes(this.terrain, await createTerrainMaterial(this.profile, this.level.def.ground)));

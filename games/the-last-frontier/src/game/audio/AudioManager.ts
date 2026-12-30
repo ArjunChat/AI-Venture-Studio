@@ -9,7 +9,7 @@ export class AudioManager {
   private ctx: AudioContext | null = null;
   private master!: GainNode; private buses!: Record<Bus, GainNode>;
   private noise!: AudioBuffer; private windGain!: GainNode; private windTone!: BiquadFilterNode; private whistle!: GainNode;
-  private hum!: GainNode; private statics!: GainNode; private fire!: GainNode; private water!: GainNode;
+  private hum!: GainNode; private statics!: GainNode; private fire!: GainNode; private water!: GainNode; private rain!: GainNode; private rainTone!: BiquadFilterNode;
   private chordTimer = 0; private chord = 0; private birdTimer = 6; private levels: Pick<Settings, 'master' | Bus> = { master: 0.8, ambience: 0.8, effects: 0.8, music: 0.55 };
 
   /** Browsers only allow audio after a user gesture; call this from one. */
@@ -22,18 +22,20 @@ export class AudioManager {
     this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate); const d = this.noise.getChannelData(0); let b = 0;
     for (let i = 0; i < d.length; i++) { b = (b + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.2 + (Math.random() * 2 - 1) * 0.12; }
     const loop = (type: BiquadFilterType, f: number, q: number, v: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.4; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); const g = gain(v, this.buses.ambience); fl.connect(g); s.start(); return { g, fl }; };
-    ({ g: this.windGain, fl: this.windTone } = loop('lowpass', 420, 0.4, 0.3)); this.whistle = loop('bandpass', 760, 9, 0.05).g; this.statics = loop('highpass', 2400, 0.7, 0).g; this.fire = loop('bandpass', 1400, 0.6, 0).g; this.water = loop('bandpass', 620, 0.35, 0).g; loop('bandpass', 5200, 14, 0.008);
+    ({ g: this.windGain, fl: this.windTone } = loop('lowpass', 420, 0.4, 0.3)); this.whistle = loop('bandpass', 760, 9, 0.05).g; this.statics = loop('highpass', 2400, 0.7, 0).g; this.fire = loop('bandpass', 1400, 0.6, 0).g; this.water = loop('bandpass', 620, 0.35, 0).g; ({ g: this.rain, fl: this.rainTone } = loop('bandpass', 2600, 0.3, 0)); loop('bandpass', 5200, 14, 0.008);
     this.hum = gain(0, this.buses.ambience); for (const [f, v] of [[49, 0.5], [98.4, 0.3], [147, 0.12]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; o.connect(lp); lp.connect(gain(v, this.hum)); o.start(); }
     this.setLevels(this.levels); sounds.attach(c, this.buses.effects);
   }
   setLevels(s: Pick<Settings, 'master' | Bus>) { this.levels = s; if (!this.ctx) return; const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(s.master, t, 0.08); for (const b of ['ambience', 'effects', 'music'] as const) this.buses[b].gain.setTargetAtTime(s[b], t, 0.08); }
 
   /** Distances drive the positional beds; `tension` thins the music out near the relay. */
-  update(dt: number, gust: number, dist: { generator: number; relay: number; fire: number; stream?: number }, music: boolean) {
+  update(dt: number, gust: number, dist: { generator: number; relay: number; fire: number; stream?: number; /** Rain, and how much of it is overhead. */ rain?: number; open?: number }, music: boolean) {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     const t = c.currentTime, near = (d: number, r: number) => Math.max(0, 1 - d / r) ** 2;
     this.windGain.gain.setTargetAtTime(0.16 + gust * 0.13, t, 0.6); this.windTone.frequency.setTargetAtTime(260 + gust * 220, t, 0.8); this.whistle.gain.setTargetAtTime(Math.max(0, gust - 1) * 0.1, t, 0.8);
     this.hum.gain.setTargetAtTime(near(dist.generator, 42) * 0.32, t, 0.3); this.statics.gain.setTargetAtTime(near(dist.relay, 16) * 0.12, t, 0.3); this.fire.gain.setTargetAtTime(near(dist.fire, 12) * 0.25, t, 0.2); this.water.gain.setTargetAtTime(near(dist.stream ?? 1e4, 46) * 0.4, t, 0.4);
+    this.rain.gain.setTargetAtTime((dist.rain ?? 0) * 0.5, t, 0.5); this.rainTone.frequency.setTargetAtTime(900 + 1900 * (dist.open ?? 1), t, 0.4); // under a roof it is a dull drumming
+    if (dist.rain) this.birdTimer = 9; // birds sit still in the rain
     if ((this.birdTimer -= dt) < 0) { this.birdTimer = 7 + Math.random() * 16; const f = 2100 + Math.random() * 900; for (let i = 0; i < 2 + Math.random() * 3; i++) this.tone(f * (1 - i * 0.04), 0.1, 0.012, 'sine', this.buses.ambience, i * 0.17, f * 1.25); }
     if (music && (this.chordTimer -= dt) < 0) this.playChord();
   }

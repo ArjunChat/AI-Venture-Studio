@@ -16,10 +16,10 @@ export class Walker {
   get moving() { return this.goal !== null; } get target() { return this.goal; }
   distanceTo(p: Point) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z); }
   /** Heads for a point. Asking again for nearly the same point keeps the current path. */
-  go(x: number, z: number, within = 0.3) {
+  go(x: number, z: number, within = 0.3, careful = false) {
     if (Math.hypot(x - this.pos.x, z - this.pos.z) <= within) { this.stop(); return true; }
     this.within = within; if (this.goal && Math.hypot(this.goal.x - x, this.goal.z - z) < 0.6) return true; if (this.lost && this.retry > 0) return false;
-    const p = this.nav.path(this.pos.x, this.pos.z, x, z); this.goal = { x, z }; this.stuck = 0;
+    const p = this.nav.path(this.pos.x, this.pos.z, x, z, careful); this.goal = { x, z }; this.stuck = 0;
     if (!p) { this.lost = true; this.retry = 1.5; this.goal = null; this.path = []; return false; }
     this.lost = false; this.path = p; return true;
   }
@@ -46,6 +46,6 @@ export class Walker {
     }
     const moved = Math.hypot(p.x - x0, p.z - z0); if (moved > 0 || this.vx || this.vz) { const y = this.ground(p.x, p.z, p.y); p.y = Math.abs(y - p.y) > 0.5 ? y : damp(p.y, y, 18, dt); }
     this.vx = (p.x - x0) / dt; this.vz = (p.z - z0) / dt;
-    if (this.goal && moved < maxSpeed * dt * 0.12) { this.stuck += dt; if (this.stuck > 1.2) { const g = this.goal; this.goal = null; this.stuck = 0; if (!this.go(g.x, g.z, this.within)) this.lost = true; } } else this.stuck = Math.max(0, this.stuck - dt * 2);
+    if (this.goal && moved < maxSpeed * dt * 0.12) { this.stuck += dt; if (this.stuck > 1.2) { const g = this.goal; this.goal = null; this.stuck = 0; if (!this.go(g.x, g.z, this.within, true)) this.lost = true; } } else this.stuck = Math.max(0, this.stuck - dt * 2);
   }
 }

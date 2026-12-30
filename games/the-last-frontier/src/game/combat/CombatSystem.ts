@@ -33,7 +33,7 @@ export class CombatSystem {
   readonly emit = (e: CombatEvent) => { this.events.push(e); };
   readonly health = new HealthSystem(this.emit); readonly arsenal = new Arsenal('rifle', this.emit); readonly shots: Ballistics; readonly enemies: EnemyForce; readonly squad: Squad; readonly plates: Plate[] = [];
   private rules; private readonly rnd = mulberry32(4711); private kick = 0; private kickSide = 0; private swayAt = 0; private sinceFired = 99; private readonly me: Sightable; private seen: Sightable[] = [];
-  /** 1 in the dark before dawn, 0 by day. */ dark = 0;
+  /** 1 in the dark before dawn, 0 by day. */ dark = 0; /** Whether a floodlight reaches this point. */ lit: (x: number, z: number) => boolean = () => false;
   /** Why the trigger is dead right now, for the HUD. */ hold: 'none' | 'zone' | 'friend' | 'wall' = 'none';
 
   constructor(private readonly d: CombatDeps) {
@@ -43,7 +43,7 @@ export class CombatSystem {
     const ground = (x: number, z: number, near: number) => (near > 500 ? d.terrain.heightAt(x, z) : d.surfaceAt(x, z, near));
     const leader: Leader = { get raised() { return self.arsenal.weapon !== null && self.arsenal.aim > 0.5; }, pos: p.pos, get yaw() { return p.yaw; }, get speed() { return p.move.horizontalSpeed; }, get crouched() { return p.crouched; }, get vx() { return p.move.vx; }, get vz() { return p.move.vz; } };
     const base = { nav: d.nav, shots: this.shots, ground, emit: this.emit, get rules() { return self.rules; } };
-    this.enemies = new EnemyForce(Object.create(base, { threats: { value: () => this.seen }, forest: { value: d.terrain.forestDensity }, dark: { get: () => this.dark }, shoot: { value: (e: EnemyBrain, gun: Firearm, at: Vec3, s: number) => this.npcShot(e, gun, at, s, this.rules.incoming) } }), this.health, this.emit);
+    this.enemies = new EnemyForce(Object.create(base, { threats: { value: () => this.seen }, forest: { value: d.terrain.forestDensity }, darkAt: { value: (x: number, z: number) => (this.lit(x, z) ? 0 : this.dark) }, shoot: { value: (e: EnemyBrain, gun: Firearm, at: Vec3, s: number) => this.npcShot(e, gun, at, s, this.rules.incoming) } }), this.health, this.emit);
     this.squad = new Squad(Object.create(base, { leader: { value: leader }, enemies: { value: () => this.enemies.list }, free: { value: () => this.weaponsFree }, doorways: { value: () => d.doorways }, aid: { value: (id: string, by: string) => { if (this.health.revive(id, 0.45, by)) this.squad.get(id)?.say('up'); } }, handle: { value: (t: string, by: { id: string }) => d.handle(t, by.id) }, shoot: { value: (m: Body, gun: Firearm, at: Vec3, s: number) => this.npcShot(m, gun, at, s, this.rules.squadDamage) } }), d.trait);
   }
   get difficulty() { return this.rules.id; }

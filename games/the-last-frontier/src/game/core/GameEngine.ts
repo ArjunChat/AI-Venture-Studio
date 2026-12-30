@@ -202,7 +202,7 @@ export class GameEngine {
   private settle(s: Session) { s.view.update(s.sim.player, 1, 0.016, useSettings.getState().fov, 0); this.present(s); this.world.lighting.settle(this.sm.camera.position, this.world.gone); }
   /** What the mission shows, hides, and floods. */
   private present(s: Session) {
-    const { pkg, story } = s.sim; for (const o of pkg.objects) if (o.gone) this.world.gone[o.gone(story) ? 'add' : 'delete'](o.id); for (const [k, f] of Object.entries(pkg.shown ?? {})) this.world.gone[f(story) ? 'delete' : 'add'](k);
+    const { pkg, story } = s.sim; for (const o of pkg.objects) if (o.gone) this.world.gone[o.gone(story) ? 'add' : 'delete'](o.id); for (const [k, f] of Object.entries(pkg.shown ?? {})) this.world.gone[f(story) ? 'delete' : 'add'](k); for (const [k, here] of s.sim.parked) this.world.gone[here ? 'delete' : 'add'](k);
     if (pkg.flood) this.world.setWater(pkg.flood.map((f) => { const deep = s.sim.water.get(f.id) ?? f.from; return { area: f.area, deep, y: this.world.level.terrain.heightAt(f.base.x, f.base.z) + deep }; }));
   }
   private perform(line: DialogueLine) { audio.stopVoice(); if (!VOICE[line.text]?.audio) audio.dialogue(); const s = this.session; s?.stage?.line(line); if (s?.talking) s.sim.hear(line, s.talking); if (s?.talking && s.talking.id === s.sim.pkg.radio) s.combat.hands.take(line.speaker === displayName(getCharacter(s.sim.characterId)) ? 'mic' : null); } // the console is a radio: speak into it
@@ -262,7 +262,7 @@ export class GameEngine {
     } else if (g.phase !== 'loading') { this.menuCamera(dt); const [x, z] = this.world.level.def.dressing.menu.focus; this.focus.set(x, this.world.level.terrain.heightAt(x, z), z); } else return;
     cam.updateMatrixWorld(); this.world.weather.soft.scale.value = this.world.weather.glow.scale.value = this.sm.pointScale; this.world.update(wdt, cam.position, this.focus); if (this.session) this.world.setDoors(this.session.sim.doors.list);
     const c = cam.position, from = this.world.level.def.dressing.sounds, d = (at?: Vec2) => (at ? Math.hypot(c.x - at[0], c.z - at[1]) : 1e4);
-    audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(from.generator), relay: d(from.relay), fire: d(from.fire), stream: this.world.level.def.dressing.streamAt?.(c.x, c.z) }, true);
+    audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(from.generator), relay: d(from.relay), fire: d(from.fire), stream: this.world.level.def.dressing.streamAt?.(c.x, c.z), rain: this.world.weather.falling?.loud, open: this.world.weather.falling?.open }, true);
     if (!(g.phase === 'menu' && g.screen === 'characters')) { this.sm.adapt(dt, set.adaptive); this.sm.render(dt); } // the character preview covers the scene
   }
   /** Turns the player's eyes to what they are dealing with: the other person's face, or the thing in front of them. */
@@ -274,14 +274,14 @@ export class GameEngine {
     const dx = f.at.x - eye.x, dy = f.at.y - (t.kind === 'npc' ? 0.2 : 0) - eye.y, dz = f.at.z - eye.z, flat = Math.hypot(dx, dz); if (flat < 0.25) return f;
     p.yaw = dampAngle(p.yaw, Math.atan2(-dx, -dz), quick, dt); p.pitch = damp(p.pitch, clamp(Math.atan2(dy, flat), -1.1, 0.8), quick, dt); return f;
   }
-  private syncMission() { const m = this.session?.sim.mission; if (m) useGame.setState({ hint: m.current ? this.session!.sim.story.hint(m.current.id, m.current.hint) : '', objectiveIndex: m.index, objectiveCount: m.count, finished: m.finished, discovered: [...m.discovered], playSeconds: this.session!.sim.playSeconds }); }
+  private syncMission() { const m = this.session?.sim.mission; if (m) useGame.setState({ hint: m.current ? this.session!.sim.story.hint(m.current.id, m.current.hint) : '', marker: this.session!.sim.story.marker ?? null, objectiveIndex: m.index, objectiveCount: m.count, finished: m.finished, discovered: [...m.discovered], playSeconds: this.session!.sim.playSeconds }); }
   private publish() {
     const s = this.session; if (!s) return; const p = s.sim.player, i = s.sim.interaction.current, old = usePlayer.getState().prompt;
     usePlayer.setState({ health: p.health, stamina: p.move.stamina, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, state: p.state, location: s.sim.location?.name ?? s.sim.level.def.name, prompt: i && (!s.sim.combat.contact || i.id.startsWith('revive_')) ? (old?.label === i.label && old.verb === i.verb ? old : { verb: i.verb, label: i.label }) : null, mouseFree: !this.input.locked, torch: p.torch, glasses: s.combat.hands.raisedGlasses, fps: Math.round(this.loop.fps) });
     for (const t of s.sim.story.takeNews()) useGame.getState().toast('info', 'Field notes', t);
-    s.combat.publish(this.publishIn); const m = s.sim.mission; if ((m.current && s.sim.story.hint(m.current.id, m.current.hint) !== useGame.getState().hint) || m.discovered.size !== useGame.getState().discovered.length || m.count?.[0] !== useGame.getState().objectiveCount?.[0]) this.syncMission();
+    s.combat.publish(this.publishIn); const m = s.sim.mission; if ((m.current && s.sim.story.hint(m.current.id, m.current.hint) !== useGame.getState().hint) || (s.sim.story.marker ?? null) !== useGame.getState().marker || m.discovered.size !== useGame.getState().discovered.length || m.count?.[0] !== useGame.getState().objectiveCount?.[0]) this.syncMission();
   }
-  get marker() { const g = useGame.getState(); return missionOf(g.missionId).def.objectives[g.objectiveIndex].marker; }
+  get marker() { return useGame.getState().marker ?? undefined; }
   get internals() { return { scene: this.sm, world: this.world, input: this.input }; }
   dispose() { this.disposed = true; this.loop.stop(); this.unsub(); this.abort.abort(); this.endSession(); this.input.dispose(); this.sm.dispose(); }
 }

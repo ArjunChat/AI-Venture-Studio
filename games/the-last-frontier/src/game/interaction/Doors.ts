@@ -42,6 +42,8 @@ export class Door {
   /** At once, for loading a game. */
   set(open: boolean, side = this.side) { this.want = open; this.side = side; this.amount = open ? 1 : 0; this.turn(true); this.describe(); }
   near(p: Person) { return Math.hypot(p.x - this.def.x, p.z - this.def.z); }
+  /** How far, and which way, somebody has to give so that the leaf does not hold them fast. */
+  away(p: Person) { const a = this.yaw, ux = Math.cos(a), uz = -Math.sin(a), dx = p.x - this.def.hinge[0], dz = p.z - this.def.hinge[2], t = clamp(dx * ux + dz * uz, 0, this.def.w), ox = dx - ux * t, oz = dz - uz * t, d = Math.hypot(ox, oz); return d > 0.385 || d < 1e-3 ? null : { x: (ox / d) * (0.4 - d), z: (oz / d) * (0.4 - d) }; }
   touching(p: Person) { return this.gap(p, this.amount) < 0.38; }
 }
 
@@ -49,6 +51,7 @@ export class Door {
 export class Doors {
   readonly list: Door[];
   constructor(defs: readonly DoorDef[], physics: PhysicsManager, surfaces: Map<number, SurfaceKind>) { this.list = defs.map((d) => new Door(d, physics)); for (const d of this.list) surfaces.set(d.collider.handle, d.def.mat === 'steel' ? 'metal' : 'wood'); }
+  /** Out of the way of any leaf that somebody is pressed against. */ away(p: Person) { for (const d of this.list) if (d.near(p) < 2.4) { const a = d.away(p); if (a) return a; } return null; }
   owns(collider: number) { return this.list.some((d) => d.collider.handle === collider); }
   get(target: string) { return this.list.find((d) => d.target.id === target); }
   /** `walkers` are people who open doors for themselves on their way through. */

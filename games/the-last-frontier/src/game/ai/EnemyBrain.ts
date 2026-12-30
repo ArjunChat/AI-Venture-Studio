@@ -19,7 +19,7 @@ export interface EnemyDef {
 /** The parts of the game an enemy may use. It never sees where the player is; it only gets `threats` to test its senses on. */
 export interface EnemyWorld {
   readonly nav: NavGrid; readonly shots: Ballistics; readonly ground: GroundAt; readonly rules: Difficulty;
-  threats(): readonly Sightable[]; forest(x: number, z: number): number; /** 1 in the dark before dawn, 0 by day. */ readonly dark: number; emit(e: CombatEvent): void;
+  threats(): readonly Sightable[]; forest(x: number, z: number): number; /** 1 in the dark, 0 by day or under a lamp. */ darkAt(x: number, z: number): number; emit(e: CombatEvent): void;
   shoot(by: EnemyBrain, gun: Firearm, at: Vec3, spread: number): void; raise(by: EnemyBrain, about: Vec3): void;
   /** Asks permission to shoot; only a few may do so at once. */ claim(by: EnemyBrain): boolean; release(by: EnemyBrain): void; /** Everybody of the same group, down or not. */ comrades(of: EnemyBrain): readonly EnemyBrain[];
 }
@@ -75,7 +75,7 @@ export class EnemyBrain implements Body {
   think(dt: number) {
     if (!this.active || this.truce || this.leaving) return; const head = { x: this.pos.x, y: this.pos.y + this.eye, z: this.pos.z }; let best: Sightable | null = null, seen = 0, plain = false;
     for (const t of this.w.threats()) {
-      if (!t.standing) continue; const e = exposure(this.walk, t, this.w.forest(t.pos.x, t.pos.z), this.w.dark); if (e <= seen) continue;
+      if (!t.standing) continue; const e = exposure(this.walk, t, this.w.forest(t.pos.x, t.pos.z), this.w.darkAt(t.pos.x, t.pos.z)); if (e <= seen) continue;
       const hi = this.w.shots.clear(head, { x: t.pos.x, y: t.pos.y + t.eye, z: t.pos.z }), lo = this.w.shots.clear(head, { x: t.pos.x, y: t.pos.y + t.eye * 0.55, z: t.pos.z }); if (!hi && !lo) continue;
       seen = e * (hi && lo ? 1 : 0.6); best = t; plain = true;
     }

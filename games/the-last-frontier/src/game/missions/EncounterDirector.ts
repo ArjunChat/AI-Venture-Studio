@@ -63,6 +63,7 @@ export class EncounterDirector {
   private crewOf(id: string) { const e = this.all.find((x) => x.id === id); return e ? e.crew.flatMap((d) => this.d.combat.enemies.get(d.id) ?? []) : []; }
   /** The people of an encounter have been talked into going home, or have been sent away by somebody else. */
   settle(id: string, talked: boolean) { const e = this.all.find((x) => x.id === id); if (!e || this.d.mission.optionalState(id) !== 'open') return; if (talked) this.flags.add(`${id}_talked`); for (const c of this.crewOf(id)) c.withdraw(); this.d.mission.finishOptional(id); }
+  /** Those who have not noticed anything go home when their time is up. */ dismiss(id: string) { for (const c of this.crewOf(id)) if (c.active) c.withdraw(); }
   /** They stop and listen while the player speaks to them. */
   parley(id: string, on: boolean) { const p = this.d.player.pos; for (const c of this.crewOf(id)) c.parley(on, p); }
   raise(id: string, by: string | null = null) { if (this.d.combat.health.revive(id, by ? 0.45 : 0.3, by)) this.d.combat.squad.get(id)?.say('up'); }

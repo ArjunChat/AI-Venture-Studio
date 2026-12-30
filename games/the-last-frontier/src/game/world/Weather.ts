@@ -4,6 +4,7 @@ import { blownDust, debris, fire, footDust, motes, smoke, sparks } from '../effe
 import { ParticleSystem } from '../effects/ParticleSystem';
 import { SHARED } from './atmosphere';
 import type { Level } from './Level';
+import { Precipitation } from './Precipitation';
 
 /** Wind, drifting valley mist and every particle effect in the scene. */
 export class Weather {
@@ -14,7 +15,7 @@ export class Weather {
   private readonly focus = new THREE.Vector3();
   private mist: { s: THREE.Sprite; x: number; v: number; o: number }[] = [];
   private arc = 0;
-  private readonly arcPos: THREE.Vector3 | null;
+  private readonly arcPos: THREE.Vector3 | null; readonly falling: Precipitation | null = null;
 
   constructor(level: Level, density: number) {
     const t = level.terrain, d = level.def.dressing;
@@ -23,7 +24,7 @@ export class Weather {
     const f = (this.brazier = d.brazier ? at(d.brazier) : null);
     if (f) { this.glow.addEmitter(f, 38, fire(f), 80); this.glow.addEmitter(f, 5, sparks(f, 0.7), 50); this.soft.addEmitter(f, 5 * density, smoke(f, 0.7, 0.12), 170); }
     for (const s of d.smoke) { const p = at(s.at); this.soft.addEmitter(p, s.rate * density, smoke(p, s.size, s.alpha), s.range); }
-    this.arcPos = d.arc ? at(d.arc) : null;
+    this.arcPos = d.arc ? at(d.arc) : null; if (d.falling) this.group.add((this.falling = new Precipitation(d.falling, t, density)).mesh);
     this.glow.addEmitter(this.focus, 26 * density, motes(this.focus), 0); this.soft.addEmitter(this.focus, 3.2 * density, debris(this.focus), 0); this.soft.addEmitter(this.focus, 4 * density, blownDust(this.focus, t.heightAt), 0);
     if (density > 0.3) this.buildMist(level);
   }
@@ -40,7 +41,7 @@ export class Weather {
     SHARED.time.value += dt; const T = SHARED.time.value; this.focus.copy(focus);
     const gust = 1 + 0.5 * Math.sin(T * 0.31) + 0.3 * Math.sin(T * 0.83 + 1); this.wind.set(1.5 * gust, 0.05, 0.6 * gust); SHARED.wind.value = gust;
     this.arc -= dt; if (this.arc < 0) { this.arc = 0.5 + Math.random() * 3; if (this.arcPos && cam.distanceToSquared(this.arcPos) < 3600) this.glow.emit(sparks(this.arcPos, 1.3), 14); }
-    this.soft.update(dt, cam, this.wind); this.glow.update(dt, cam, this.wind);
+    this.falling?.update(cam); this.soft.update(dt, cam, this.wind); this.glow.update(dt, cam, this.wind);
     for (const m of this.mist) { m.s.position.x = m.x + Math.sin(T * 0.004 * m.v + m.x) * 90; const d = m.s.position.distanceTo(cam); m.s.material.opacity = m.o * THREE.MathUtils.smoothstep(d, 45, 170); }
   }
 }

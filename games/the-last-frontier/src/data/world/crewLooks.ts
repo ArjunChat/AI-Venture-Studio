@@ -15,4 +15,17 @@ export const CREW_LOOKS: Record<string, { model: string; outfit: Partial<Customi
   yard_young: { model: 'signaller', outfit: { uniform: 'slate', vest: 'rig', belt: 'plain', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'half' }, wrap: 0x2f3438 },
   yard_smoker: { model: 'rohan', outfit: { uniform: 'slate', vest: 'assault', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'none' }, wrap: 0x4a4e55 },
   yard_driver: { model: 'aditya', outfit: { uniform: 'slate', vest: 'none', belt: 'kit', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'full', scarf: 'on' }, wrap: 0x2b2d31 },
+
+  // the works yard and the cut in Devgarh: rain capes over the same grey, and tired men in them
+  dep_gate: { model: 'vikram', outfit: { uniform: 'slate', vest: 'rig', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'moustache', boots: 'black', gloves: 'none', scarf: 'on' }, wrap: 0x4b4a40 },
+  dep_light: { model: 'rohan', outfit: { uniform: 'slate', vest: 'rig', belt: 'plain', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'full' }, wrap: 0x33383c },
+  dep_loader: { model: 'signaller', outfit: { uniform: 'slate', vest: 'none', belt: 'kit', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'full', scarf: 'on' }, wrap: 0x57504a },
+  dep_clerk: { model: 'elder', outfit: { uniform: 'slate', vest: 'none', belt: 'none', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'none', scarf: 'on' }, wrap: 0x4a4e55 },
+  dep_driver: { model: 'aditya', outfit: { uniform: 'slate', vest: 'none', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'half', scarf: 'on' }, wrap: 0x3c4334 },
+  dep_boy: { model: 'aditya', outfit: { uniform: 'slate', vest: 'none', belt: 'plain', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'half', scarf: 'on' }, wrap: 0x5a4c42 },
+  dep_extra: { model: 'rohan', outfit: { uniform: 'slate', vest: 'assault', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'none' }, wrap: 0x2b2d31 },
+  road_old: { model: 'vikram', outfit: { uniform: 'slate', vest: 'none', belt: 'plain', headgear: 'beanie', hair: 'crop', facialHair: 'moustache', boots: 'black', gloves: 'half', scarf: 'on' }, wrap: 0x54483c },
+  road_mate: { model: 'signaller', outfit: { uniform: 'slate', vest: 'none', belt: 'plain', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'none', scarf: 'on' }, wrap: 0x3f443c },
+  road_guard: { model: 'rohan', outfit: { uniform: 'slate', vest: 'rig', belt: 'kit', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'full' }, wrap: 0x2f3438 },
+  road_high: { model: 'aditya', outfit: { uniform: 'slate', vest: 'assault', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'half' }, wrap: 0x33383c },
 };

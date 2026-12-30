@@ -1,6 +1,7 @@
 import type { Forest, Pad, Road, Vec2, WorldLocation } from '../../data/world/layout';
 import { NavGrid } from '../ai/NavGrid';
 import type { Air } from './atmosphere';
+import type { Falling } from './Precipitation';
 import type { WorldLayout } from './structures';
 import { buildTerrain, type TerrainData } from './terrainData';
 
@@ -11,7 +12,7 @@ export const inside = (r: Rect, x: number, z: number, by = 0) => x > r.x0 - by &
 export interface LevelDressing {
   lamps: { at: P3; /** Goes dark while this name is among the things that are gone. */ of?: string; /** Measured from the ground at this point instead of the lamp's own. */ base?: Vec2; color: number; power: number; reach: number }[];
   /** An open fire in a drum, with its light. */ brazier?: P3; /** Smoke that rises steadily. */ smoke: { at: P3; rate: number; size: number; alpha: number; range: number }[];
-  /** A broken cable that spits now and then. */ arc?: P3; mist: Vec2[]; flag?: Vec2;
+  /** A broken cable that spits now and then. */ arc?: P3; mist: Vec2[]; flag?: Vec2; /** Rain or snow. */ falling?: Falling;
   sounds: Partial<Record<'generator' | 'relay' | 'fire', Vec2>>;
   /** The view behind the main menu. */ /** How far running water is. */ streamAt?(x: number, z: number): number; menu: { eye: P3; eyeBase: Vec2; look: P3; lookBase: Vec2; focus: Vec2 };
   /** A walled compound drawn on the chart. */ compound?: { x: number; z: number; w: number; d: number };
@@ -28,7 +29,7 @@ export interface LevelDef {
   locations: WorldLocation[]; spawn: { x: number; z: number; yaw: number };
   /** Height of the untouched landscape, valid far beyond the playable square. */ natural(x: number, z: number): number;
   build(t: TerrainData): WorldLayout; dressing: LevelDressing; /** The height at which the chart starts to grow paler, and over how many metres. */ relief?: [low: number, over: number];
-  /** The hours it is seen in: the light moves from the first to the second as the mission goes on. `picture` is the photographed sky that lights everything softly, turned by `turn`. */ light?: { from: Air; to?: Air; picture?: string; turn?: number };
+  /** The hours it is seen in: the light moves from the first to the second as the mission goes on. `picture` is the photographed sky that lights everything softly, turned by `turn`. */ light?: { from: Air; to?: Air; picture?: string; turn?: number; /** Night falls while the mission goes on, so it is the end that is dark, not the beginning. */ dusk?: boolean; /** It is night from beginning to end. */ night?: boolean };
   /** Rooms cut into the hill: the ground grid holds their floors, and over these rectangles the untouched hillside is laid on top as a second surface. */ cover?: Rect[];
   /** How far inside the hill a point is, 0 to 1, and the light there. */ under?: { at(x: number, z: number): number; light: Air; floor?: 'concrete' | 'gravel' | 'earth' };
   ground?: GroundLook; /** Loose stone from 0 to 1, as in a river bed. */ gravel?(x: number, z: number): number; plants?: PlantLook; /** What the loading screen says while building and planting. */ loading?: [string, string];

@@ -9,7 +9,9 @@ export type IntelId =
   | 'search_sheet' | 'sheet_time' | 'cement_up' | 'survey_crate' | 'fifth_man' | 'received' | 'on_their_feet' | 'day_book' | 'captain_taken' | 'cook_house' | 'no_batteries' | 'one_report' | 'morning_shot'
   // Mission 03
   | 'one_walker' | 'left_hand' | 'kept_line' | 'watch_kept' | 'kestrel_beds' | 'answered_calls' | 'typed_here' | 'relay_author' | 'joshi_post' | 'the_lake' | 'pants_plan' | 'first_warning' | 'second_warning' | 'initials' | 'no_spy'
-  | 'seven_names' | 'wet_side' | 'eleven_metres' | 'wall_plan' | 'missing_metres' | 'cold_draught' | 'lamp_lean' | 'shaft' | 'register_note' | 'gallery_two' | 'saral_gate' | 'light_boxes' | 'old_line' | 'home_order';
+  | 'seven_names' | 'wet_side' | 'eleven_metres' | 'wall_plan' | 'missing_metres' | 'cold_draught' | 'lamp_lean' | 'shaft' | 'register_note' | 'gallery_two' | 'saral_gate' | 'light_boxes' | 'old_line' | 'home_order'
+  // Mission 04
+  | 'survey_date' | 'bread_sixty' | 'grey_cough' | 'pier_marks' | 'dry_river' | 'paid_friday' | 'three_flashes' | 'their_carbon' | 'added_load' | 'apples' | 'kestrel_report' | 'river_drop' | 'road_cut';
 export interface Intel { title: string; text: string; /** Where or from whom, for the field notes. */ source: string; place?: LocationId | 'junction' | 'halt'; /** Worked out from other finds rather than found. */ deduced?: boolean }
 
 /** Everything that can be known. Later missions can ask for any of these by name. */
@@ -100,10 +102,24 @@ export const INTEL: Record<IntelId, Intel> = {
   light_boxes: { title: 'They were light', text: 'Vikram Rawat helped to carry seven coffins down to the valley in 2006. They weighed too little. He told a captain, and was told that he was tired.', source: 'Subedar Vikram Rawat' },
   old_line: { title: 'One line nobody listens to', text: 'The station\'s field telephone still reaches the outpost over the old trunk, by way of the junction. No radio, no Sector. Stanzin Wangdus picks up at the first ring.', source: 'Listening room', place: 'listening' },
   home_order: { title: 'Proof that nothing is wrong', text: 'Lt Col Sanyal wants the forty-one people from Sonapani taken home tomorrow. If they are back in their houses, nobody will ask about a lake.', source: 'Lt Col Sanyal, by telephone' },
+  survey_date: { title: 'Survey: in eleven days', text: 'Sector\'s notice says that the lake was inspected from the air and is stable, and that a survey is planned. The survey is dated eleven days from now. The return home is dated today.', source: 'Old School', place: 'school' },
+  bread_sixty: { title: 'Bread for sixty', text: 'The works company buys bread for sixty men every evening, and has done since June. Its notice at the block office says that nobody works above Kuhasa. One loaf a day goes to the cold store.', source: 'Karim Wani', place: 'bazaar' },
+  grey_cough: { title: 'A grey cough', text: 'Fourteen men from the works came to the clinic in five weeks with stone dust in their lungs. All of them gave the same place of work: road maintenance.', source: 'Tara Negi', place: 'bazaar' },
+  pier_marks: { title: 'The river\'s own marks', text: 'Somebody has painted the height of the river on the footbridge pier for sixty years. The highest line is October 2006. The lowest is the day before it.', source: 'Footbridge', place: 'bridge' },
+  dry_river: { title: 'The day it went quiet', text: 'In October 2006 the river ran low in the rain for half a day. People went down to pick up fish. An hour after that it came back.', source: 'A woman by the river wall' },
+  paid_friday: { title: 'Paid on Friday', text: 'Nikhil Suri runs the site for Saral Headworks. Six hundred wages hang on a plug that his father certified without going in to look at it.', source: 'Nikhil Suri', place: 'bazaar' },
+  three_flashes: { title: 'Three flashes', text: 'The chain on the works road only goes down for lorries that flash their lamps three times. The drivers were told that it is because of thieves.', source: 'Balbir Singh', place: 'stand' },
+  their_carbon: { title: 'Copy four', text: 'The distribution list for army movement orders hangs on the wall of the block office. Copy four goes to the lorry contractor, so that the road is kept free. It has gone there since 2011.', source: 'Block office', place: 'bazaar' },
+  added_load: { title: 'More than was asked for', text: 'Pant asked the works for one load. The delivery book shows two. The second went into Gallery One, behind the barred gate, and only Nikhil Suri signed for it.', source: 'Works office', place: 'depot' },
+  apples: { title: 'Apples', text: 'The cold store in the works yard has had no apples in it since spring. It has a bolt on the outside, a blanket, and a man who gets one loaf a day.', source: 'Works yard', place: 'depot' },
+  kestrel_report: { title: 'Report, on eleven delivery notes', text: 'Captain Lepcha has written down everything Kestrel did, saw and decided, with times, on the backs of the company\'s own delivery notes.', source: 'Capt Joseph Lepcha' },
+  river_drop: { title: 'A hand\'s width in an hour', text: 'It is raining as hard as it was this morning, and the river is falling. Something up there is holding it back.', source: 'Footbridge', place: 'bridge', deduced: true },
+  road_cut: { title: 'The road is gone', text: 'Forty metres of the valley road went into the river below the works track. Nobody comes up to Devgarh now, and nobody goes down.', source: 'Devgarh' },
 };
 /** What looking at a thing tells the player. */
 export const FOUND_AT: Record<string, IntelId[]> = {
   command_laptop: ['relay_log'], severed_cable: ['cable_cut'], binoculars: ['headwall'], op_log: ['garuda_log'], recon_pack: ['under_forest'], recon_fire: ['five_left'], village_hearth: ['hearth'], fallen_pole: ['pole_cut'], junction_ledger: ['calendar'], junction_box: ['spliced_line'], gate_register: ['staff_car'], relay_sign: ['half_sign'], generator_tag: ['filed_tag'],
   sign_prints: ['one_walker'], sign_splice: ['left_hand'], sign_pole: ['kept_line'], bunk_calendars: ['watch_kept'], bunk_beds: ['kestrel_beds'], listen_chart: ['answered_calls'], type_machine: ['typed_here'], type_manual: ['relay_author'], file_one: ['first_warning'], file_two: ['second_warning'], file_three: ['initials'],
   door_names: ['seven_names'], door_sign: ['wet_side'], tape_marks: ['eleven_metres'], wall_plan: ['wall_plan'], gallery_leaves: ['cold_draught'], gallery_lamp: ['lamp_lean'], shaft_foot: ['shaft'], shaft_head: ['shaft'], draw_register: ['register_note'], saral_bars: ['saral_gate'],
+  sector_note: ['survey_date'], shop_ledger: ['bread_sixty'], clinic_register: ['grey_cough'], office_list: ['their_carbon'], depot_book: ['added_load'], cold_sign: ['apples'],
 };

@@ -50,6 +50,7 @@ export interface StoryRules {
   /** Something with an event attached was said or chosen. */ happened?(s: StoryDirector, e: StoryEventId): void;
   /** A shot away from the range, for the first time. */ gunfire?(s: StoryDirector): void;
   /** People who are unarmed, and what follows when a weapon is held on them. */ unarmed: Record<string, (s: StoryDirector) => void>;
+  /** Where an objective leads when that depends on what was decided. */ marker?(s: StoryDirector, objective: string): Point | undefined;
   /** Twice a second. */ tick?(s: StoryDirector): void;
 }
 
@@ -60,15 +61,17 @@ export interface FloodDef { id: string; area: Rect; base: Point; /** Where it st
 export interface MissionPackage {
   def: MissionDef; level: LevelDef; cast: NPCDef[]; routines: Record<string, Routine>; objects: InteractableDef[]; /** Things the mission puts into the level, to be looked at. They are never solid. */ dress?(b: StructureBuilder, t: TerrainData): void; script: Record<string, (c: DialogueContext) => DialogueLine[]>;
   /** The companions fall in once this objective is done, or from the first step without one. */ squad: { after: string | null; bark: string };
-  encounters: EncounterDef[]; range?: RangeDef; /** Weapons stay on safe in here, apart from the range. */ safe?: Point & { hx: number; hz: number }; /** Where weapons can be changed, and the ones that lie there: weapon, x, height above the ground, z. */ armoury?: string; spares?: readonly (readonly [WeaponId, number, number, number])[];
+  encounters: EncounterDef[]; range?: RangeDef; /** Weapons stay on safe in here, apart from the range. */ safe?: Safe | Safe[]; /** Where weapons can be changed, and the ones that lie there: weapon, x, height above the ground, z. */ armoury?: string; spares?: readonly (readonly [WeaponId, number, number, number])[];
   /** What the player's hands do with each thing. */ hands: Record<string, Gesture | Held>; /** A radio the player speaks into. */ radio?: string;
   /** What a pair of binoculars is turned to, line by line: x, height above the ground, z. */ views: Record<string, readonly (readonly [number, number, number])[]>;
   /** Things too large and too far away to be objects, each the moment it becomes true: a flash at x, height above the ground, z, or a sound that comes through the ground. */ moments?: readonly { when(s: LivingState): boolean; flash?: readonly [number, number, number]; sound?: SoundId }[];
+  /** Lorries and the like, by the flag of their group: whether they are there. They only ever come or go while nobody is looking. */ parked?: Record<string, { x: number; z: number; here(s: LivingState): boolean }>;
   /** Where somebody is once the story has moved them on: the first entry that applies, or nowhere at all. They are only ever moved while the player cannot see them. */ whereabouts?: Record<string, readonly { when(s: LivingState): boolean; at: Whereabouts | null }[]>;
   /** Doors that are not moved by hand: open, shut, or null for an ordinary door. */ locks?: Record<string, (s: LivingState) => boolean | null>;
   /** Work that takes a while and ends somewhere: once the conversation in which it was decided is over, from black. Doors and people stand as they would afterwards. */ cuts?: Partial<Record<StoryEventId, Whereabouts>>;
   /** Ladders, shafts and long climbs: an object that takes everybody somewhere else, from black. */ passages?: Record<string, { to: Whereabouts; event?: StoryEventId }>;
-  /** Things done with the hands on the spot, without a word. */ acts?: Record<string, { sound?: SoundId; run(s: StoryDirector): void }>;
+  /** Things done with the hands on the spot, without a word. */ acts?: Record<string, { sound?: SoundId; /** Whoever is nearest within so many metres comes to see what happened. */ noise?: number; run(s: StoryDirector): void }>;
+  /** Ground under floodlights, where the night hides nobody while they burn. */ lit?: readonly (Point & { r: number; on(s: LivingState): boolean })[];
   /** Water that rises or falls, measured from the ground at `base`. */ flood?: readonly FloodDef[];
   /** Props, lamps and groups named `@name` that are only there while this holds. */ shown?: Record<string, (s: LivingState) => boolean>;
   story: StoryRules; /** Short passages seen through the player's eyes. */ scenes?: readonly SceneDef[];
@@ -77,4 +80,5 @@ export interface MissionPackage {
 }
 /** Position in the main line of the last objective before the companions join; -1 when they are there from the start. */
 export const squadAfter = (p: MissionPackage) => p.def.objectives.findIndex((o) => o.id === p.squad.after);
-export function weaponsSafe({ safe: s, range }: MissionPackage, x: number, z: number) { if (!s || Math.abs(x - s.x) >= s.hx || Math.abs(z - s.z) >= s.hz) return false; const b = range?.box; return !(b && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1); }
+type Safe = Point & { hx: number; hz: number };
+export function weaponsSafe({ safe, range }: MissionPackage, x: number, z: number) { if (!safe || ![safe].flat().some((s) => Math.abs(x - s.x) < s.hx && Math.abs(z - s.z) < s.hz)) return false; const b = range?.box; return !(b && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1); }

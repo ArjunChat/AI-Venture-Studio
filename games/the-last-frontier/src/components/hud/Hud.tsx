@@ -12,8 +12,8 @@ const CARDINAL: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE',
 const wrap = (d: number) => ((d + 540) % 360) - 180;
 
 function Compass() {
-  const def = useMission(), { yaw, x, z } = usePlayer(), { objectiveIndex, finished } = useGame(), contacts = useCombat((c) => c.contacts), optional = useCombat((c) => c.optional), heading = ((-yaw * 180) / Math.PI + 360) % 360, W = 380, PX = W / 110;
-  const m = finished ? undefined : def.objectives[objectiveIndex].marker, dist = m && Math.hypot(m.x - x, m.z - z), off = m && wrap((Math.atan2(m.x - x, -(m.z - z)) * 180) / Math.PI - heading);
+  const { yaw, x, z } = usePlayer(), { marker, finished } = useGame(), contacts = useCombat((c) => c.contacts), optional = useCombat((c) => c.optional), heading = ((-yaw * 180) / Math.PI + 360) % 360, W = 380, PX = W / 110;
+  const m = finished ? undefined : marker ?? undefined, dist = m && Math.hypot(m.x - x, m.z - z), off = m && wrap((Math.atan2(m.x - x, -(m.z - z)) * 180) / Math.PI - heading);
   return (
     <div className="absolute left-1/2 top-5 -translate-x-1/2 text-center" aria-label={`Heading ${Math.round(heading)} degrees`}>
       <svg width={W} height={52} viewBox={`${-W / 2} 0 ${W} 52`} className="max-w-[46vw]" style={{ maskImage: 'linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)' }}>

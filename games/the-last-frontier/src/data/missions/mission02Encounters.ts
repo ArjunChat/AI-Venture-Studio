@@ -6,7 +6,7 @@ import type { LivingState } from '../../game/story/StoryDirector';
  * Hired guards again, and fewer than at the junction. They were told that thieves in uniform are about, and that two sick men have to be fetched before they hurt themselves.
  * What happened at the junction has reached them: men who were shot at are quicker with a rifle, men who were let be are slower.
  */
-function tempered(crew: EnemyDef[], s: LivingState, holds: number): EnemyDef[] {
+export function tempered(crew: EnemyDef[], s: LivingState, holds: number): EnemyDef[] {
   const j = s.decided('junction'), k = j === 'fought' ? { keen: 1.12, nerve: 0.1, aim: 0.92 } : j === 'unseen' || j === 'passed' ? { keen: 0.94, nerve: -0.1, aim: 1.1 } : { keen: 1, nerve: 0, aim: 1 };
   return crew.map((d) => ({ ...d, holds, keen: d.keen * k.keen, nerve: Math.min(1, Math.max(0.1, d.nerve + k.nerve)), aim: d.aim * k.aim }));
 }

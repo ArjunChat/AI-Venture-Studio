@@ -1,14 +1,16 @@
 import type { PersonId } from '../story/people';
+import type { Customization } from '../../game/characters/Customization';
 import type { ClipName } from '../../game/characters/motion';
 
 export interface NPCDef {
   id: string; label: string; x: number; z: number; yaw: number; role?: 'officer' | 'squad' | 'fourth'; model?: string; gender?: 'm' | 'f';
+  /** Instead of what the model usually wears, for people without a name. */ outfit?: Partial<Customization>; /** Colour of the scarf over their mouth. */ wrap?: number;
   /** Sits up in bed and stays there: height of the seat above the ground. */ seat?: number;
 }
 /** Small habits people fall into while waiting. One set per person keeps them recognisable from a distance. */
-export const HABITS: Record<Exclude<PersonId, 'sanyal'>, ClipName[]> = {
+export const HABITS: Record<PersonId, ClipName[]> = {
   aditya: ['look', 'thoughtful', 'idle2'], nandita: ['look2', 'thoughtful', 'touchFace'], rohan: ['stretch', 'dust', 'rollHead'], vikram: ['dust', 'waiting', 'look'],
-  sentry: ['look', 'look2', 'rollHead'], elder: ['idle3', 'touchFace', 'look2'], signaller: ['touchFace', 'rollHead', 'look2'],
+  sanyal: ['thoughtful', 'look2', 'waiting'], sentry: ['look', 'look2', 'rollHead'], elder: ['idle3', 'touchFace', 'look2'], signaller: ['touchFace', 'rollHead', 'look2'],
   dar: ['look', 'touchFace', 'look2'], karan: [], pema: ['dust', 'thoughtful', 'look2'], gonbo: ['waiting', 'dust', 'look'],
   pant: ['thoughtful', 'touchFace', 'look2'], sarita: ['dust', 'waiting', 'look2'], joshi: [], suri: ['look', 'thoughtful'], meher: ['thoughtful', 'dust', 'look2'], arvind: ['rollHead', 'waiting'], lepcha: ['look', 'touchFace'], tara: ['dust', 'look2'], padma: ['waiting', 'thoughtful'], balbir: ['stretch', 'dust'], karim: ['dust', 'waiting'],
 };

@@ -5,6 +5,7 @@ import type { Expression } from '../characters/FaceController';
 import type { GroundFn } from '../characters/AnimationController';
 import { CharacterController } from '../characters/CharacterController';
 import { getCharacter, type CharacterId } from '../characters/CharacterData';
+import { wrapFace } from '../combat/view/disguise';
 import { DEFAULT_OUTFITS, NPC_OUTFITS, type Customization } from '../characters/Customization';
 import type { ClipName } from '../characters/motion';
 import type { NarrativeManager } from '../narrative/NarrativeManager';
@@ -13,7 +14,7 @@ import type { NPCMotion } from './Patrol';
 
 /** How somebody feels, for the face. Comes from what they remember. */
 export type MoodOf = (id: string) => { mood: Expression; strength: number } | null;
-interface NPC { chat: number; def: NPCDef; body: CharacterController; habits: ClipName[]; yaw: number; habitIn: number; glance: number }
+interface NPC { unwrap?(): void; chat: number; def: NPCDef; body: CharacterController; habits: ClipName[]; yaw: number; habitIn: number; glance: number }
 /** How close the player has to be to be looked at, and to be turned towards. */
 const NOTICE = 7.5, GREET = 2.8;
 
@@ -23,10 +24,10 @@ export class NPCManager {
   private npcs: NPC[] = []; private readonly eye = new THREE.Vector3();
   async spawn(cast: readonly NPCDef[], narrative: NarrativeManager, ground: GroundFn, wardrobe: Partial<Record<CharacterId, Customization>>, detail: 'low' | 'full') {
     this.npcs = await Promise.all(cast.map(async (def) => {
-      const id = def.role ? narrative[def.role] : null, c = id ? getCharacter(id) : null, model = c?.model ?? def.model!, outfit = id ? wardrobe[id] ?? DEFAULT_OUTFITS[id] : NPC_OUTFITS[model];
-      const body = await CharacterController.load(model, c?.gender ?? def.gender!, outfit, { detail, emotes: true });
+      const id = def.role ? narrative[def.role] : null, c = id ? getCharacter(id) : null, model = c?.model ?? def.model!, outfit = id ? wardrobe[id] ?? DEFAULT_OUTFITS[id] : { ...NPC_OUTFITS[model], ...def.outfit };
+      const body = await CharacterController.load(model, c?.gender ?? def.gender!, outfit, { detail, emotes: true }); const unwrap = def.wrap === undefined ? undefined : wrapFace(body.model, def.wrap);
       body.ground = ground; body.seated = def.seat !== undefined; this.group.add(body.root);
-      return { chat: Math.random() * 6, def, body, habits: HABITS[(id ?? model) as keyof typeof HABITS], yaw: def.yaw, habitIn: 4 + Math.random() * 8, glance: 0 };
+      return { unwrap, chat: Math.random() * 6, def, body, habits: HABITS[(id ?? model) as keyof typeof HABITS], yaw: def.yaw, habitIn: 4 + Math.random() * 8, glance: 0 };
     }));
   }
   get(id: string) { return this.npcs.find((n) => n.def.id === id)?.body ?? null; }
@@ -60,5 +61,5 @@ export class NPCManager {
     if (!talk) { const f = moodOf(m.id); if (f && f.strength > 0.18 && !m.gaze) body.face.set(f.mood, 0.35 + f.strength * 0.5); else body.face.set('focused', m.gaze ? 0.7 : 0.35); body.face.speak({}); body.stand('idle'); }
     body.update({ state: m.crouched ? 'crouch' : 'idle', speed: m.speed, heading: m.speed > 0.3 ? wrapAngle(Math.atan2(-m.walk.vx, -m.walk.vz) - n.yaw) : 0, turnRate: wrapAngle(n.yaw - before) / dt }, dt);
   }
-  dispose() { this.npcs.forEach((n) => n.body.dispose()); this.npcs = []; this.group.removeFromParent(); }
+  dispose() { this.npcs.forEach((n) => { n.unwrap?.(); n.body.dispose(); }); this.npcs = []; this.group.removeFromParent(); }
 }

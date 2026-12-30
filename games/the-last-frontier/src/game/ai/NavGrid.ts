@@ -17,7 +17,7 @@ export class NavGrid {
     this.limit = t.limit; const N = (this.n = Math.floor((t.limit * 2) / CELL)), all = N * N;
     this.blocked = new Uint8Array(all); this.g = new Float32Array(all); this.from = new Int32Array(all); this.mark = new Uint32Array(all); this.closed = new Uint32Array(all);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (t.normalAt(this.x(i), this.x(j))[1] < 0.7) this.blocked[j * N + i] = 1;
-    for (const c of colliders) this.stampBox(c, t);
+    for (const c of colliders) if (!c.of) this.stampBox(c, t);
   }
   private x(i: number) { return (i + 0.5) * CELL - this.limit; }
   private cell(v: number) { return clamp(Math.floor((v + this.limit) / CELL), 0, this.n - 1); }
@@ -34,6 +34,11 @@ export class NavGrid {
     }
   }
   private readonly bars = new Map<string, number[]>();
+  /** Something large that is parked here for a while. */
+  park(id: string, boxes: ColliderDef[], t: TerrainData, here: boolean) {
+    const had = this.bars.get(id); if (here === !!had) return; if (had) { for (const k of had) this.blocked[k] = 0; this.bars.delete(id); return; } const before = this.blocked.slice(), cells: number[] = []; for (const c of boxes) this.stampBox(c, t);
+    for (let k = 0; k < before.length; k++) if (this.blocked[k] !== before[k]) cells.push(k); this.bars.set(id, cells);
+  }
   /** A door that nobody can push open is a wall for as long as it is shut. */
   bar(id: string, ax: number, az: number, bx: number, bz: number, shut: boolean) {
     const had = this.bars.get(id); if (shut === !!had) return; if (had) { for (const k of had) this.blocked[k] = 0; this.bars.delete(id); return; } const cells: number[] = [], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
@@ -51,9 +56,9 @@ export class NavGrid {
 
   private push(k: number, key: number) { const h = this.heap, K = this.keys; let i = h.push(k) - 1; K.push(key); while (i > 0) { const p = (i - 1) >> 1; if (K[p] <= key) break; h[i] = h[p]; K[i] = K[p]; i = p; } h[i] = k; K[i] = key; }
   private pop() { const h = this.heap, K = this.keys, top = h[0], last = h.pop()!, key = K.pop()!; if (h.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= h.length) break; if (c + 1 < h.length && K[c + 1] < K[c]) c++; if (K[c] >= key) break; h[i] = h[c]; K[i] = K[c]; i = c; } h[i] = last; K[i] = key; } return top; }
-  /** Corner points from one place to another, or null when there is no way. The start is not included. */
-  path(ax: number, az: number, bx: number, bz: number): Point[] | null {
-    const a = this.nearest(ax, az), b = this.nearest(bx, bz); if (!a || !b) return null; if (this.straight(a.x, a.z, b.x, b.z)) return [b];
+  /** Corner points from one place to another, or null when there is no way. The start is not included. `careful` goes from cell to cell at first, for somebody caught on a corner. */
+  path(ax: number, az: number, bx: number, bz: number, careful = false): Point[] | null {
+    const a = this.nearest(ax, az), b = this.nearest(bx, bz); if (!a || !b) return null; if (!careful && this.straight(a.x, a.z, b.x, b.z)) return [b];
     const s = ++this.stamp, start = this.index(a.x, a.z), goal = this.index(b.x, b.z), gi = goal % this.n, gj = (goal / this.n) | 0; this.heap.length = this.keys.length = 0; this.mark[start] = s; this.g[start] = 0; this.from[start] = -1; this.push(start, 0);
     let visits = 0, found = false;
     while (this.heap.length && visits < MAX_VISITS) {
@@ -67,7 +72,7 @@ export class NavGrid {
     }
     if (!found) return null;
     const cells: Point[] = []; for (let k = goal; k !== -1; k = this.from[k]) cells.push({ x: this.x(k % this.n), z: this.x((k / this.n) | 0) }); cells.reverse(); cells[cells.length - 1] = b;
-    const out: Point[] = []; let at: Point = a, i = 0; while (i < cells.length - 1) { let far = i + 1; for (let j = Math.min(cells.length - 1, i + 60); j > i + 1; j--) if (this.straight(at.x, at.z, cells[j].x, cells[j].z)) { far = j; break; } at = cells[far]; out.push(at); i = far; }
+    const out: Point[] = []; let at: Point = a, i = 0; if (careful) { while (i < Math.min(5, cells.length - 1)) out.push((at = cells[i++])); } while (i < cells.length - 1) { let far = i + 1; for (let j = Math.min(cells.length - 1, i + 60); j > i + 1; j--) if (this.straight(at.x, at.z, cells[j].x, cells[j].z)) { far = j; break; } at = cells[far]; out.push(at); i = far; }
     return out;
   }
 }

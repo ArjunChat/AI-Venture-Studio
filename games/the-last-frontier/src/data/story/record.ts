@@ -22,6 +22,13 @@ export const DECIDED: Record<DecisionId, { mission: string; about: string; answe
   station_entry: { mission: 'm03_forgotten_station', about: 'The way into the station', answers: { invited: 'You gave the name of the pass', unnoticed: 'Down the ventilation shaft', forced: 'Through the door, with a crowbar' } },
   pant: { mission: 'm03_forgotten_station', about: 'Ishwar Pant', answers: { working: 'He goes on working, with you beside him', held: 'He stays in the station until his drawings are checked', arrested: 'Arrested, as ordered' } },
   water: { mission: 'm03_forgotten_station', about: 'When the water came', answers: { door: 'You wound Door Four shut', archive: 'You carried the archive out' } },
+  order: { mission: 'm04_lines_of_trust', about: 'The order to take them home', answers: { obeyed: 'You carried it out', refused: 'You refused it', in_writing: 'You asked for it in writing, with the reasons' } },
+  shelter: { mission: 'm04_lines_of_trust', about: 'Where the forty-one sleep', answers: { home: 'At home in Sonapani, under the lake', school: 'In the old school, beside the river', ridge: 'On the threshing floors, high and cold' } },
+  truth: { mission: 'm04_lines_of_trust', about: 'What they were told', answers: { told: 'The truth about the lake and the letters', calmed: 'That it is a precaution, for a few days' } },
+  depot: { mission: 'm04_lines_of_trust', about: 'The works yard', answers: { unseen: 'In and out, and nobody knew', talked: 'You talked them into going', seen: 'Noticed, and settled without a fight', fought: 'Taken in a fight', passed: 'Left alone' } },
+  lepcha: { mission: 'm04_lines_of_trust', about: 'Captain Joseph Lepcha', answers: { freed: 'You opened the cold store', left: 'He is still in their hands' } },
+  river_road: { mission: 'm04_lines_of_trust', about: 'The lorry in the cut', answers: { unseen: 'You took forty-one people round it in the dark', talked: 'The drivers moved it for you', seen: 'They saw you, and nobody fired', fought: 'Taken in a fight', passed: 'Left alone' } },
+  guard: { mission: 'm04_lines_of_trust', about: 'Who stays with the forty-one', answers: { aditya: 'Captain Aditya Menon', rohan: 'Lieutenant Rohan Deshmukh', vikram: 'Subedar Vikram Rawat', nobody: 'Nobody could be spared' } },
 };
 /** Things that can be shown to somebody who does not believe you. */
 export const EVIDENCE: Record<string, { title: string; text: string }> = {
@@ -36,6 +43,9 @@ export const EVIDENCE: Record<string, { title: string; text: string }> = {
   three_warnings: { title: 'The three warnings', text: 'Ishwar Pant\'s letters of 2024, 2025 and this spring, with the army\'s stamps on them. The third carries the initials of the task force.' },
   true_drawing: { title: 'Sheet 14, Gallery Two', text: 'The gallery that was never there, as it was driven in 2006. It runs under the moraine, below the line where Pant wants to cut.' },
   measurements: { title: 'Lt Bhandari\'s measurements', text: 'The lower gallery, taken with a tape. It is eleven metres longer than the plan on the wall.' },
+  written_order: { title: 'The order, in writing', text: 'What Lt Col Sanyal was told to do with the people of Sonapani, with her name under it and the day on it.' },
+  office_copy: { title: 'The distribution list', text: 'Who gets a copy of the army\'s movement orders. The fourth is the lorry contractor. It hung on a wall for fifteen years.' },
+  lepcha_report: { title: 'Captain Lepcha\'s report', text: 'Eleven delivery notes of Saral Headworks, written on from the back.' },
 };
 export const EVIDENCE_WORDS: Record<CampaignSave['evidence'][string], string> = { held: 'You have it', copied: 'You have a copy', given: 'Handed over', lost: 'Lost' };
 export const WHEREABOUTS_WORDS: Record<CampaignSave['people'][keyof CampaignSave['people']], string | null> = { with_us: null, elsewhere: 'Not with the squad', hurt: 'Hurt, and being looked after', held: 'Being held', lost: 'Lost' };

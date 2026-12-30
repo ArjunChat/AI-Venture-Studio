@@ -123,6 +123,23 @@ The shares are targets for level design, to be measured when each mission is pla
 
 ## Mission 04: Lines of Trust
 
+**Built in 0.9.0.** This describes the mission as it can be played. The approved outline follows below it.
+
+1. **Summary.** A river town in its fourth day of rain. In the school kitchen the colonel pours tea and hands over an order to take forty-one people home, below the lake. Whoever answers it decides who sleeps in the way of the water.
+2. **Location.** *Devgarh*, 3,220 m: school with kitchen and hall, bazaar street, Karim Wani's shop, clinic, block office, tea stall, bus stand with an army post, houses, fields, river wall and footbridge; the works yard on the river terrace with an office and a cold store; the sawmill in the north, the river road through a cut, the terrace path, and the threshing floors above everything. Grey afternoon, dusk once the order is answered, then night. It rains throughout, but not indoors.
+3. **Main objectives, 11.** Tea, the people of Sonapani, any three things the town knows, the answer to the order, where people sleep and what they are told, the delivery book, the forty-one at the sawmill, the river road, the night's quarters, the river, the officer at the footbridge.
+4. **Optional, 6.** Dhanraj's message to his granddaughter, a driver's story about the barrier, the distribution list, the man in the cold store, and both encounters.
+5. **The yard.** Six men, seven if shots were fired at the junction in Mission 02. *Unseen* through the gap behind the coal or along the river, with or without the generator. *Talk* at the gate: a real order, or the carbon copies on the office wall. An empty bluff is refused. *Fight.* The lorries leave when the book has been read, unless there was a fight.
+6. **The river road.** Four men and a lorry. *Unseen* by the terraces. *Talk*, if Balbir was listened to, or if the old driver recognises Vikram; he does not after a fight in the yard. *Fight*, with the people behind the bend listening. All three ways lead on.
+7. **Decisions.**
+   - **`order`.** Obeyed, refused, or asked for in writing. Sanyal becomes an ally only if it is asked for in writing *and* something lies on the table that cannot be filed away: the stamped originals from the station, or a witness after a frank briefing. Without either she signs and stays bound. A refusal turns her against the squad.
+   - **`shelter`.** Home follows from obeying. Otherwise the school, warm and by the river, or the threshing floors, high and cold.
+   - **`truth`.** The lake, or a precaution.
+   - **`lepcha`.** Taken out of the cold store with his report, or driven up to the works on the last lorry.
+   - **`guard`.** One of the two companions stays with the people, or nobody. Whoever stays is not on the mountain in Mission 05.
+8. **What Mission 05 receives.** All five, how both encounters ended, the second load in Gallery One, the three flashes that lower the chain, and up to three pieces of evidence: the written order, the office's own copy, Captain Lepcha's report.
+9. **End.** The river drops while it rains, and the road goes.
+
 1. **Summary.** The village is found, safe and angry. Headquarters says take them home. Pant says uphill. The people themselves have been lied to twice and would like to be asked.
 2. **Location.** *Devgarh*: old school, bazaar street, river terrace, footbridge, Saral's transport depot, upper threshing floors above the town. Rain, grey daylight, a loud river. The game's first inhabited town.
 3. **Opening briefing.** In the school kitchen, with Sanyal, over tea. The order is reasonable, signed and wrong.

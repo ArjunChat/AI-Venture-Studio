@@ -33,20 +33,24 @@ export class MissionRun {
   /** Straight ahead, through doors. */
   through(...pts: [number, number][]) { const { s } = this; for (const [x, z] of pts) { for (let i = 0; i < 4 && !walkTo(s, x, z, 0.4, 8); i++) { const d = s.interaction.targets.find((t) => t.kind === 'door' && Math.hypot(t.x - s.player.pos.x, t.z - s.player.pos.z) < 2.2); if (d && d.verb === 'Open') { s.useDoor(d); run(s, 1.2); } } expect(Math.hypot(s.player.pos.x - x, s.player.pos.z - z), `through to ${x},${z} from ${s.player.pos.x.toFixed(1)},${s.player.pos.z.toFixed(1)}`).toBeLessThan(0.7); } }
   /** Finds a way over the ground and walks it, opening what stands in the way. */
-  go(x: number, z: number, within = 0.8) {
+  go(x: number, z: number, within = 0.8, again = true): void {
     const { s } = this, p = s.player.pos, path = (s.pkg.level.under ? s.level.nav : this.nav).path(p.x, p.z, x, z); expect(path, `a way from ${p.x.toFixed(0)},${p.z.toFixed(0)} to ${x},${z}`).toBeTruthy();
     // indoors along the middle of passages and doorways, as anybody would walk
     const boxes = s.layout.colliders as unknown as Box[], way: { x: number; z: number; tight: boolean }[] = []; let a = { x: p.x, z: p.z };
     const clear = (q: { x: number; z: number }) => { const y = s.terrain.heightAt(q.x, q.z), here = room(boxes, q.x, y, q.z); if (here > 0.46) return { ...q, tight: here < 0.8 }; let best = { x: q.x, z: q.z, tight: true }, most = here; for (const d of [0.15, 0.3, 0.45]) for (let k = 0; k < 12; k++) { const x = q.x + Math.cos(k * 0.5236) * d, z = q.z + Math.sin(k * 0.5236) * d, c = room(boxes, x, y, z); if (c > most + 0.02) { most = c; best = { x, z, tight: true }; } } return best; };
     if (!s.pkg.level.under) way.push(...path!.map((q) => ({ ...q, tight: false }))); else for (const b of path!) { const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.6)); for (let k = 1; k <= n; k++) { const q = clear({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n }); if (q.tight || k === n) way.push(q); } a = b; }
     way.push({ x, z, tight: false });
-    for (const q of way) for (let i = 0; i < 6; i++) { if (walkTo(s, q.x, q.z, q === way[way.length - 1] ? within : q.tight ? 0.22 : 0.8, 14)) break; const d = s.interaction.current; if (d?.kind === 'door' && d.verb === 'Open') { s.useDoor(d); run(s, 1.2); } }
+    for (const q of way) for (let i = 0; i < 6; i++) { if (walkTo(s, q.x, q.z, q === way[way.length - 1] ? within : q.tight ? 0.22 : 0.8, 14)) break; const d = s.interaction.current; if (d?.kind === 'door' && d.verb === 'Open') { s.useDoor(d); run(s, 1.2); } else if (i && s.doors.list.some((e) => Math.hypot(e.def.x - p.x, e.def.z - p.z) < 2.4)) { const a = Math.atan2(q.x - p.x, q.z - p.z) + (i % 2 ? 1.57 : -1.57); walkTo(s, p.x + Math.sin(a) * 1.5, p.z + Math.cos(a) * 1.5, 0.3, 3); } } // round a leaf that stands open into the street
+    if (again && !s.pkg.level.under && Math.hypot(p.x - x, p.z - z) > within + 0.6) return this.go(x, z, within, false); // stepped aside into a doorway: look for the way once more
     expect(Math.hypot(p.x - x, p.z - z), `reach ${x},${z} (stopped at ${p.x.toFixed(1)},${p.z.toFixed(1)}, ${this.goal})`).toBeLessThan(within + 0.6);
   }
   /** Walks up to an object and uses it: the nearest open ground within reach, on a side from which it can be reached. */
   at(target: string, ...choices: RegExp[]) {
+    const npc = this.s.people.get(target), from = npc && { x: npc.x, z: npc.z }; this.near(target); for (let i = 0; i < 5 && npc && from && Math.hypot(npc.x - from.x, npc.z - from.z) > 0.6; i++) { from.x = npc.x; from.z = npc.z; if (this.sees(target)) break; this.near(target); } this.use(target, ...choices); // whoever is on their way somewhere has to be followed
+  }
+  private near(target: string) {
     const p = this.s.player.pos, o = this.s.pkg.objects.find((x) => x.id === target) ?? this.s.people.get(target)!, spots = [1.1, 1.4, 1.7, 2].flatMap((d) => Array.from({ length: 16 }, (_, i) => ({ x: o.x + Math.cos((i * Math.PI) / 8) * d, z: o.z + Math.sin((i * Math.PI) / 8) * d }))).filter((q) => this.nav.walkable(q.x, q.z) && this.nav.straight(q.x, q.z, o.x + (q.x - o.x) * 0.6, o.z + (q.z - o.z) * 0.6)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-    for (const q of spots.filter((v) => (this.s.pkg.level.under ? this.s.level.nav : this.nav).path(p.x, p.z, v.x, v.z)).slice(0, 5)) { this.go(q.x, q.z, 0.35); if (this.sees(target)) break; } this.use(target, ...choices);
+    for (const q of spots.filter((v) => (this.s.pkg.level.under ? this.s.level.nav : this.nav).path(p.x, p.z, v.x, v.z)).slice(0, 5)) { this.go(q.x, q.z, 0.35); if (this.sees(target)) break; }
   }
   private sees(target: string) { const { s } = this, t = s.interaction.get(target)!; run(s, 0.3); face(s, t.x, t.z); s.player.pitch = Math.atan2(t.y + (t.height ?? 1) - s.player.pos.y - s.player.eye, Math.hypot(t.x - s.player.pos.x, t.z - s.player.pos.z)); run(s, 0.1); return s.interaction.current?.id === target; }
   /** Looks at something or speaks to somebody, choosing by the given words where there is a choice. */

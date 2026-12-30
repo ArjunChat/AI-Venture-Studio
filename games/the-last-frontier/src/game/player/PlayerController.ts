@@ -74,6 +74,12 @@ export class PlayerController {
     this.body.setTranslation({ x: this.pos.x, y: this.pos.y + this.centre, z: this.pos.z }, true);
   }
 
+  private wedged = 0;
+  /** A small step aside, if there is room for it. Pressed against a leaf that has swung open, the solver finds no way out by itself. */
+  nudge(x: number, z: number) {
+    const p = this.pos; if (this.physics.world.intersectionWithShape({ x: p.x + x, y: p.y + this.centre + 0.05, z: p.z + z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(this.half - 0.04, PLAYER.radius * 0.96), undefined, undefined, this.collider)) return;
+    p.x += x; p.z += z; this.body.setTranslation({ x: p.x, y: p.y + this.centre, z: p.z }, true);
+  }
   /** Height of a low edge right in front, or 0. Rapier's own stepping misses edges that lie close to a wall or a doorway. */
   private ledge(x: number, z: number) {
     const w = this.physics.world, p = this.pos, reach = PLAYER.radius + 0.1, hit = w.castRayAndGetNormal(new RAPIER.Ray({ x: p.x + x * reach, y: p.y + STEP + 0.06, z: p.z + z * reach }, { x: 0, y: -1, z: 0 }), STEP, true, undefined, undefined, this.collider); if (!hit || hit.normal.y < 0.75) return 0;
@@ -99,6 +105,9 @@ export class PlayerController {
     let d: { x: number; y: number; z: number } = this.kcc.computedMovement();
     if (this.grounded && !this.lift && !this.jumped && far > 1e-3 && Math.hypot(d.x, d.z) < far * 0.5) { const h = this.ledge(want.x / far, want.z / far); if (h) this.lift = { to: this.pos.y + h + 0.03, left: 0.5 }; }
     if (this.lift) d = this.climb(want, far, dt);
+    // On the edge of a sill the solver can refuse to move although there is room. Then the feet are lifted over it.
+    this.wedged = this.grounded && !this.lift && far > 1e-3 && Math.hypot(d.x, d.z) < far * 0.05 ? this.wedged + 1 : 0;
+    if (this.wedged > 10) { const a = { x: (want.x / far) * 0.05, y: 0.06, z: (want.z / far) * 0.05 }; if (!this.physics.world.intersectionWithShape({ x: this.pos.x + a.x, y: this.pos.y + this.centre + a.y, z: this.pos.z + a.z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(this.half, PLAYER.radius), undefined, undefined, this.collider)) { d = a; this.wedged = 0; } }
     const fall = -m.vy, was = this.grounded;
     // Held up between a step and a door frame, the solver finds no ground, yet nobody falls while they are not moving. Without this the fall would add up and hurt.
     const held = !this.jumped && m.vy < -2 && d.y > m.vy * dt * 0.2; this.grounded = (held || this.lift !== null || this.kcc.computedGrounded()) && m.vy <= 0.01;
