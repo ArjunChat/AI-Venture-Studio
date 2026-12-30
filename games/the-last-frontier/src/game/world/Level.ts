@@ -1,5 +1,6 @@
 import type { Forest, Pad, Road, Vec2, WorldLocation } from '../../data/world/layout';
 import { NavGrid } from '../ai/NavGrid';
+import type { Air } from './atmosphere';
 import type { WorldLayout } from './structures';
 import { buildTerrain, type TerrainData } from './terrainData';
 
@@ -10,9 +11,13 @@ export interface LevelDressing {
   /** An open fire in a drum, with its light. */ brazier?: P3; /** Smoke that rises steadily. */ smoke: { at: P3; rate: number; size: number; alpha: number; range: number }[];
   /** A broken cable that spits now and then. */ arc?: P3; mist: Vec2[]; flag?: Vec2;
   sounds: Partial<Record<'generator' | 'relay' | 'fire', Vec2>>;
-  /** The view behind the main menu. */ menu: { eye: P3; eyeBase: Vec2; look: P3; lookBase: Vec2; focus: Vec2 };
+  /** The view behind the main menu. */ /** How far running water is. */ streamAt?(x: number, z: number): number; menu: { eye: P3; eyeBase: Vec2; look: P3; lookBase: Vec2; focus: Vec2 };
   /** A walled compound drawn on the chart. */ compound?: { x: number; z: number; w: number; d: number };
 }
+/** How the ground is coloured: heights in metres. Left out, a level looks like the Silent Valley. */
+export interface GroundLook { /** Snow begins and is closed. */ snow: Vec2; /** Snow left in hollows: from, everywhere from, how much. */ hollows: [number, number, number]; /** Bare rock begins and is closed. */ rock: Vec2; /** Tint of grass and forest floor. */ grass: [number, number, number]; /** Distant forest thins out and ends. */ canopy: Vec2 }
+/** Where things grow. */
+export interface PlantLook { /** No tree above this height outside the playable square, and where they begin to thin out. */ treeline: Vec2; /** Colour of bushes and grass. */ tint?: [number, number, number]; /** 1 is the density of the Silent Valley. */ bushes?: number; grass?: number; /** Added to the share of dry grass. */ dry?: number; /** Where nothing grows, such as floors. */ bare?(x: number, z: number): boolean }
 /** Everything that makes one place in the campaign. Data only; nothing in the game imports a particular level except the mission that uses it. */
 export interface LevelDef {
   id: string; name: string;
@@ -21,6 +26,8 @@ export interface LevelDef {
   locations: WorldLocation[]; spawn: { x: number; z: number; yaw: number };
   /** Height of the untouched landscape, valid far beyond the playable square. */ natural(x: number, z: number): number;
   build(t: TerrainData): WorldLayout; dressing: LevelDressing;
+  /** The hours it is seen in: the light moves from the first to the second as the mission goes on. `picture` is the photographed sky that lights everything softly, turned by `turn`. */ light?: { from: Air; to?: Air; picture?: string; turn?: number };
+  ground?: GroundLook; /** Loose stone from 0 to 1, as in a river bed. */ gravel?(x: number, z: number): number; plants?: PlantLook; /** What the loading screen says while building and planting. */ loading?: [string, string];
 }
 
 /** A level ready to be played in. The expensive parts are worked out once, when first needed. */

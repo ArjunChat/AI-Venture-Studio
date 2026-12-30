@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { SettingsQuality } from '../../store/settingsStore';
 import { loadGLTF, setAnisotropy } from '../core/assets';
-import { applyEnvironment, createSky } from './Environment';
+import { type Air, between, breathe, DAYLIGHT } from './atmosphere';
+import { applyEnvironment, createSky, paintSky } from './Environment';
 import { Lighting } from './Lighting';
 import { QUALITY, type QualityProfile } from './quality';
 import type { MissionPackage } from '../missions/MissionPackage';
@@ -18,20 +19,24 @@ export class WorldManager {
   readonly group = new THREE.Group();
   readonly vegetation = new Vegetation();
   readonly lighting: Lighting; readonly weather: Weather; readonly sky: THREE.Mesh;
-  private readonly profile: QualityProfile; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag?: THREE.Mesh; private brazier?: THREE.PointLight; private readonly terrain; private readonly layout; private readonly leaves = new Map<string, THREE.Group>();
+  private readonly profile: QualityProfile; private readonly hours: readonly [Air, Air]; private hour = 0; private shown = -1; /** How far the light has moved on, 0 to 1. The world follows slowly. */ towards = 0; private stage: { renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null = null; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag?: THREE.Mesh; private brazier?: THREE.PointLight; private readonly terrain; private readonly layout; private readonly leaves = new Map<string, THREE.Group>();
 
   constructor(readonly level: Level, quality: SettingsQuality, shadows: boolean, /** What the mission itself has put there. */ readonly dress?: MissionPackage['dress']) {
     this.terrain = level.terrain; this.layout = level.layout;
     const Q = (this.profile = QUALITY[quality]); setAnisotropy(Q.anisotropy);
-    this.lighting = new Lighting(Q, shadows); this.weather = new Weather(level, Q.particles); this.sky = createSky(Q.shaderPrecisionClouds);
+    const L = level.def.light; this.hours = [L?.from ?? DAYLIGHT, L?.to ?? L?.from ?? DAYLIGHT]; this.lighting = new Lighting(Q, shadows); this.weather = new Weather(level, Q.particles); this.sky = createSky(Q.shaderPrecisionClouds);
     this.group.add(this.sky, this.lighting.group, this.weather.group, this.vegetation.group);
   }
+  /** Shows the hour at once, as after loading. */
+  setHour(t: number) { this.towards = this.hour = t; this.light(); }
+  /** Redrawn in small steps, so the shadows do not creep with every frame. */
+  private light() { const h = Math.round(this.hour * 240) / 240; if (h === this.shown || !this.stage) return; this.shown = h; const a = between(...this.hours, h); breathe(a); paintSky(this.sky, a); this.lighting.set(a); this.stage.scene.environmentIntensity = a.environment; this.stage.renderer.toneMappingExposure = a.exposure; }
   async load(renderer: THREE.WebGLRenderer, scene: THREE.Scene, progress: (f: number, label: string) => void) {
-    progress(0.12, 'Reading sky and light'); await applyEnvironment(renderer, scene, this.sky);
-    progress(0.24, 'Raising the mountains'); this.group.add(createTerrainMeshes(this.terrain, await createTerrainMaterial(this.profile)));
-    progress(0.45, 'Building the outpost'); await this.buildStructures();
+    progress(0.12, 'Reading sky and light'); this.stage = { renderer, scene }; this.setHour(this.towards); await applyEnvironment(renderer, scene, this.sky, this.level.def.light?.picture, this.level.def.light?.turn);
+    progress(0.24, 'Raising the mountains'); this.group.add(createTerrainMeshes(this.terrain, await createTerrainMaterial(this.profile, this.level.def.ground)));
+    progress(0.45, this.level.def.loading?.[0] ?? 'Building the outpost'); await this.buildStructures();
     progress(0.6, 'Placing equipment'); await this.buildProps();
-    progress(0.74, 'Planting the deodar forest'); await this.vegetation.build(this.terrain, this.layout.trees, this.profile);
+    progress(0.74, this.level.def.loading?.[1] ?? 'Planting the deodar forest'); await this.vegetation.build(this.terrain, this.layout.trees, this.profile, this.level.def.plants);
   }
   private async buildStructures() {
     const mats = await createStructureMaterials(), map = new THREE.CanvasTexture(renderMapCanvas(this.level, 768)); map.colorSpace = THREE.SRGBColorSpace; mats.mapboard.map = map;
@@ -86,6 +91,7 @@ export class WorldManager {
   /** Registers a static mesh for size-based distance culling. */
   private cull(o: THREE.Object3D, c: THREE.Vector3, spread: number, size: number) { this.culled.push({ o, x: c.x, z: c.z, range: spread + size * this.profile.objectRange }); }
   update(dt: number, cam: THREE.Vector3, focus: THREE.Vector3) {
+    if (this.hour !== this.towards) { const step = dt / 420; this.hour += Math.max(-step, Math.min(step, this.towards - this.hour)); this.light(); }
     if ((this.cullIn -= dt) <= 0) { this.cullIn = 0.25; for (const c of this.culled) c.o.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < c.range; }
     this.weather.update(dt, cam, cam); this.vegetation.update(cam, dt); this.lighting.update(focus);
     const T = performance.now() / 1000; if (this.brazier) this.brazier.intensity = 12 + Math.sin(T * 11) * 2 + Math.sin(T * 23.7) * 2;

@@ -11,6 +11,8 @@ Every third-party asset in the build is listed here. Nothing outside this list w
 | MakeHuman face units 01 (Mika Suominen) | ARKit-named face shapes | same | CC0 |
 | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Motion capture only | `characters/anims_*.glb`, `emotes_*.glb` | MIT, text in `public/assets/characters/` |
 | [Poly Haven](https://polyhaven.com) props | Crates, barrels, rocks, tools, furniture | `models/*.glb`, list in `tools/fetch-polyhaven.mjs` | CC0 |
+| Poly Haven props added for Mission 02: `ammo_box`, `binder_notebook`, `brass_pot_01`, `cardboard_box_01`, `clipboard`, `medical_box`, `metal_jug`, `modified_thermos`, `namaqualand_boulder_02`, `namaqualand_boulder_05`, `old_bed_frame`, `painted_wooden_bench`, `painted_wooden_cabinet`, `picke_dirty_01`, `plastic_jerrycan`, `portable_cassette_player`, `pot_enamel_01`, `power_box_01`, `retro_multimeter`, `rock_moss_set_01`, `russian_food_cans_01`, `small_wooden_table_01`, `stone_fire_pit`, `vintage_crutches_01`, `vintage_flashlight`, `wooden_lantern_01`, `wooden_stool_01` | Kuhasa Meadow: camp, relay hut, health post, boulders | `models/*.glb` | CC0 |
+| Poly Haven HDRI `qwantani_dawn` | Soft light of Mission 02 before sunrise | `env/qwantani_dawn_1k.hdr` | CC0 |
 | Poly Haven surfaces and HDRI | Buildings, terrain, sky light | `textures/`, `env/` | CC0 |
 | Poly Haven plants: `fir_tree_01`, `fir_sapling_medium`, `searsia_lucida`, `fern_02`, `shrub_02`, `grass_medium_01`, `grass_medium_02` | Trees, bushes and grass, baked to cards | `vegetation/` | CC0 |
 | Barlow, Barlow Condensed | Interface type | npm `@fontsource` | SIL OFL 1.1 |

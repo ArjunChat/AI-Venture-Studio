@@ -3,13 +3,13 @@ import * as THREE from 'three';
 export type MatName =
   | 'concrete' | 'plaster' | 'floor' | 'olive' | 'steel' | 'corrugated' | 'stone' | 'planks' | 'slate' | 'canvas' | 'hesco'
   | 'sandbag' | 'bark' | 'rubber' | 'glass' | 'dark' | 'lamp' | 'redlamp' | 'white' | 'screen' | 'cloth_red' | 'cloth_blue' | 'cloth_yellow' | 'cloth_white' | 'cloth_green' | 'rope' | 'mapboard'
-  | 'net' | 'whitewash' | 'limewash' | 'fieldgreen' | 'solar' | 'hay' | 'clay' | 'painted_wood' | 'weatherboard';
+  | 'net' | 'whitewash' | 'limewash' | 'fieldgreen' | 'solar' | 'hay' | 'clay' | 'painted_wood' | 'weatherboard' | 'water';
 
 /** Metres covered by one texture tile. */
 const TILE: Partial<Record<MatName, number>> = { concrete: 3, plaster: 2.6, floor: 3, olive: 2.2, steel: 1.4, corrugated: 2, stone: 2, planks: 1.8, slate: 2.2, canvas: 0.9, hesco: 0.7, sandbag: 0.35, bark: 1.2, net: 3.4, limewash: 2.6, fieldgreen: 2.6, painted_wood: 1.5, weatherboard: 1.6 };
 
 export interface ColliderDef { half: [number, number, number]; pos: [number, number, number]; quat: [number, number, number, number]; tag?: string; mat?: MatName }
-export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' | 'stone' | 'enamel' | 'tag' | 'register' }
+export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' | 'stone' | 'enamel' | 'tag' | 'register' | 'gauge' }
 export interface Opening { x: number; w: number; y?: number; h: number; kind: 'door' | 'window' | 'open'; /** Hangs a working leaf in the doorway. */ leaf?: { id: string; label: string; open: boolean; mat: 'planks' | 'steel' } }
 /** A leaf in a doorway. `yaw` is the direction of the closed leaf, away from the hinge. */
 export interface DoorDef { id: string; label: string; open: boolean; mat: 'planks' | 'steel'; w: number; h: number; hinge: [number, number, number]; yaw: number; /** Middle of the doorway. */ x: number; z: number; /** Direction it stands open in at the start. */ side: 1 | -1 }
@@ -147,6 +147,9 @@ export class StructureBuilder {
     for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w + 0.5, v = p.getZ(i) / d + 0.5; p.setY(i, h(u, v)); uv.setXY(i, p.getX(i) / t, p.getZ(i) / t); }
     g.computeVertexNormals(); this.geo(mat, g, [0, 0, 0], {}, false); g.dispose();
   }
+  /** The same cloth lying somewhere above the ground, or hanging from its upper edge. */
+  sheetAt(mat: MatName, at: V3, w: number, d: number, h: (u: number, v: number) => number) { this.at(at[0], at[1], at[2], 0, () => this.sheet(mat, w, d, h, 6, 8)); }
+  sheetUp(mat: MatName, at: V3, w: number, h: number, yaw: number) { const g = new THREE.PlaneGeometry(w, h, 16, 1).translate(0, -h / 2, 0), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 17) * 0.045); g.computeVertexNormals(); this.geo(mat, g, at, { r: [0, yaw, 0] }); g.dispose(); }
   /** Concertina wire: a helix resting at height y between two local points. */
   coil(out: { p: THREE.Vector3[] }[], a: V3, c: V3, r = 0.34) {
     const A = new THREE.Vector3(...a).applyMatrix4(this.top), B = new THREE.Vector3(...c).applyMatrix4(this.top), len = A.distanceTo(B), turns = Math.round(len / 0.42), d = B.clone().sub(A).normalize(), s = new THREE.Vector3(-d.z, 0, d.x), pts: THREE.Vector3[] = [];

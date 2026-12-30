@@ -252,7 +252,7 @@ export class GameEngine {
     } else if (g.phase !== 'loading') { this.menuCamera(dt); const [x, z] = this.world.level.def.dressing.menu.focus; this.focus.set(x, this.world.level.terrain.heightAt(x, z), z); } else return;
     cam.updateMatrixWorld(); this.world.weather.soft.scale.value = this.world.weather.glow.scale.value = this.sm.pointScale; this.world.update(wdt, cam.position, this.focus); if (this.session) this.world.setDoors(this.session.sim.doors.list);
     const c = cam.position, from = this.world.level.def.dressing.sounds, d = (at?: Vec2) => (at ? Math.hypot(c.x - at[0], c.z - at[1]) : 1e4);
-    audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(from.generator), relay: d(from.relay), fire: d(from.fire) }, true);
+    audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(from.generator), relay: d(from.relay), fire: d(from.fire), stream: this.world.level.def.dressing.streamAt?.(c.x, c.z) }, true);
     if (!(g.phase === 'menu' && g.screen === 'characters')) { this.sm.adapt(dt, set.adaptive); this.sm.render(dt); } // the character preview covers the scene
   }
   /** Turns the player's eyes to what they are dealing with: the other person's face, or the thing in front of them. */

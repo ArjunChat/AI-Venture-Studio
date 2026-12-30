@@ -33,7 +33,13 @@ const MODELS = { old_military_crate: 1, wooden_military_crate: 0.5, portable_gen
   Barrel_01: 1, metal_jerrycan_green: 0.5, metal_office_desk: 0.6, classic_laptop: 0.4, vintage_binocular: 0.4, old_tyre: 1,
   steel_frame_shelves_01: 1, wooden_crate_02: 1, metal_stool_01: 0.4,
   old_military_compressor: 0.05, metal_toolbox: 0.15, utility_box_01: 0.5, barrel_stove: 0.15, hand_truck: 0.2, wooden_ladder: 0.3, worn_metal_rack: 0.5,
-  tool_cart: 0.1, plastic_crate_02: 0.6, tree_stump_01: 0.06, dead_tree_trunk: 0.02 };
+  tool_cart: 0.1, plastic_crate_02: 0.6, tree_stump_01: 0.06, dead_tree_trunk: 0.02,
+  // Mission 02
+  ammo_box: 0.5, medical_box: 0.4, old_bed_frame: 0.08, wooden_lantern_01: 0.3, plastic_jerrycan: 0.4, russian_food_cans_01: 0.3, cardboard_box_01: 0.12, modified_thermos: 0.4, brass_pot_01: 0.4,
+  pot_enamel_01: 0.4, clipboard: 0.5, binder_notebook: 0.15, portable_cassette_player: 0.4, retro_multimeter: 0.3, vintage_flashlight: 0.4, vintage_crutches_01: 0.4, wooden_stool_01: 0.5, small_wooden_table_01: 0.5,
+  painted_wooden_bench: 0.5, painted_wooden_cabinet: 0.5, stone_fire_pit: 0.1, rock_moss_set_01: 0.05, namaqualand_boulder_02: 0.03, namaqualand_boulder_05: 0.03, power_box_01: 0.4, picke_dirty_01: 0.3, metal_jug: 0.3 };
+
+const SKIES = ['klippad_sunrise_1', 'qwantani_dawn'];
 
 const maps = async (id) => {
   const f = await json(`https://api.polyhaven.com/files/${id}`);
@@ -100,8 +106,10 @@ async function model(id, ratio) {
 
 for (const d of ['textures', 'models', 'env']) await mkdir(`${OUT}/${d}`, { recursive: true });
 const jobs = [...TEXTURES.map((t) => () => texture(t)), terrain, ...Object.entries(MODELS).map(([k, r]) => () => model(k, r)), async () => {
-  if (await exists(`${OUT}/env/klippad_sunrise_1_1k.hdr`)) return;
-  const f = await json('https://api.polyhaven.com/files/klippad_sunrise_1');
-  await writeFile(`${OUT}/env/klippad_sunrise_1_1k.hdr`, await bin(f.hdri['1k'].hdr.url));
+  for (const id of SKIES) {
+    if (await exists(`${OUT}/env/${id}_1k.hdr`)) continue;
+    const f = await json(`https://api.polyhaven.com/files/${id}`);
+    await writeFile(`${OUT}/env/${id}_1k.hdr`, await bin(f.hdri['1k'].hdr.url));
+  }
 }];
 await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift());) await j(); }));

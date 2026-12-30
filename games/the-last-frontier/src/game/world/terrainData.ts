@@ -18,7 +18,7 @@ export function sampleSpline(points: Vec2[], step = 1.5): Vec2[] {
   return out;
 }
 
-export interface RoadPath { id: string; width: number; pts: Vec2[]; heights: number[] }
+export interface RoadPath { id: string; width: number; pts: Vec2[]; heights: number[]; foot?: boolean }
 
 export interface TerrainData {
   n: number; cell: number; /** Half the side length of the playable square, and how far a person may walk from the middle. */ half: number; limit: number;
@@ -40,7 +40,7 @@ const padWeightOf = (p: Pad, x: number, z: number) => {
 };
 
 /** Pure and deterministic. Rendering, physics, map and tests all sample the same grid. */
-export function buildTerrain({ world, pads, roads: tracks, forests, natural }: LevelDef): TerrainData {
+export function buildTerrain({ world, pads, roads: tracks, forests, natural, gravel }: LevelDef): TerrainData {
   const cell = world.cell, half = world.size / 2, N = world.size / cell + 1;
   const forestDensity = (x: number, z: number) => {
     let d = 0;
@@ -74,13 +74,13 @@ export function buildTerrain({ world, pads, roads: tracks, forests, natural }: L
   for (const r of tracks) {
     const pts = sampleSpline(r.points);
     let heights = pts.map(([x, z]) => padded(x, z));
-    if (roads[0]) heights[0] = nearest(roads[0], ...pts[0])[1]; // trails branch off the main road at its level
+    const from = roads.find((p) => nearest(p, ...pts[0])[0] < 6); if (from) heights[0] = nearest(from, ...pts[0])[1]; // trails branch off an earlier road at its level
     // Relax the profile between levelled pads so every road stays walkable; points on pads are pinned.
     const pinned = pts.map(([x, z]) => corePad(x, z) === 1);
     for (let it = 0; it < 2600; it++) {
       heights = heights.map((h, i) => (pinned[i] || i === 0 || i === heights.length - 1 ? h : (heights[i - 1] + heights[i + 1] + h) / 3));
     }
-    roads.push({ id: r.id, width: r.width, pts, heights });
+    roads.push({ id: r.id, width: r.width, pts, heights, foot: r.foot });
   }
 
   const heights = new Float32Array(N * N), road = new Float32Array(N * N), dirt = new Float32Array(N * N), forest = new Float32Array(N * N);
@@ -92,9 +92,9 @@ export function buildTerrain({ world, pads, roads: tracks, forests, natural }: L
       const [d, rh] = nearest(p, x, z);
       const shoulder = p.width + (p.id === 'main' ? 7 : 4);
       h = lerp(h, rh, (1 - smoothstep(p.width * 0.9, shoulder, d)) * (1 - core));
-      road[k] = Math.max(road[k], (1 - smoothstep(p.width * 0.75, p.width + 1.6, d)) * (p.id === 'main' ? 1 : 0.75));
+      if (p.foot) dirt[k] = Math.max(dirt[k], (1 - smoothstep(p.width * 0.5, p.width + 1.1, d)) * 0.8); else road[k] = Math.max(road[k], (1 - smoothstep(p.width * 0.75, p.width + 1.6, d)) * (p.id === 'main' ? 1 : 0.75));
     }
-    heights[k] = h;
+    heights[k] = h; if (gravel) road[k] = Math.max(road[k], gravel(x, z));
     for (const p of pads) dirt[k] = Math.max(dirt[k], padWeightOf(p, x, z) * (p.dirt ?? 1));
     forest[k] = forestDensity(x, z);
   }

@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { CAMERA } from '../../app/gameConfig';
 import type { SettingsQuality } from '../../store/settingsStore';
-import { FOG_COLOR, installAtmosphere, LIGHTING } from '../world/atmosphere';
+import { DAYLIGHT, installAtmosphere } from '../world/atmosphere';
 import { releaseEnvironment } from '../world/Environment';
 import { QUALITY, type QualityProfile } from '../world/quality';
 import { AmbientOcclusionPass } from './AmbientOcclusionPass';
@@ -32,9 +32,9 @@ export class SceneManager {
     const Q = (this.Q = QUALITY[quality]);
     installAtmosphere();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa === 0, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = LIGHTING.exposure;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = DAYLIGHT.exposure;
     this.renderer.shadowMap.enabled = shadows; this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.fog = new THREE.FogExp2(FOG_COLOR, 0.001); this.scene.add(this.camera);
+    this.scene.fog = new THREE.FogExp2(0x9aa8b8, 0.001) /* only switches the haze of atmosphere.ts on */; this.scene.add(this.camera);
     if (Q.msaa) {
       const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.msaa }); if (Q.ao) target.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
       this.composer = new EffectComposer(this.renderer, target);

@@ -12,7 +12,7 @@ export const PADS: Pad[] = [
   { id: 'clearing', x: -122, z: 56, hx: 7, hz: 7, falloff: 10, lift: 0, blend: 0.8, dirt: 0.3 },
 ];
 
-export interface Road { id: string; name: string; width: number; points: Vec2[] }
+export interface Road { id: string; name: string; width: number; points: Vec2[]; /** Worn into the grass by feet instead of laid with stone. */ foot?: boolean }
 export const ROADS: Road[] = [
   { id: 'main', name: 'Mountain Road', width: 3.1, points: [[10, 199], [5, 160], [1, 124], [0, 96], [0, 78], [0, 44], [0, 26], [-6, 0], [-24, -24], [-32, -48], [-26, -76], [2, -98], [40, -110], [76, -106], [98, -102]] },
   { id: 'forest', name: 'Forest Trail', width: 1.3, points: [[-29, -34], [-56, -14], [-84, 6], [-104, 32], [-120, 54]] },
@@ -29,7 +29,8 @@ export const FORESTS: Forest[] = [
   { x: 20, z: -160, rx: 74, rz: 26, density: 0.7 },
 ];
 
-export type LocationId = 'fob' | 'briefing' | 'village' | 'forest' | 'comms' | 'observation' | 'road';
+export type LocationId = 'fob' | 'briefing' | 'village' | 'forest' | 'comms' | 'observation' | 'road'
+  | 'roadhead' | 'cairn' | 'camp' | 'gauge' | 'bridge' | 'settlement' | 'clinic' | 'hide' | 'cache';
 export interface WorldLocation { id: LocationId; name: string; grid: string; x: number; z: number; radius: number; description: string; discoverable: boolean }
 /** Ordered from most to least specific: the first match wins. */
 export const LOCATIONS: WorldLocation[] = [

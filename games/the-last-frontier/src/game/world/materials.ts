@@ -14,7 +14,7 @@ const SPEC: Record<MatName, Spec> = {
   lamp: { color: 0xfff0d0, emissive: 0xffd9a0, power: 2.6 }, redlamp: { color: 0x7a1208, emissive: 0xff2a12, power: 1.8 }, screen: { color: 0x0c2a22, emissive: 0x4dffc0, power: 0.9 }, white: { color: 0xc9c7bf, rough: 0.75, grime: 0.7 },
   limewash: { tex: 'concrete_wall_006', color: 0xc9d2dc, gain: 6.2, grime: 0.45 }, fieldgreen: { tex: 'concrete_wall_006', color: 0x7f9166, gain: 2, grime: 0.6 }, painted_wood: { tex: 'weathered_brown_planks', color: 0x5f8f9e, gain: 2.4, grime: 0.6 }, weatherboard: { tex: 'weathered_brown_planks', color: 0xe6d9c4, gain: 1.9, grime: 0.55 },
   whitewash: { color: 0xd8d3c4, rough: 0.95 }, net: { color: 0xffffff, rough: 1, double: true }, solar: { color: 0x10182c, rough: 0.18, metal: 0.4 }, hay: { tex: 'denim_fabric_05', color: 0xf0c878, normal: 2, grime: 0.5 }, clay: { color: 0x9c5a38, rough: 0.9, grime: 0.6 },
-  rope: { color: 0x7d7058, rough: 1 }, mapboard: { color: 0xffffff, rough: 0.85 },
+  water: { color: 0x1b2524, rough: 0.14, metal: 0 }, rope: { color: 0x7d7058, rough: 1 }, mapboard: { color: 0xffffff, rough: 0.85 },
   cloth_red: { color: 0xa83224, rough: 1, double: true, flutter: true }, cloth_blue: { color: 0x2c5790, rough: 1, double: true, flutter: true }, cloth_yellow: { color: 0xd0a032, rough: 1, double: true, flutter: true }, cloth_white: { color: 0xd9d4c8, rough: 1, double: true, flutter: true }, cloth_green: { color: 0x3f7748, rough: 1, double: true, flutter: true },
 };
 
@@ -48,6 +48,12 @@ export async function createStructureMaterials(): Promise<Record<MatName, THREE.
     }
     if (s.emissive !== undefined) { m.emissive.setHex(s.emissive); m.emissiveIntensity = s.power ?? 1; }
     if (name === 'net') { m.map = netTexture(); m.alphaTest = 0.5; m.emissive.setHex(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.16; } // daylight filtering through
+    if (name === 'water') { m.envMapIntensity = 0.55; m.onBeforeCompile = (x) => { // small standing and running waves; there is no refraction, only a dark bed
+      x.uniforms.uTime = SHARED.time; x.vertexShader = x.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = uv;');
+      x.fragmentShader = x.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow; uniform float uTime; float wv(vec2 p){ return sin(p.x * 9.0 + p.y * 3.1 + sin(p.y * 7.3 + uTime * 1.3) * 1.4) * 0.4 + sin(p.y * 23.0 - uTime * 5.0 + sin(p.x * 11.0 + p.y * 1.7) * 2.3) * 0.35 + sin(p.y * 51.0 - uTime * 8.0 + p.x * 17.0) * 0.25; }')
+        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat foam = smoothstep(0.72, 0.98, wv(vFlow * vec2(1.7, 0.8) + 3.0) * 0.5 + 0.5) * 0.22 + smoothstep(0.42, 0.5, abs(vFlow.x - 0.5)) * 0.12; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.46, 0.46), foam);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float e = 0.02, a = wv(vFlow), bx = wv(vFlow + vec2(e, 0.0)) - a, by = wv(vFlow + vec2(0.0, e)) - a; normal = normalize(normal + (viewMatrix * vec4(bx, 0.0, by, 0.0)).xyz * 0.16); }');
+    }; }
     if (s.grime || s.flutter) weather(m, s.grime ?? 0.15, !!s.flutter);
     out[name] = m;
   }));
@@ -64,9 +70,13 @@ function netTexture() {
 
 /** Painted sign / whiteboard textures are drawn at runtime, so no external artwork is involved. */
 /** Small things that are meant to be read from close by: an enamel sign half painted over, a stamped steel tag, a ruled register. */
-function foundTexture(lines: string[], style: 'enamel' | 'tag' | 'register', w: number, h: number) {
+function foundTexture(lines: string[], style: 'enamel' | 'tag' | 'register' | 'gauge', w: number, h: number) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round((1024 * h) / w); const g = c.getContext('2d')!, W = c.width, H = c.height; let n = 7; const r = () => (n = (n * 16807) % 2147483647) / 2147483647; g.textBaseline = 'middle';
-  if (style === 'enamel') {
+  if (style === 'gauge') { // painted by hand, renewed where the water usually stands, and stained up to where it stood until lately
+    c.width = 256; c.height = Math.round((256 * h) / w); const W = c.width, H = c.height; g.fillStyle = '#d6d2c2'; g.fillRect(0, 0, W, H); g.textBaseline = 'middle'; const n = lines.length; g.font = `600 ${W * 0.46}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    lines.forEach((l, i) => { const y = ((i + 0.5) / n) * H; g.fillStyle = i ? '#1d2a33' : '#8c2f22'; g.fillText(l, W * 0.56, y); for (let k = 0; k < 5; k++) { g.fillRect(0, ((i + k / 5) / n) * H, W * (k ? 0.22 : 0.46), H / n / 11); } });
+    const s = g.createLinearGradient(0, H * 0.3, 0, H); s.addColorStop(0, 'rgba(70,62,44,0)'); s.addColorStop(0.06, 'rgba(70,62,44,.62)'); s.addColorStop(1, 'rgba(52,58,40,.7)'); g.fillStyle = s; g.fillRect(0, H * 0.3, W, H); for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(60,50,30,${r() * 0.3})`; g.fillRect(r() * W, r() * H, 3 + r() * 14, 4 + r() * 40); }
+  } else if (style === 'enamel') {
     g.fillStyle = '#d9d5c4'; g.fillRect(0, 0, W, H); g.strokeStyle = '#233a55'; g.lineWidth = 14; g.strokeRect(26, 26, W - 52, H - 52); g.fillStyle = '#233a55'; g.font = `600 ${H * 0.36}px "Barlow Condensed", "Arial Narrow", sans-serif`;
     const [a, b] = [lines[0].slice(0, 7), lines[0].slice(8)]; g.fillText(a, W * 0.09, H * 0.32); const top = W * 0.09 + g.measureText(a).width + 34; g.fillText(b + 'OT', W * 0.09, H * 0.66, W * 1.16);
     const edge = W * 0.09 + Math.min(1, (W * 1.16) / g.measureText(b + 'OT').width) * g.measureText(b).width + 5; g.fillStyle = '#4d5743'; g.beginPath(); g.moveTo(W, 0); g.lineTo(top, 0); for (let y = 0; y <= H; y += H / 26) g.lineTo((y < H * 0.44 ? top : edge) + (y < H * 0.44 || y > H * 0.84 ? r() * 26 : r() * 6), y); g.lineTo(W, H); g.fill();
@@ -84,7 +94,7 @@ function foundTexture(lines: string[], style: 'enamel' | 'tag' | 'register', w: 
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 export function signTexture(lines: string[], style: SignDef['style'], w: number, h: number) {
-  if (style === 'enamel' || style === 'tag' || style === 'register') return foundTexture(lines, style, w, h);
+  if (style === 'enamel' || style === 'tag' || style === 'register' || style === 'gauge') return foundTexture(lines, style, w, h);
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round((1024 * h) / w);
   const g = c.getContext('2d')!; g.fillStyle = style === 'board' ? '#38422d' : style === 'terminal' ? '#04150f' : style === 'stone' ? '#ece6d4' : '#20241f'; g.fillRect(0, 0, c.width, c.height);
   if (style === 'board') { g.strokeStyle = '#cfc6a4'; g.lineWidth = 10; g.strokeRect(22, 22, c.width - 44, c.height - 44); }

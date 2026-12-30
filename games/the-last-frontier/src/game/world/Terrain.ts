@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../utils/math';
 import { loadLayerStrip } from '../core/assets';
+import type { GroundLook } from './Level';
 import type { QualityProfile } from './quality';
 import { terrainMesh, type TerrainData } from './terrainData';
 
@@ -15,12 +16,14 @@ function noiseTexture() {
 }
 
 /** Six PBR layers blended by slope, altitude, painted masks and noise. Layer order: grass, forest, rock, snow, gravel, dirt. */
-export async function createTerrainMaterial(quality: QualityProfile) {
+const VALLEY: GroundLook = { snow: [150, 330], hollows: [70, 120, 0.75], rock: [190, 420], grass: [0.86, 0.98, 0.72], canopy: [120, 230] };
+export async function createTerrainMaterial(quality: QualityProfile, look: GroundLook = VALLEY) {
+  const f = (n: number) => n.toFixed(3), [s0, s1] = look.snow.map(f), [h0, h1, hk] = look.hollows.map(f), [r0, r1] = look.rock.map(f), [c0, c1] = look.canopy.map(f);
   const size = quality.terrainTexture;
   const [alb, nr] = await Promise.all([loadLayerStrip('terrain_albedo.webp', 6, size, true), loadLayerStrip('terrain_nr.webp', 6, size, false)]);
   const noise = noiseTexture(), m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.8 }); m.addEventListener('dispose', () => { alb.dispose(); nr.dispose(); noise.dispose(); });
   m.defines = { ...m.defines, ...(quality.terrainSimple ? { TERRAIN_LOW: 1 } : {}) };
-  m.onBeforeCompile = (s) => {
+  m.customProgramCacheKey = () => JSON.stringify(look); m.onBeforeCompile = (s) => {
     s.uniforms.tAlb = { value: alb }; s.uniforms.tNR = { value: nr }; s.uniforms.tNoise = { value: noise };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSplat; varying vec3 vSplat, vWP, vWN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = aSplat; vWP = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal;');
@@ -31,10 +34,10 @@ export async function createTerrainMaterial(quality: QualityProfile) {
         vec3 N = normalize(vWN); float dist = distance(vWP, cameraPosition);
         float n1 = tf(vWP.xz * 0.045), n2 = tf(vWP.xz * 0.35 + 11.0), n3 = tf(vWP.xz * 0.006 + 4.0);
         float steep = 1.0 - N.y;
-        float snow = smoothstep(150.0, 330.0, vWP.y + (n3 - 0.5) * 190.0 + (n1 - 0.5) * 46.0) * (1.0 - smoothstep(0.34, 0.62, steep + (n1 - 0.5) * 0.24));
-        snow = max(snow, smoothstep(0.71, 0.77, n1 + (n2 - 0.5) * 0.25) * 0.75 * smoothstep(70.0, 120.0, vWP.y) * (1.0 - smoothstep(0.2, 0.4, steep)));
+        float snow = smoothstep(${s0}, ${s1}, vWP.y + (n3 - 0.5) * 190.0 + (n1 - 0.5) * 46.0) * (1.0 - smoothstep(0.34, 0.62, steep + (n1 - 0.5) * 0.24));
+        snow = max(snow, smoothstep(0.71, 0.77, n1 + (n2 - 0.5) * 0.25) * ${hk} * smoothstep(${h0}, ${h1}, vWP.y) * (1.0 - smoothstep(0.2, 0.4, steep)));
         float rock = smoothstep(0.17, 0.36, steep + (n1 - 0.5) * 0.16 + (n2 - 0.5) * 0.06);
-        rock = max(rock, smoothstep(190.0, 420.0, vWP.y + (n3 - 0.5) * 150.0) * 0.85);
+        rock = max(rock, smoothstep(${r0}, ${r1}, vWP.y + (n3 - 0.5) * 150.0) * 0.85);
         float road = smoothstep(0.22, 0.72, vSplat.x + (n2 - 0.5) * 0.4), dirt = smoothstep(0.25, 0.85, vSplat.y + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.3), forest = smoothstep(0.15, 0.6, vSplat.z + (n2 - 0.5) * 0.5);
         dirt = max(dirt, smoothstep(0.60, 0.72, n1) * 0.7);
         float w0 = 1.0, w1 = forest, w5 = dirt, w4 = road, w2 = rock * (1.0 - road * 0.9), w3 = snow * (1.0 - road * 0.75);
@@ -63,8 +66,8 @@ export async function createTerrainMaterial(quality: QualityProfile) {
           rc *= mix(0.62, 1.28, band) * mix(0.62, 1.35, crag); rc = mix(rc, rc * vec3(1.12, 0.99, 0.84), band * 0.7); col += rc * w2; nrm += rn * w2;
         }
         float ws = w0 + w1 + w2 + w3 + w4 + w5; col /= ws; nrm /= ws;
-        col = mix(col, col * vec3(0.86, 0.98, 0.72), (w0 + w1) * 0.6); // cooler alpine grass
-        float canopy = smoothstep(200.0, 330.0, dist) * (1.0 - smoothstep(120.0, 230.0, vWP.y + (n3 - 0.5) * 120.0)) * (1.0 - smoothstep(0.42, 0.6, steep)) * smoothstep(0.42, 0.55, tf(vWP.xz * 0.012 + 2.0));
+        col = mix(col, col * vec3(${look.grass.map(f).join(', ')}), (w0 + w1) * 0.6); // cooler alpine grass
+        float canopy = smoothstep(200.0, 330.0, dist) * (1.0 - smoothstep(${c0}, ${c1}, vWP.y + (n3 - 0.5) * 120.0)) * (1.0 - smoothstep(0.42, 0.6, steep)) * smoothstep(0.42, 0.55, tf(vWP.xz * 0.012 + 2.0));
         col = mix(col, vec3(0.035, 0.052, 0.026) * (0.6 + 0.9 * tn(vWP.xz * 0.16)), canopy * 0.85); // unresolvable distant forest
         col *= mix(0.72, 1.2, n1) * mix(0.9, 1.1, n3);
         diffuseColor.rgb = col; gRough = clamp(nrm.z, 0.35, 1.0);

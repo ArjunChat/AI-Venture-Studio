@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../utils/math';
 import { ASSET_BASE, loadAssetTexture } from '../core/assets';
 import { SHARED } from './atmosphere';
+import type { PlantLook } from './Level';
 import type { QualityProfile } from './quality';
 import type { TreeInst } from './structures';
 import type { TerrainData } from './terrainData';
@@ -47,7 +48,7 @@ export class Vegetation {
   private patches: { mesh: THREE.Mesh; x: number; z: number; range: number }[] = [];
   private timer = 0; private near = 60;
 
-  async build(t: TerrainData, trees: TreeInst[], Q: QualityProfile) {
+  async build(t: TerrainData, trees: TreeInst[], Q: QualityProfile, look: PlantLook = { treeline: [245, 235] }) {
     this.near = Q.treeNear; this.group.name = 'vegetation';
     const [data, br, brN, imp, impN, pl, plN] = await Promise.all([fetch(`${ASSET_BASE}vegetation/trees.json`).then((r) => r.json() as Promise<TreeData>), loadPlant('branches', true), loadPlant('branches_n', false), loadPlant('impostors', true), loadPlant('impostors_n', false), loadPlant('plants', true), loadPlant('plants_n', false)]);
     const geos = data.kinds.map((_, k) => treeGeometry(data, k, Q.treeNear > 40)), mat = foliage(br, brN, { sway: '0.0045 * position.y', detail: 0.42, alpha: 0.4, size: [2048, 1024] }); mat.color.setRGB(0.95, 0.86, 0.56);
@@ -74,16 +75,16 @@ export class Vegetation {
     for (let i = 0; i < 90000 && n < Q.outerTrees; i++) {
       const a = rnd() * Math.PI * 2, r = t.half + 5 + rnd() ** 1.35 * 560, x = Math.cos(a) * r, z = Math.sin(a) * r, s = rnd(), d = rnd(); if (Math.abs(x) < t.half - 2 && Math.abs(z) < t.half - 2) continue;
       const y = t.natural(x, z), e = 4, sl = Math.hypot(t.natural(x + e, z) - y, t.natural(x, z + e) - y) / e, stand = 0.5 + 0.5 * Math.sin(x * 0.021 + 1 + Math.sin(z * 0.013) * 1.7) * Math.cos(z * 0.019 + Math.sin(x * 0.009) * 2);
-      if (y > 235 || sl > 1.25 || d > (0.12 + stand * 1.1) * (1 - Math.max(0, (y - 120) / 125)) * (1.25 - sl * 0.75)) continue;
+      if (y > look.treeline[1] || sl > 1.25 || d > (0.12 + stand * 1.1) * (1 - Math.max(0, (y - (look.treeline[0] - 125)) / 125)) * (1.25 - sl * 0.75)) continue;
       const k = `${Math.floor(x / 190)},${Math.floor(z / 190)}`; (outer.get(k) ?? outer.set(k, []).get(k)!).push({ x, y: y - 0.4, z, s: 0.8 + s * 0.75, yaw: a * 40, kind: Math.floor(d * 97) % 4 }); n++;
     }
     for (const l of outer.values()) farMesh(l);
-    this.undergrowth(t, data, pl, plN, Q);
+    this.undergrowth(t, data, pl, plN, Q, look);
   }
 
   /** Bushes, ferns and grass tufts, denser at forest edges and gullies, absent from roads, yards and steep rock. */
-  private undergrowth(t: TerrainData, data: TreeData, map: THREE.Texture, normals: THREE.Texture, Q: QualityProfile) {
-    const rnd = mulberry32(5), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), c = new THREE.Color();
+  private undergrowth(t: TerrainData, data: TreeData, map: THREE.Texture, normals: THREE.Texture, Q: QualityProfile, look: PlantLook) {
+    const tint = look.tint ?? [1, 1, 1], nBush = Math.round(Q.bushes * (look.bushes ?? 1)), nGrass = Math.round(Q.grass * (look.grass ?? 1)), rnd = mulberry32(5), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), c = new THREE.Color();
     const at = (a: Float32Array, x: number, z: number) => a[Math.round((z + t.half) / t.cell) * t.n + Math.round((x + t.half) / t.cell)];
     const patchy = (x: number, z: number) => 0.5 + 0.25 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) + 0.25 * Math.cos(z * 0.13 + Math.sin(x * 0.05) * 2.4);
     interface Plant { x: number; z: number; cell: number; w: number; h: number; yaw: number; c: number[] }
@@ -91,18 +92,18 @@ export class Vegetation {
       const cells = new Map<string, Plant[]>(); for (const p of list) { const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(p); }
       for (const l of cells.values()) {
         const g = geo.clone(), cell = new Float32Array(l.length), im = new THREE.InstancedMesh(g, mat, l.length); im.receiveShadow = true; im.castShadow = shadow; if (shadow) im.customDepthMaterial = depth;
-        l.forEach((p, i) => { cell[i] = p.cell; im.setMatrixAt(i, m4.compose(P.set(p.x, t.heightAt(p.x, p.z) - sink * p.h, p.z), q.setFromAxisAngle(Y, p.yaw), S.set(p.w, p.h, p.w))); im.setColorAt(i, c.setRGB(p.c[0], p.c[1], p.c[2])); });
+        l.forEach((p, i) => { cell[i] = p.cell; im.setMatrixAt(i, m4.compose(P.set(p.x, t.heightAt(p.x, p.z) - sink * p.h, p.z), q.setFromAxisAngle(Y, p.yaw), S.set(p.w, p.h, p.w))); im.setColorAt(i, c.setRGB(p.c[0] * tint[0], p.c[1] * tint[1], p.c[2] * tint[2])); });
         g.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 1)); im.computeBoundingSphere(); im.visible = false; this.group.add(im); this.patches.push({ mesh: im, x: im.boundingSphere!.center.x, z: im.boundingSphere!.center.z, range: range + CELL * 0.5 });
       }
     };
-    const depth = plantShadow(map), dim = (i: number) => data.plants[i], bushes: Plant[] = [], grass: Plant[] = [], L = 188;
-    for (let i = 0; i < Q.bushes * 14 && bushes.length < Q.bushes; i++) {
-      const x = (rnd() * 2 - 1) * L, z = (rnd() * 2 - 1) * L, r = rnd(), s = rnd(), y = rnd() * 6.28, f = at(t.forest, x, z); if (at(t.dirt, x, z) > 0.3 || t.roadDistance(x, z) < 3.6 || t.padWeight(x, z) > 0.1 || t.normalAt(x, z)[1] < 0.72 || r > 0.1 + patchy(x, z) ** 2 * 0.75 + f * 0.5) continue;
+    const depth = plantShadow(map), dim = (i: number) => data.plants[i], bushes: Plant[] = [], grass: Plant[] = [], L = t.limit;
+    for (let i = 0; i < nBush * 14 && bushes.length < nBush; i++) {
+      const x = (rnd() * 2 - 1) * L, z = (rnd() * 2 - 1) * L, r = rnd(), s = rnd(), y = rnd() * 6.28, f = at(t.forest, x, z); if (at(t.dirt, x, z) > 0.3 || t.roadDistance(x, z) < 3.6 || t.padWeight(x, z) > 0.1 || t.normalAt(x, z)[1] < 0.72 || r > 0.1 + patchy(x, z) ** 2 * 0.75 + f * 0.5 || look.bare?.(x, z)) continue;
       const k = f > 0.45 && s < 0.6 ? 4 + (i % 2) : s > 0.86 ? 6 + (i % 2) : i % 4, D = dim(k), z0 = (k < 4 ? 0.5 + s * 0.62 : 0.8 + s * 0.6), v = 0.5 + r * 0.45; bushes.push({ x, z, cell: k, w: D.w * z0, h: D.h * z0, yaw: y, c: k < 4 ? [v * (0.95 + s * 0.3), v, v * 0.8] : k < 6 ? [v * 0.95, v * 0.8, v * 0.7] : [v * 1.1, v, v * 0.85] });
     }
-    for (let i = 0; i < Q.grass * 5 && grass.length < Q.grass; i++) {
-      const x = (rnd() * 2 - 1) * L, z = (rnd() * 2 - 1) * L, r = rnd(), s = rnd(), y = rnd() * 6.28, p = patchy(x, z); if (at(t.road, x, z) > 0.12 + r * 0.2 || at(t.dirt, x, z) > 0.2 + r * 0.6 || at(t.forest, x, z) > r * 1.5 || r > 0.35 + p * 0.9 || t.normalAt(x, z)[1] < 0.8) continue;
-      const dry = s < 0.34 + p * 0.3, k = dry ? 8 + (i % 4) : 12 + (i % 4), D = dim(k), z0 = 1.25 + r * 0.95; grass.push({ x, z, cell: k, w: D.w * z0 * 1.35, h: D.h * z0 * (dry ? 1 : 1.35), yaw: y, c: dry ? [0.8 + s * 0.5, 0.68 + s * 0.4, 0.46] : [0.85 + r * 0.4, 0.8 + r * 0.2, 0.5] });
+    for (let i = 0; i < nGrass * 5 && grass.length < nGrass; i++) {
+      const x = (rnd() * 2 - 1) * L, z = (rnd() * 2 - 1) * L, r = rnd(), s = rnd(), y = rnd() * 6.28, p = patchy(x, z); if (at(t.road, x, z) > 0.12 + r * 0.2 || at(t.dirt, x, z) > 0.2 + r * 0.6 || at(t.forest, x, z) > r * 1.5 || r > 0.35 + p * 0.9 || t.normalAt(x, z)[1] < 0.8 || look.bare?.(x, z)) continue;
+      const dry = s < 0.34 + p * 0.3 + (look.dry ?? 0), k = dry ? 8 + (i % 4) : 12 + (i % 4), D = dim(k), z0 = 1.25 + r * 0.95; grass.push({ x, z, cell: k, w: D.w * z0 * 1.35, h: D.h * z0 * (dry ? 1 : 1.35), yaw: y, c: dry ? [0.8 + s * 0.5, 0.68 + s * 0.4, 0.46] : [0.85 + r * 0.4, 0.8 + r * 0.2, 0.5] });
     }
     const big = foliage(map, normals, { grid: [8, 2], sway: '0.035 * uv.y * uv.y', detail: 0.5, alpha: 0.36, size: [2048, 1024], fade: Q.bushRange }), small = foliage(map, normals, { grid: [8, 2], sway: '0.16 * uv.y * uv.y', detail: 0.25, alpha: 0.28, mip: 0.3, size: [2048, 1024], fade: Q.grassRange }); small.alphaToCoverage = true;
     place(bushes, crossedQuads([{ yaw: 0 }, { yaw: 1.05 }, { yaw: 2.09 }]), big, 40, Q.bushRange, Q.msaa > 0, 0.04);
