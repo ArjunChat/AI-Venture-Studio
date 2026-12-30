@@ -1,6 +1,23 @@
 # Development status
 
-Living world build, version 0.5.0. The mission's objectives, order and ending are unchanged, all four characters are playable, the game is first person only, and older saves still load.
+Campaign foundation build, version 0.5.1. It plays exactly like 0.5.0: this build changes what is underneath. The mission's objectives, order and ending are unchanged, all four characters are playable, the game is first person only, and older saves still load.
+
+## New in Stage 5, step 5.1: the foundation
+
+The approved campaign design is in [docs/campaign](docs/campaign/README.md) (spoilers). **Only Mission 01 can be played.** There is no campaign screen, no change of level and no way into a second mission yet.
+
+### Fully implemented
+
+- **Levels are data.** Terrain, buildings, path finding, map, weather and lights are given the level they belong to. The Silent Valley's ground, colliders, trees, paths and building shapes are identical to 0.5.0, checked by fingerprint in every test run.
+- **Missions are packages.** Encounters, story rules, people, texts and hints of Mission 01 are data. The rules can run another mission on another level; a test does so with an invented one.
+- **Save format 2.** It adds the campaign: missions done, evidence, where people are. All earlier saves are upgraded when loaded, and the last file in the old format is kept once.
+- **Damaged saves** are set aside instead of overwritten. The last checkpoint is offered and the menu says so.
+- **Long campaigns are remembered.** The save used to drop conversations beyond 200 without a word.
+
+### Prepared, not used yet
+
+- **Evidence, whereabouts of people, villagers and ending** are saved with their starting values. Nothing changes them before Mission 02.
+- **An old game cannot open a new save.** Version 0.5.0 treats a version 2 file as missing. That cannot be fixed in released code.
 
 ## New in Stage 4
 
@@ -68,15 +85,15 @@ What was removed and why is in [docs/FPS_MIGRATION.md](docs/FPS_MIGRATION.md).
 
 ## Tests
 
-Run on 29 December 2026 in a Linux container, Node 22, Chromium with software rendering.
+Run on 30 December 2026 in a Linux container, Node 22, Chromium with software rendering.
 
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` | No errors |
 | `npm run lint` | No errors or warnings |
 | `npm run build` | Succeeds |
-| `npm test` | 160 of 160 pass (111 before Stage 4). Includes walking the whole mission as each of the four characters, and loading and finishing 16 saves written by versions 0.1 to 0.4. |
-| `npm run test:e2e` | 29 of 29 pass (27 before Stage 4), against the production build in a real browser with real key presses. |
+| `npm test` | 187 of 187 pass: the 160 of version 0.5.0, unchanged, and 27 new ones. Includes walking the whole mission as each of the four characters, and loading 27 saves written by versions 0.1 to 0.5. |
+| `npm run test:e2e` | 31 of 31 pass: the 29 of version 0.5.0, unchanged, and 2 new ones, against the production build in a real browser with real key presses. |
 
 The browser tests move the player between areas to save time; the unit playthroughs cover the walking. Earlier tests that switched the camera or read the third-person view were rewritten for first person, because that feature was removed on purpose. New tests in Stage 4 cover memory, trust, every way through every conversation, residents, squad judgement, enemy fairness, consequences, saves and the first-person rule. Two older tests were adapted: the elder now walks to shelter after a shot, so the aim follows him, and the test of walking routes covers all residents and indoor routes but checks a trunk's width (0.24 m) instead of 0.34 m, because routes now come from the shared path grid.
 

@@ -1,8 +1,8 @@
 export const GAME = {
   title: 'THE LAST FRONTIER',
   subtitle: 'SOME BORDERS ARE DRAWN ON MAPS. OTHERS ARE TESTED BY PEOPLE.',
-  version: '0.5.0',
-  stage: 'LIVING WORLD BUILD',
+  version: '0.5.1',
+  stage: 'CAMPAIGN FOUNDATION BUILD',
 };
 
 export const PHYSICS = { gravity: -18, step: 1 / 60, maxFrame: 0.25 };
