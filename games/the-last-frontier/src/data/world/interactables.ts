@@ -1,5 +1,5 @@
 /** Inspectable world objects. `y` is the height of the part one looks at, above the ground. NPC targets are registered by the NPCManager. */
-export interface InteractableDef { id: string; label: string; verb: string; x: number; z: number; y: number; range?: number; /** Happens at once instead of opening a text. */ action?: boolean }
+export interface InteractableDef { id: string; label: string; verb: string; x: number; z: number; y: number; range?: number; /** Happens at once instead of opening a text. */ action?: boolean; /** Small, and part of something else that can be used: it has to be looked at itself. */ exact?: boolean }
 export const INTERACTABLES: InteractableDef[] = [
   { id: 'briefing_table', label: 'Terrain Board', verb: 'Study', x: -20, z: 62, y: 1, range: 3.2 },
   { id: 'command_laptop', label: 'Signals Log', verb: 'Read', x: -24.2, z: 59.4, y: 1, range: 2 },
@@ -17,4 +17,8 @@ export const INTERACTABLES: InteractableDef[] = [
   { id: 'junction_box', label: 'Uncharted Cable Junction', verb: 'Inspect', x: 55.8, z: -42.2, y: 0.8, range: 2.2 },
   { id: 'junction_generator', label: 'Generator', verb: 'Switch off', x: 47.6, z: -34.6, y: 0.4, range: 2.2, action: true },
   { id: 'junction_crate', label: 'Ammunition Crate', verb: 'Take from', x: 64.6, z: -48.2, y: 0.4, range: 2.2, action: true },
+  // additions to Mission 01: nobody asks for these and nothing waits for them
+  { id: 'gate_register', label: 'Gate Register', verb: 'Read', x: 8.6, z: 97.4, y: 1.2, range: 2 },
+  { id: 'relay_sign', label: 'Enamel Sign', verb: 'Read', x: 106.42, z: -106.75, y: 1.76, range: 2.4 },
+  { id: 'generator_tag', label: 'Steel Tag', verb: 'Read', x: 48.25, z: -34.95, y: 0.55, range: 1.8, exact: true },
 ];

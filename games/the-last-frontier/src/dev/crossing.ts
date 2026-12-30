@@ -15,7 +15,7 @@ const FIELD: LevelDef = {
 };
 const pair = ['squad', 'fourth'], s = FIRST.story;
 export const CROSSING: MissionPackage = {
-  ...FIRST, level: FIELD, cast: FIRST.cast.filter((n) => pair.includes(n.id)).map((n, i) => ({ ...n, x: 2 + i * 2, z: 62 })), objects: [], script: {}, squad: { after: null, bark: 'Ready.' }, encounters: [], range: undefined, safe: undefined, armoury: undefined, radio: undefined, hands: {}, views: {}, enter: undefined, leave: undefined,
+  ...FIRST, level: FIELD, cast: FIRST.cast.filter((n) => pair.includes(n.id)).map((n, i) => ({ ...n, x: 2 + i * 2, z: 62 })), objects: [], dress: undefined, scenes: [], script: {}, squad: { after: null, bark: 'Ready.' }, encounters: [], range: undefined, safe: undefined, armoury: undefined, radio: undefined, hands: {}, views: {}, enter: undefined, leave: undefined,
   routines: Object.fromEntries(pair.map((id, i) => [id, { ...FIRST.routines[id], stations: [{ place: 'the start', x: 2 + i * 2, z: 62, yaw: 0, wait: 99 }] }])),
   def: { id: 'dev_crossing', code: 'TEST', title: 'TEST FIELD', opening: ['An empty field for testing the way from one mission to the next.'], debrief: ['The test is over.'], nextHook: '', defeat: ['', ''], objectives: [{ id: 'cross', title: 'Reach the far marker', hint: 'Walk north.', goal: { type: 'enter', location: 'fob' }, marker: { x: 0, z: -40 } }] },
   story: { ...s, topics: [], remarks: [], overheard: [], hints: {}, carried: [], found: {}, flags: {}, unarmed: {}, open: undefined, inspected: undefined, notice: undefined, scripted: undefined, expects: undefined, happened: undefined, gunfire: undefined, tick: undefined },

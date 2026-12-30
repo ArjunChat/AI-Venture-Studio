@@ -1,10 +1,27 @@
 # Development status
 
-Campaign foundation build, version 0.5.1. It plays exactly like 0.5.0: this build changes what is underneath. The mission's objectives, order and ending are unchanged, all four characters are playable, the game is first person only, and older saves still load.
+Campaign progression build, version 0.6.0. Mission 01 keeps its terrain, objectives, order, dialogue and ending. All four characters are playable, the game is first person only, and older saves still load. **Mission 01 is still the only mission.**
 
-## New in Stage 5, step 5.1: the foundation
+## New in Stage 5, step 5.2: progression
 
-The approved campaign design is in [docs/campaign](docs/campaign/README.md) (spoilers). **Only Mission 01 can be played.** There is no campaign screen, no change of level and no way into a second mission yet.
+### Fully implemented
+
+- **Going from one mission to the next.** Decisions, evidence, finds, conversations and relationships are carried over; position, doors and enemies are not. The old level leaves the graphics card before the new one is built. Since Mission 02 does not exist, this is proven with a bare test field that is only fetched with `?debug&crossing`.
+- **Campaign screen** with six missions, what was decided, what can be proven and who is where. Missions that do not exist are named as such.
+- **Replay beside the campaign.** A replay has its own save slot and is marked in every save. Nothing in it can reach the campaign. The HUD, pause menu and result screen say that it is a replay, and the result is compared with what counts.
+- **Four short scenes** in Mission 01, seen through the player's eyes: the lower road, the barrier, the squad falling in, the relay room. The view is led, never taken: walking or looking ends that at once, E skips, talking to somebody or a fight ends the scene. Leading can be switched off in Settings, and it is off for people who ask their system for less motion.
+- **Three clues:** the gate register, an enamel sign in the relay bunker, a tag on the junction generator. They are saved with the finds. No objective, hint or person mentions them.
+- **The mouse is given back** when a menu opens while the browser is still granting it. This fault was in 0.5.1.
+
+### Partially implemented
+
+- **Scene performances** use the existing gestures and estimated lip movement. No voice is recorded, and there is no motion capture made for these scenes.
+- **Scenes show, speak and move people.** Choices inside a scene, objects changing hands and lights that change come with the first mission that needs them.
+- **Objectives that depend on earlier facts** (`when` and `next` in the plan) are not built. Mission 01 has no use for them; they come with Mission 02.
+
+## From step 5.1: the foundation
+
+The approved campaign design is in [docs/campaign](docs/campaign/README.md) (spoilers). **Only Mission 01 can be played.**
 
 ### Fully implemented
 

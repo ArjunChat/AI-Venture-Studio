@@ -13,7 +13,7 @@ export interface Surroundings { player: { x: number; z: number }; /** The missio
 
 /** One person who is not under orders: where they are in their routine, and what makes them leave it. */
 export class NPCMotion {
-  readonly walk: Walker; readonly routine: Routine; mood: NPCMood = 'routine'; /** Kneeling behind something. */ low = false; /** Somebody standing with them, for a word. */ company: NPCMotion | null = null;
+  readonly walk: Walker; readonly routine: Routine; mood: NPCMood = 'routine'; /** Kneeling behind something. */ low = false; /** Somebody standing with them, for a word. */ company: NPCMotion | null = null; /** Where a scene wants them. Danger and a weapon pointed at them come first. */ mark: { x: number; z: number; yaw: number } | null = null;
   private at = 0; private wait: number; private near = 0; private alarm = 0; private react = 0; private source: Point | null = null; private flinch = 0; private hoped = 0; private owed = 0; private tick: number; private lead: { pos: Vec3; yaw: number; speed: number } | null = null; private led = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
   constructor(readonly def: NPCDef, r: Routine, readonly target: InteractTarget, private readonly collider: RAPIER.Collider, nav: NavGrid, ground: GroundAt) {
     this.routine = { ...r, stations: r.stations.map((g) => (nav.walkable(g.x, g.z) ? g : { ...g, ...(nav.nearest(g.x, g.z, 2) ?? {}) })) }; this.walk = new Walker(nav, ground, def.x, target.y, def.z, def.yaw); this.wait = this.routine.stations[0].wait; this.tick = def.id.length;
@@ -38,7 +38,8 @@ export class NPCMotion {
     } else if (this.alarm > 0) {
       const g = this.routine.danger; this.mood = 'danger'; if ((this.react -= dt) > 0) face = this.source ? Math.atan2(p.x - this.source.x, p.z - this.source.z) : null;
       else { const there = this.walk.distanceTo(g) < 0.8; if (!there) this.walk.go(g.x, g.z, 0.4); else if (!this.walk.moving) face = g.yaw; this.low = g.low && !this.walk.moving; speed = g.speed; }
-    } else face = this.work(dt, d, s);
+    } else if (this.mark) { this.mood = 'called'; this.low = false; const m = this.mark; if (this.walk.distanceTo(m) > PATROL.settle && d > 1.6) this.walk.go(m.x, m.z, 0.2); else this.walk.stop(); if (!this.walk.moving) face = m.yaw; }
+    else face = this.work(dt, d, s);
     this.walk.update(dt, speed, face, [...s.others, { x: s.player.x, z: s.player.z, radius: 0.36 }]);
     const t = this.target; t.x = p.x; t.y = p.y; t.z = p.z; t.height = this.low ? 0.95 : 1.55; this.collider.setTranslation({ x: p.x, y: p.y + 0.9, z: p.z });
   }

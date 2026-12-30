@@ -33,4 +33,5 @@ input[type='range']::-moz-range-track { height: 2px; background: rgb(236 229 213
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 @keyframes fade { from { opacity: 0; } }
 .enter { animation: enter .45s cubic-bezier(.2,.8,.2,1) both; } .fade { animation: fade .5s both; }
+@keyframes from-black { 0%, 14% { opacity: 1; } 100% { opacity: 0; } } .from-black { animation: from-black 3.4s ease-in-out both; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

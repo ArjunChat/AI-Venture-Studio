@@ -24,6 +24,7 @@ import { PhysicsManager } from '../physics/PhysicsManager';
 import { PlayerController } from '../player/PlayerController';
 import type { MoveIntent } from '../player/PlayerState';
 import { SAVE_VERSION, type SaveGame } from '../save/SaveManager';
+import { SceneDirector } from '../scenes/SceneDirector';
 import { StoryDirector } from '../story/StoryDirector';
 import { levelOf } from '../world/Level';
 
@@ -46,7 +47,8 @@ export class Simulation {
   readonly mission: MissionManager;
   readonly narrative: NarrativeManager;
   readonly interaction = new InteractionManager();
-  readonly doors: Doors; readonly combat: CombatSystem; readonly encounter: EncounterDirector; readonly story: StoryDirector;
+  readonly doors: Doors; readonly combat: CombatSystem; readonly encounter: EncounterDirector; readonly story: StoryDirector; readonly scene: SceneDirector;
+  /** The player is in a conversation or reading something. */ private engaged = false;
   /** What lasts beyond this mission. */ readonly campaign: CampaignState;
   /** Where everyone in the valley is right now. */
   readonly people = new Map<string, NPCMotion>();
@@ -76,7 +78,8 @@ export class Simulation {
     const civilians: Body[] = [...this.people.values()].map((n) => ({ id: n.def.id, side: 'civilian', get eye() { return n.low ? 1.06 : 1.66; }, get standing() { return !n.following; }, pos: n }));
     this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: this.level.nav, terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: (x, z) => weaponsSafe(pkg, x, z), doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
     this.encounter = new EncounterDirector({ pkg, combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt });
-    this.story = new StoryDirector({ pkg, mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: (id) => { const t = this.interaction.get(id); return !!t && this.inSight(t); } }); this.encounter.onErrand = (t) => this.story.inspected(t);
+    this.story = new StoryDirector({ pkg, mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: this.canSee }); this.encounter.onErrand = (t) => this.story.inspected(t);
+    this.scene = new SceneDirector(pkg.scenes ?? [], { story: this.story, combat: this.combat, people: this.people, player: this.player, now: () => this.playSeconds, busy: () => this.engaged, canSee: this.canSee });
   }
   static async create(characterId: CharacterId, events: SimulationEvents = {}, save?: SaveGame, outfit?: Customization, difficulty: DifficultyId = 'regular', mission?: MissionPackage, replay = save?.replay ?? false) {
     const pkg = mission ?? (save ? missionById(save.mission.missionId) : FIRST_MISSION); if (!pkg) throw new Error(`Unknown mission ${save!.mission.missionId}`);
@@ -95,13 +98,14 @@ export class Simulation {
     this.player.update(move, dt); this.physics.step(); this.combat.update(dt, near);
     this.doors.update(dt, this.player.pos, [...[...this.people.values()].filter((p) => !p.following), ...this.combat.squad.members.map((m) => ({ x: m.pos.x, z: m.pos.z, speed: m.speed }))]);
     this.trackLocation();
-    const p = this.player; this.encounter.update(dt); this.story.update(dt, this.location?.id ?? null); this.interaction.update({ x: p.pos.x, y: p.pos.y, z: p.pos.z, eye: p.eye, yaw: p.yaw, pitch: p.pitch }, this.inSight);
+    const p = this.player; this.encounter.update(dt); this.scene.update(dt); this.story.update(dt, this.location?.id ?? null); this.interaction.update({ x: p.pos.x, y: p.pos.y, z: p.pos.z, eye: p.eye, yaw: p.yaw, pitch: p.pitch }, this.inSight);
   }
   /** Nothing solid between the player's eye and a thing within reach. The thing itself, and what it stands on, do not count. */
   private readonly inSight = (t: InteractTarget) => {
     const p = this.player, o = { x: p.pos.x, y: p.pos.y + p.eye, z: p.pos.z }, d = { x: t.x - o.x, y: t.y + (t.height ?? 1) - o.y, z: t.z - o.z }, far = Math.hypot(d.x, d.y, d.z), free = far - (t.kind === 'door' ? 0.25 : 0.9); if (free <= 0) return true;
     const own = this.doors.get(t.id)?.collider.handle; return !this.physics.world.castRay(new RAPIER.Ray(o, { x: d.x / far, y: d.y / far, z: d.z / far }), free, true, undefined, undefined, p.collider, undefined, (c) => !this.bodies.has(c.handle) && c.handle !== own);
   };
+  private readonly canSee = (id: string) => { const t = this.interaction.get(id); return !!t && this.inSight(t); };
   /** Pushes or pulls a door. */
   useDoor(target: InteractTarget) { const open = this.doors.get(target.id)?.toggle(this.player.pos) ?? null; if (open !== null) this.combat.noise({ at: { x: target.x, y: target.y, z: target.z }, radius: 13, kind: 'door', by: 'player' }); return open; }
   /** Saving in the middle of a fight, or after losing one, would trap the player there. */
@@ -127,12 +131,13 @@ export class Simulation {
     const target = this.interaction.current;
     if (!target || target.kind === 'door' || target.id.startsWith('revive_') || this.combat.contact) return null;
     const lines = (target.kind === 'npc' ? this.story.converse(target.id) : null) ?? this.story.notice(target.id, this.narrative.script(target.id, this.mission.current?.id ?? null));
-    return lines.length ? { target, lines } : null;
+    if (!lines.length) return null; this.engaged = true; this.scene.end(); return { target, lines };
   }
   /** Every line that is actually spoken or read passes here, and every answer the player gives, so the valley remembers it. */
   hear(line: DialogueLine, target: InteractTarget) { this.story.hear(line, target.kind === 'npc' ? target.id : null); }
   choose(choice: DialogueChoice, target: InteractTarget) { if (choice.flag) this.narrative.flags.add(choice.flag); this.story.choose(choice, target.kind === 'npc' ? target.id : null); }
   endInteraction(target: InteractTarget) {
+    this.engaged = false;
     if (target.kind === 'npc') this.story.met(target.id); else this.story.inspected(target.id);
     if (target.kind === 'npc' ? this.combat.squad.get(target.id) : false) return;
     this.mission.handle(target.kind === 'npc' ? { type: 'talk', npc: target.id } : { type: 'inspect', object: target.id });

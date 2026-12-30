@@ -28,7 +28,8 @@ keyboard, mouse -> InputManager -> MoveIntent
 | `src/game/player`, `physics`, `camera` | Movement rules, Rapier capsule, collision set-up, `PlayerCamera` (the only camera in play) and `HeadMotion` |
 | `src/game/firstperson` | `ViewModel` (own arms, weapon, inspection, sway), hand gestures, things held in hand, `closeUp` depth |
 | `src/game/characters` | Modular character models, outfits, animation state machine, foot placement, face control |
-| `src/game/campaign` | `CampaignState`: missions done, evidence, who is where. Only what `WorldState` does not hold |
+| `src/game/campaign` | `CampaignState`: missions done, evidence, who is where. `progress`: the way into the next mission. `record`: what the campaign screen shows and how a replay compares |
+| `src/game/scenes` | `SceneDirector`: plays a mission's scenes without drawing anything. The engine shows them |
 | `src/game/story` | `Mind` (one person's memories, trust and mood), `WorldState` (the lasting record), `StoryDirector` (the only writer of both) |
 | `src/data/story` | Who thinks what of which event, finds, remarks, overheard talk, routines, briefing texts |
 | `src/game/npcs` | `Patrol` (routines and reactions, part of the rules) and `NPCManager` (how they look, turn and react) |
@@ -96,7 +97,9 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **New resident:** an entry in `data/world/npcs.ts`, a routine in `data/story/routines.ts`, a temper in `data/story/people.ts`.
 - **Another encounter:** add an `EncounterDef` to the mission's `encounters`. Balance lives in `data/combat/difficulty.ts`.
 
-- **New mission:** write a `MissionPackage` in `data/missions` and add it to `data/campaign/missions.ts`. Its id is what saves refer to and must not change. Going from one mission to the next is step 5.2.
+- **New mission:** write a `MissionPackage` in `data/missions` and add it to `data/campaign/missions.ts`. Its id is what saves refer to and must not change. `leave` says what it writes down for later missions, `enter` how it begins after earlier ones, `scenes` and `dress` add passages and things to look at.
+- **New scene:** add a `SceneDef` to the mission's `scenes`. It may lead the view but never holds it, must not give mission credit, and is remembered as the topic `scene_<id>`.
+- **Replay:** a simulation with `replay` set writes that mark into its saves, and `SaveManager` sends marked saves to the replay slots. Do not write a campaign slot in any other way.
 - **New level:** write a `LevelDef` in `data/levels` with a `build` function that returns its buildings, trees and props.
 - **New character model:** follow the contract in [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) and name the file in `data/characters`.
 - **Recorded voices:** add an entry to `data/dialogue/voice.ts`, see [docs/VOICE_PIPELINE.md](docs/VOICE_PIPELINE.md).

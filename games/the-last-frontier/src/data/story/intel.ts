@@ -2,7 +2,8 @@ import type { LocationId } from '../world/layout';
 
 export type IntelId =
   | 'letters' | 'kestrel_cable' | 'hearth' | 'clean_boots' | 'one_lamp' | 'relay_log' | 'pole_cut' | 'cable_cut' | 'headwall' | 'garuda_log' | 'under_forest' | 'five_left'
-  | 'calendar' | 'spliced_line' | 'kestrel_message' | 'four_minutes' | 'guide' | 'one_line' | 'head_counts' | 'pass_word' | 'same_machine' | 'borrowed_radio';
+  | 'calendar' | 'spliced_line' | 'kestrel_message' | 'four_minutes' | 'guide' | 'one_line' | 'head_counts' | 'pass_word' | 'same_machine' | 'borrowed_radio'
+  | 'staff_car' | 'half_sign' | 'filed_tag';
 export interface Intel { title: string; text: string; /** Where or from whom, for the field notes. */ source: string; place?: LocationId | 'junction'; /** Worked out from other finds rather than found. */ deduced?: boolean }
 
 /** Everything that can be known in Mission 01. Stage 5 can ask for any of these by name. */
@@ -29,8 +30,11 @@ export const INTEL: Record<IntelId, Intel> = {
   pass_word: { title: 'The Cold Stair', text: 'People here call the northern pass Thandi Seedhi, the Cold Stair. Anybody who has served in the valley knows it.', source: 'Dhanraj Negi', place: 'village' },
   same_machine: { title: 'One typist', text: 'The evacuation letters and the list at the junction drop the same letter below the line. One machine wrote all three.', source: 'Compared papers', deduced: true },
   borrowed_radio: { title: 'Somebody answers', text: 'On the night of the shutdown a second carrier came up on our own frequency for nine seconds. It was closer than the relay.', source: 'Stanzin Wangdus', place: 'fob' },
+  staff_car: { title: 'One hand, twice', text: 'Five days ago a staff car from Sector came and went. The same hand signed it in and out, and it was not the sentry. Every ration run carries a lorry company\'s stamp instead of a name.', source: 'Gate register', place: 'fob' },
+  half_sign: { title: 'KEY OUT BEFORE SH', text: 'An old enamel sign in the relay bunker, half painted over. The end of the last word is under the paint.', source: 'Relay bunker', place: 'comms' },
+  filed_tag: { title: 'HW 07', text: 'The generator at the junction had its name filed off. Whoever did it left the stores number.', source: 'Steel tag', place: 'junction' },
 };
 /** What looking at a thing tells the player. */
 export const FOUND_AT: Record<string, IntelId[]> = {
-  command_laptop: ['relay_log'], severed_cable: ['cable_cut'], binoculars: ['headwall'], op_log: ['garuda_log'], recon_pack: ['under_forest'], recon_fire: ['five_left'], village_hearth: ['hearth'], fallen_pole: ['pole_cut'], junction_ledger: ['calendar'], junction_box: ['spliced_line'],
+  command_laptop: ['relay_log'], severed_cable: ['cable_cut'], binoculars: ['headwall'], op_log: ['garuda_log'], recon_pack: ['under_forest'], recon_fire: ['five_left'], village_hearth: ['hearth'], fallen_pole: ['pole_cut'], junction_ledger: ['calendar'], junction_box: ['spliced_line'], gate_register: ['staff_car'], relay_sign: ['half_sign'], generator_tag: ['filed_tag'],
 };

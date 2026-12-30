@@ -12,9 +12,12 @@ import type { Point } from '../ai/NavGrid';
 import type { CharacterId } from '../characters/CharacterData';
 import type { Gesture, Held } from '../firstperson/gestures';
 import type { CampaignView, Consequence, Facts, Setup } from '../campaign/progress';
+import type { SceneDef } from '../scenes/SceneDirector';
 import type { LivingState, StoryDirector } from '../story/StoryDirector';
 import type { DecisionId, PlaceId } from '../story/WorldState';
 import type { LevelDef } from '../world/Level';
+import type { StructureBuilder } from '../world/StructureBuilder';
+import type { TerrainData } from '../world/terrainData';
 import type { MissionDef } from './types';
 
 /** How an encounter ended for the people on the other side. `passed` means the player finished the mission without dealing with them. */
@@ -48,12 +51,12 @@ export interface StoryRules {
 
 /** One mission of the campaign, complete: the rules of the game know nothing about any particular mission beyond this. */
 export interface MissionPackage {
-  def: MissionDef; level: LevelDef; cast: NPCDef[]; routines: Record<string, Routine>; objects: InteractableDef[]; script: Record<string, (c: DialogueContext) => DialogueLine[]>;
+  def: MissionDef; level: LevelDef; cast: NPCDef[]; routines: Record<string, Routine>; objects: InteractableDef[]; /** Things the mission puts into the level, to be looked at. They are never solid. */ dress?(b: StructureBuilder, t: TerrainData): void; script: Record<string, (c: DialogueContext) => DialogueLine[]>;
   /** The companions fall in once this objective is done, or from the first step without one. */ squad: { after: string | null; bark: string };
   encounters: EncounterDef[]; range?: RangeDef; /** Weapons stay on safe in here, apart from the range. */ safe?: Point & { hx: number; hz: number }; /** Where weapons can be changed. */ armoury?: string;
   /** What the player's hands do with each thing. */ hands: Record<string, Gesture | Held>; /** A radio the player speaks into. */ radio?: string;
   /** What a pair of binoculars is turned to, line by line: x, height above the ground, z. */ views: Record<string, readonly (readonly [number, number, number])[]>;
-  story: StoryRules;
+  story: StoryRules; /** Short passages seen through the player's eyes. */ scenes?: readonly SceneDef[];
   /** How this mission begins after what came before. */ enter?(c: CampaignView): Setup;
   /** What this mission writes down for those after it. Asked at every save, so it must follow from facts alone. */ leave?(f: Facts): Consequence;
 }

@@ -46,6 +46,7 @@ export function SettingsScreen({ onBack, inGame }: { onBack(): void; inGame?: bo
           <Toggle label="Invert vertical look" value={s.invertY} onChange={(invertY) => u({ invertY })} />
           <Slider label="Head and weapon sway" value={s.cameraSway} min={0} max={1} step={0.05} format={pct} onChange={(cameraSway) => u({ cameraSway })} />
           <Toggle label="Lean in during conversations" value={s.closeFraming} onChange={(closeFraming) => u({ closeFraming })} />
+          <Toggle label="Let scenes turn your view" value={s.guidedLook} onChange={(guidedLook) => u({ guidedLook })} />
           <Choice label="Crouch" value={s.crouchToggle ? 'toggle' : 'hold'} options={[{ value: 'hold', label: 'Hold' }, { value: 'toggle', label: 'Toggle' }]} onChange={(v) => u({ crouchToggle: v === 'toggle' })} />
         </Group>
         <Group title="Mission">

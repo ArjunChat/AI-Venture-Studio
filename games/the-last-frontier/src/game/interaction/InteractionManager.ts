@@ -2,7 +2,7 @@ import { INTERACT } from '../../app/gameConfig';
 
 export interface InteractTarget {
   id: string; kind: 'npc' | 'object' | 'action' | 'door'; label: string; verb: string; x: number; /** Ground under it. */ y: number; z: number; /** Of the part one looks at, above the ground. */ height?: number;
-  range?: number; disabled?: boolean; /** Gives way to every other target nearby. */ soft?: boolean; /** Has to be looked at squarely. */ narrow?: boolean;
+  range?: number; disabled?: boolean; /** Gives way to every other target nearby. */ soft?: boolean; /** Has to be looked at squarely. */ narrow?: boolean; /** Small, and part of something larger that can be used too: only the thing itself counts, not its direction. */ exact?: boolean;
 }
 export interface Looker { x: number; /** Feet. */ y: number; z: number; eye: number; yaw: number; pitch: number }
 
@@ -22,6 +22,7 @@ export class InteractionManager {
       const facing = d < 0.6 ? 1 : (dx * fx + dz * fz) / d;
       if (facing < (t.narrow ? INTERACT.squarely : INTERACT.facing)) continue;
       const dy = t.y + (t.height ?? 1) - p.y - p.eye, look = (dx * fx * cp + dz * fz * cp + dy * fy) / (Math.hypot(d, dy) || 1);
+      if (t.exact && look < 0.99) continue;
       found.push({ t, s: facing + look * 0.9 - d / range - (t.soft ? 9 : 0) });
     }
     found.sort((a, b) => b.s - a.s); return (this.current = found.find((f) => open(f.t))?.t ?? null);

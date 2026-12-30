@@ -95,7 +95,7 @@ interface MissionPackage {
 | Backup | The untouched version 1 save is kept once under its own key before the first write |
 | Fields by mission | Position, doors, enemies and discovered places belong to the mission they were saved in and are checked against that mission's level |
 | Mission start | A snapshot at each mission's start enables "Replay from here" |
-| Replay | Continuing from an earlier mission replaces what came after, says so first, and keeps the replaced campaign as one backup |
+| Replay | **As built:** a finished mission is played again beside the campaign, in its own slots. It never replaces anything |
 | Limits | Topic and event limits raised to 4,000, with a test that a full campaign survives |
 | Damaged save | Is set aside, not overwritten. Falls back to the checkpoint, later also to the mission start, and tells the player |
 | Newer save, older game | From version 2 on it is recognised, set aside and named as such, and no older progress is offered in its place |
@@ -132,6 +132,19 @@ Same type, colours and spacing as today.
 
 Relationship summaries keep the present wording ("Trusts you"). Undiscovered branches are never listed, to avoid spoilers.
 
+## Built in step 5.2
+
+| Part | Where | Now true |
+| --- | --- | --- |
+| Next mission | `game/campaign/progress.ts` | A finished save becomes the start of the next mission. The finished one is kept as a backup |
+| Level change | `GameEngine.enterLevel`, `WorldManager.dispose` | Going back and forth does not add graphics memory, checked in the browser |
+| Replay | `SaveManager`, `GameEngine.replay` | Marked in the save itself, own slots, compared at the end |
+| Campaign screen | `components/menus/CampaignScreen.tsx`, `game/campaign/record.ts` | Missions, decisions, evidence, people |
+| Scenes | `game/scenes/SceneDirector.ts`, `data/scenes/mission01.ts` | Eyes only, led and never held, skippable, once per campaign |
+| Clues | `data/world/clues01.ts` | Added by the mission, not solid. The valley's own fingerprint is unchanged |
+
+Differences from this plan: Mission 01 has four scenes, not three, because its opening is in two short halves. `when` and `next` for objectives, and choices inside scenes, move to 5.3, where they are first used. The step was to end in an empty Mission 02 level; it ends in a test field that is not part of the campaign.
+
 ## Roadmap
 
 Every step ends with all checks passing, a playable build, updated documents and a push. Later steps start only when the earlier one is complete.
@@ -139,7 +152,7 @@ Every step ends with all checks passing, a playable build, updated documents and
 | Step | Contents | Size | Done when |
 | --- | --- | --- | --- |
 | **5.1 Foundation** (built) | `LevelDef`, `MissionPackage`, encounters as data, save version 2 | Large | Mission 01 is byte-identical in terrain and paths. All 189 existing tests pass unchanged |
-| **5.2 Progression** | Level change, mission starts, campaign screen, record, scenes, Mission 01's three clues | Large | Finish M1, continue into an empty M2 level, reload, replay |
+| **5.2 Progression** (built) | Level change, mission starts, campaign screen, record, scenes, Mission 01's three clues | Large | Finish M1, continue into an empty M2 level, reload, replay |
 | **5.3 Mission 02** | Meadow, receiver, Sanyal, Dar, patrol | Large | All branches played through headless as all four characters |
 | **5.4 Mission 03** | Underground building parts, station, water, five people | Very large | As above, plus no route needs combat |
 | **5.5 Mission 04** | Town, crowd, depot | Very large | As above, plus crowd within the performance budget |

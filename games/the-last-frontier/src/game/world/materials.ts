@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../utils/math';
 import { loadTexture } from '../core/assets';
 import { SHARED } from './atmosphere';
-import type { MatName } from './StructureBuilder';
+import type { MatName, SignDef } from './StructureBuilder';
 
 interface Spec { tex?: string; color?: number; /** Brightens dark source scans; applied in linear light. */ gain?: number; rough?: number; metal?: number; normal?: number; grime?: number; emissive?: number; power?: number; double?: boolean; flutter?: boolean }
 const SPEC: Record<MatName, Spec> = {
@@ -63,7 +63,28 @@ function netTexture() {
 }
 
 /** Painted sign / whiteboard textures are drawn at runtime, so no external artwork is involved. */
-export function signTexture(lines: string[], style: 'board' | 'stencil' | 'terminal' | 'stone', w: number, h: number) {
+/** Small things that are meant to be read from close by: an enamel sign half painted over, a stamped steel tag, a ruled register. */
+function foundTexture(lines: string[], style: 'enamel' | 'tag' | 'register', w: number, h: number) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round((1024 * h) / w); const g = c.getContext('2d')!, W = c.width, H = c.height; let n = 7; const r = () => (n = (n * 16807) % 2147483647) / 2147483647; g.textBaseline = 'middle';
+  if (style === 'enamel') {
+    g.fillStyle = '#d9d5c4'; g.fillRect(0, 0, W, H); g.strokeStyle = '#233a55'; g.lineWidth = 14; g.strokeRect(26, 26, W - 52, H - 52); g.fillStyle = '#233a55'; g.font = `600 ${H * 0.36}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    const [a, b] = [lines[0].slice(0, 7), lines[0].slice(8)]; g.fillText(a, W * 0.09, H * 0.32); const top = W * 0.09 + g.measureText(a).width + 34; g.fillText(b + 'OT', W * 0.09, H * 0.66, W * 1.16);
+    const edge = W * 0.09 + Math.min(1, (W * 1.16) / g.measureText(b + 'OT').width) * g.measureText(b).width + 5; g.fillStyle = '#4d5743'; g.beginPath(); g.moveTo(W, 0); g.lineTo(top, 0); for (let y = 0; y <= H; y += H / 26) g.lineTo((y < H * 0.44 ? top : edge) + (y < H * 0.44 || y > H * 0.84 ? r() * 26 : r() * 6), y); g.lineTo(W, H); g.fill();
+    for (let i = 0; i < 130; i++) { g.fillStyle = `rgba(${60 + r() * 20},${70 + r() * 20},55,.35)`; g.fillRect(edge + 30 + r() * (W - edge), r() * H, 30 + r() * 160, 2 + r() * 3); }
+    for (const [x, y] of [[62, 62], [62, H - 62], [330, 34], [500, H - 32]]) { g.fillStyle = '#6b3a20'; g.beginPath(); g.ellipse(x, y, 10 + r() * 14, 8 + r() * 10, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(107,58,32,.3)'; g.fillRect(x - 4, y, 7, 40 + r() * 50); }
+  } else if (style === 'tag') {
+    g.fillStyle = '#8b8d8a'; g.fillRect(0, 0, W, H); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '20,20,20'},${r() * 0.07})`; g.fillRect(r() * W, r() * H, 40 + r() * 200, 1.5); }
+    for (const y of [0.2, 0.36]) { g.save(); g.translate(W / 2, H * y); g.fillStyle = '#b3b5b0'; g.fillRect(-W * 0.36, -H * 0.06, W * 0.72, H * 0.12); for (let i = 0; i < 170; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '235,236,230' : '70,72,70'},.4)`; g.save(); g.translate((r() - 0.5) * W * 0.72, (r() - 0.5) * H * 0.12); g.rotate(-0.5 + r() * 0.16); g.fillRect(-28, -1, 56, 2.5); g.restore(); } g.restore(); }
+    g.textAlign = 'center'; g.font = `600 ${H * 0.46}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.fillStyle = 'rgba(240,240,232,.75)'; g.fillText(lines[0], W / 2 + 4, H * 0.7 + 5); g.fillStyle = '#1c1d1c'; g.fillText(lines[0], W / 2, H * 0.7); for (const x of [0.07, 0.93]) { g.beginPath(); g.arc(W * x, H * 0.14, 18, 0, 7); g.fill(); }
+  } else {
+    g.fillStyle = '#cfc6a8'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(60,45,25,.28)'; g.fillRect(W / 2 - 7, 0, 14, H); g.fillStyle = '#4a4638'; g.font = `600 30px "Barlow Condensed", "Arial Narrow", sans-serif`; for (const x of [0.04, 0.54]) g.fillText('VEHICLE     IN     OUT     SIGNED', W * x, 38);
+    const script = (x: number, y: number, wide: number, seed: number, ink: string) => { g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); for (let i = 1; i < 16; i++) g.lineTo(x + (wide * i) / 16, y + Math.sin(i * (1.7 + seed)) * 9 * Math.cos(i * seed)); g.stroke(); };
+    for (let i = 0; i < 12; i++) { const y = 82 + i * ((H - 100) / 12); g.fillStyle = 'rgba(70,90,120,.35)'; g.fillRect(20, y + 18, W - 40, 1.5); for (const [k, x] of [[0, 0.04], [1, 0.54]]) { const car = k === 1 && i === 7, lorry = !car && (i + k) % 3 === 1, ink = car ? '#1b2a5a' : '#33312c'; script(W * x, y, 90, 0.4 + i * 0.13, ink); script(W * x + 125, y, 45, 0.9, ink); script(W * x + 205, y, 45, 0.9, ink); if (lorry) { g.save(); g.translate(W * x + 345, y); g.rotate(-0.06 + r() * 0.12); g.strokeStyle = '#7d2f2a'; g.lineWidth = 3; g.strokeRect(-55, -14, 110, 28); g.fillStyle = '#7d2f2a'; g.fillRect(-42, -5, 84, 3); g.fillRect(-42, 4, 60, 3); g.restore(); } else for (const s of car ? [0, 70] : [0]) script(W * x + 295 + s, y, car ? 60 : 110, car ? 0.77 : 0.3 + r(), ink); } }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+export function signTexture(lines: string[], style: SignDef['style'], w: number, h: number) {
+  if (style === 'enamel' || style === 'tag' || style === 'register') return foundTexture(lines, style, w, h);
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round((1024 * h) / w);
   const g = c.getContext('2d')!; g.fillStyle = style === 'board' ? '#38422d' : style === 'terminal' ? '#04150f' : style === 'stone' ? '#ece6d4' : '#20241f'; g.fillRect(0, 0, c.width, c.height);
   if (style === 'board') { g.strokeStyle = '#cfc6a4'; g.lineWidth = 10; g.strokeRect(22, 22, c.width - 44, c.height - 44); }

@@ -4,6 +4,7 @@ import { loadGLTF, setAnisotropy } from '../core/assets';
 import { applyEnvironment, createSky } from './Environment';
 import { Lighting } from './Lighting';
 import { QUALITY, type QualityProfile } from './quality';
+import type { MissionPackage } from '../missions/MissionPackage';
 import { createStructureMaterials, signTexture } from './materials';
 import { StructureBuilder, type DoorDef } from './StructureBuilder';
 import { createTerrainMaterial, createTerrainMeshes } from './Terrain';
@@ -19,7 +20,7 @@ export class WorldManager {
   readonly lighting: Lighting; readonly weather: Weather; readonly sky: THREE.Mesh;
   private readonly profile: QualityProfile; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag?: THREE.Mesh; private brazier?: THREE.PointLight; private readonly terrain; private readonly layout; private readonly leaves = new Map<string, THREE.Group>();
 
-  constructor(readonly level: Level, quality: SettingsQuality, shadows: boolean) {
+  constructor(readonly level: Level, quality: SettingsQuality, shadows: boolean, /** What the mission itself has put there. */ readonly dress?: MissionPackage['dress']) {
     this.terrain = level.terrain; this.layout = level.layout;
     const Q = (this.profile = QUALITY[quality]); setAnisotropy(Q.anisotropy);
     this.lighting = new Lighting(Q, shadows); this.weather = new Weather(level, Q.particles); this.sky = createSky(Q.shaderPrecisionClouds);
@@ -34,12 +35,13 @@ export class WorldManager {
   }
   private async buildStructures() {
     const mats = await createStructureMaterials(), map = new THREE.CanvasTexture(renderMapCanvas(this.level, 768)); map.colorSpace = THREE.SRGBColorSpace; mats.mapboard.map = map;
-    for (const { cluster, mat, geometry } of this.layout.builder.geometries()) {
+    const own = new StructureBuilder(); this.dress?.(own, this.terrain);
+    for (const { cluster, mat, geometry } of [...this.layout.builder.geometries(), ...own.geometries()]) {
       const m = new THREE.Mesh(geometry, mats[mat]); m.name = `${cluster}:${mat}`; m.receiveShadow = true; m.castShadow = mat !== 'glass' && mat !== 'lamp' && mat !== 'rope' && mat !== 'solar'; m.matrixAutoUpdate = false; this.group.add(m); const s = geometry.boundingSphere!; this.cull(m, s.center, s.radius, Math.max(2, s.radius));
     }
     for (const d of this.layout.builder.doors) this.hang(d, mats);
     await document.fonts?.ready;
-    for (const s of this.layout.builder.signs) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), s.style === 'terminal' ? new THREE.MeshBasicMaterial({ map: signTexture(s.text, s.style, s.w, s.h) }) : new THREE.MeshStandardMaterial({ map: signTexture(s.text, s.style, s.w, s.h), roughness: 0.85 })); m.applyMatrix4(s.matrix); m.receiveShadow = true; this.group.add(m); }
+    for (const s of [...this.layout.builder.signs, ...own.signs]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), s.style === 'terminal' ? new THREE.MeshBasicMaterial({ map: signTexture(s.text, s.style, s.w, s.h) }) : new THREE.MeshStandardMaterial({ map: signTexture(s.text, s.style, s.w, s.h), roughness: 0.85 })); m.applyMatrix4(s.matrix); m.receiveShadow = true; this.group.add(m); }
     const pts: number[] = []; // cables, fence strands and guy lines
     for (const w of this.layout.wires) { const n = Math.max(2, Math.min(14, Math.ceil(w.a.distanceTo(w.b) / 3))); let p = w.a; for (let i = 1; i <= n; i++) { const f = i / n, q = w.a.clone().lerp(w.b, f); q.y -= Math.sin(f * Math.PI) * w.sag; pts.push(p.x, p.y, p.z, q.x, q.y, q.z); p = q; } }
     this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color: 0x23211f })));

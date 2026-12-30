@@ -41,6 +41,9 @@ export class StoryDirector implements LivingState {
   private member(id: PersonId) { return this.d.combat.squad.members.find((m) => m.who === id); }
   private present() { const p = this.d.player.pos; return this.d.combat.squad.members.filter((m) => !m.down && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < PRESENT); }
 
+  /** A scene is playing, so nobody talks over it. */ hush = false;
+  /** Somebody is in the middle of a remark or a chat. */ get speaking() { return this.talk !== null || this.queue.length > 0; } /** Who fills which place. */ get cast() { const { player, squad, fourth, officer } = this.d.narrative; return { player, squad, fourth, officer }; }
+
   // --- what happened ---------------------------------------------------------------------------------------------
   /** Records an event. The people named were there; companions close by always are. */
   happen(e: StoryEventId, witnesses: PersonId[] = [], squad = true) {
@@ -138,18 +141,18 @@ export class StoryDirector implements LivingState {
   /** Two people with a moment to spare talk to each other, and anybody near enough hears it. */
   private overhear(dt: number) {
     const { people, player: { pos }, combat: c, mission: m } = this.d; if (this.talk) { const t = this.talk; if (c.contact || Math.hypot(pos.x - t.at.x, pos.z - t.at.z) > 18) { this.talk = null; return; } if ((t.wait -= dt) > 0) return; const l = t.lines.shift(); if (!l) { this.talk = null; this.overhearIn = 25; return; } t.wait = 1.6 + l[1].length * 0.045; c.emit({ type: 'bark', speaker: l[0], text: l[1] }); return; }
-    if ((this.overhearIn -= dt) > 0) return; this.overhearIn = 1; const state = Object.assign(Object.create(this) as LivingState, { finished: m.finished });
+    if ((this.overhearIn -= dt) > 0 || this.hush) return; this.overhearIn = 1; const state = Object.assign(Object.create(this) as LivingState, { finished: m.finished });
     for (const x of this.rules.overheard) { if (this.world.topics.has(`overheard_${x.id}`) || !(x.when?.(state) ?? true)) continue; const [a, b] = x.between.map((id) => people.get(id)); if (!a || !b || a.company !== b || b.company !== a || Math.hypot(a.x - pos.x, a.z - pos.z) > 13) continue;
       this.world.topics.add(`overheard_${x.id}`); const names = x.between.map((id) => this.name(this.who(id)!)); this.talk = { lines: x.lines.map(([w, t]) => [names[w], t]), wait: 0.6, at: { x: a.x, z: a.z } }; return; }
   }
   private speak(dt: number, place: string | null) {
     const { combat: c } = this.d; this.place = place; const next = this.queue[0]; this.quiet -= dt;
     if (c.contact) { this.queue.length = 0; return; } if (next) { if ((next.wait -= dt) <= 0) { this.queue.shift(); if (this.member(next.speaker) && !this.member(next.speaker)!.down) c.emit({ type: 'bark', speaker: this.name(next.speaker), text: next.text }); } return; }
-    if (this.quiet > 0 || !c.squad.active) return; const here = this.present(); if (!here.length) { this.quiet = 1; return; }
+    if (this.quiet > 0 || !c.squad.active) return; if (this.hush) { this.quiet = 1; return; } const here = this.present(); if (!here.length) { this.quiet = 1; return; }
     for (const r of this.rules.remarks) {
       if (this.world.topics.has(`remark_${r.id}`) || (r.on.place && r.on.place !== this.place) || (r.on.intel && !this.has(r.on.intel)) || (r.on.event && !this.did(r.on.event))) continue;
       const talkative = here.filter((m) => r.say[m.who]).sort((a, b) => this.world.minds[b.who].trust - this.world.minds[a.who].trust); if (!talkative.length) continue;
-      const lead = talkative[this.world.topics.size % talkative.length], back = here.find((m) => m !== lead && r.reply?.[m.who]); this.world.topics.add(`remark_${r.id}`); this.quiet = PAUSE;
+      const lead = talkative[[...this.world.topics].filter((t) => !t.startsWith('scene_')).length % talkative.length], back = here.find((m) => m !== lead && r.reply?.[m.who]); this.world.topics.add(`remark_${r.id}`); this.quiet = PAUSE;
       this.queue.push({ speaker: lead.who, text: r.say[lead.who]!, wait: 0.4 }); if (back) this.queue.push({ speaker: back.who, text: r.reply![back.who]!, wait: REPLY }); return;
     }
     this.quiet = 1;

@@ -6,6 +6,7 @@ import { FailedScreen } from '../components/hud/FailedScreen';
 import { LoadoutScreen } from '../components/hud/LoadoutScreen';
 import { Hud } from '../components/hud/Hud';
 import { MapScreen } from '../components/hud/MapScreen';
+import { SceneFrame } from '../components/hud/SceneFrame';
 import { MissionIntro } from '../components/hud/MissionIntro';
 import { CampaignScreen } from '../components/menus/CampaignScreen';
 import { Credits } from '../components/menus/Credits';
@@ -39,6 +40,7 @@ export function App() {
       {phase === 'menu' && screen === 'exit' && <ExitScreen />}
       {phase === 'playing' && <>
         <Hud />
+        <SceneFrame />
         {overlay === 'dialogue' && <DialogueWindow />}
         {overlay === 'intro' && <MissionIntro />}
         {overlay === 'map' && <MapScreen />}

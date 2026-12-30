@@ -20,12 +20,14 @@ import { ORDERS, type OrderId } from '../../data/combat/squad';
 import type { WeaponId } from '../../data/combat/weapons';
 import { useCombat } from '../../store/combatStore';
 import type { InteractTarget } from '../interaction/InteractionManager';
+import type { SceneLine } from '../scenes/SceneDirector';
 import { ConversationStage } from '../narrative/ConversationStage';
 import { NPCManager } from '../npcs/NPCManager';
 import { NO_INTENT } from '../player/PlayerState';
 import { advance, nextMission } from '../campaign/progress';
 import { saveManager, type SaveGame } from '../save/SaveManager';
-import { forgetLevel, levelOf, type LevelDef } from '../world/Level';
+import type { MissionPackage } from '../missions/MissionPackage';
+import { forgetLevel, levelOf } from '../world/Level';
 import { QUALITY } from '../world/quality';
 import { WorldManager } from '../world/WorldManager';
 import { GameLoop } from './GameLoop';
@@ -33,7 +35,9 @@ import { InputManager, type Action } from './InputManager';
 import { SceneManager } from './SceneManager';
 import { finishedSave, Simulation } from './Simulation';
 
-interface Session { sim: Simulation; combat: CombatPresenter; /** Seconds since the player went down. */ lost: number; wantCheckpoint: boolean; view: PlayerCamera; /** The player's shadow. */ body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stage: ConversationStage | null; /** What the player's eyes rest on while talking or reading. */ focus: Framing; lastYaw: number; landed: number; saveIn: number }
+interface Session { sim: Simulation; combat: CombatPresenter; /** Seconds since the player went down. */ lost: number; wantCheckpoint: boolean; view: PlayerCamera; /** The player's shadow. */ body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stage: ConversationStage | null; /** What the player's eyes rest on while talking or reading. */ focus: Framing; lastYaw: number; landed: number; saveIn: number; /** The line of a scene being spoken, and who performs it. */ said: SceneLine | null; voice: ConversationStage | null; /** The scene whose lead the player has declined by looking or moving for themselves. */ free: string | null }
+/** People who asked their system for less motion are never turned around. */
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const HELD: readonly string[] = ['page', 'glasses', 'mic'];
 /** Hand signals that go with orders. */
 const SIGNAL: Record<OrderId, Gesture> = { follow: 'beckon', regroup: 'beckon', hold: 'fist', move: 'point', interact: 'point', cover: 'lower' };
@@ -43,13 +47,13 @@ const FROZEN: Overlay[] = ['pause', 'settings', 'map', 'intro', 'complete', 'loa
 export class GameEngine {
   private readonly sm: SceneManager; private world: WorldManager; /** Building the world was begun, and it stands complete. */ private begun = false; private standing = false; private readonly input: InputManager; private readonly loop: GameLoop;
   session: Session | null = null;
-  private readonly focus = new THREE.Vector3(); private readonly gaze = new THREE.Vector3(); private readonly up = new THREE.Vector3(0, 0.45, 0); private publishIn = 0; private menuTime = 0; private disposed = false;
+  private readonly focus = new THREE.Vector3(); private readonly gaze = new THREE.Vector3(); private readonly lookAt = new THREE.Vector3(); private readonly up = new THREE.Vector3(0, 0.45, 0); private publishIn = 0; private menuTime = 0; private disposed = false;
   private readonly unsub: () => void; private readonly abort = new AbortController();
 
   constructor(canvas: HTMLCanvasElement) {
     const s = useSettings.getState();
     this.sm = new SceneManager(canvas, s.quality, s.shadows);
-    this.world = new WorldManager(levelOf(FIRST_MISSION.level), s.quality, s.shadows); this.sm.scene.add(this.world.group);
+    this.world = new WorldManager(levelOf(FIRST_MISSION.level), s.quality, s.shadows, FIRST_MISSION.dress); this.sm.scene.add(this.world.group);
     this.input = new InputManager(canvas, (a) => this.action(a), () => { if (useGame.getState().phase === 'playing' && !useGame.getState().overlay) this.pause(); });
     this.loop = new GameLoop((dt) => this.step(dt), (dt, a) => this.render(dt, a), () => !!this.session && !FROZEN.includes(useGame.getState().overlay));
     this.applySettings(s); this.unsub = useSettings.subscribe((n) => this.applySettings(n));
@@ -63,15 +67,15 @@ export class GameEngine {
   async boot() {
     const report = (progress: number, loadingLabel: string) => useGame.setState({ progress, loadingLabel });
     report(0.05, 'Surveying terrain'); const { save, trouble } = await saveManager.recover(), replay = await saveManager.loadReplay(); if (this.disposed) return; await new Promise((r) => setTimeout(r, 30));
-    await this.enterLevel(missionOf(save?.mission.missionId ?? '').level, report);
+    await this.enterLevel(missionOf(save?.mission.missionId ?? ''), report);
     if (this.disposed) return;
     report(0.9, 'Compiling materials'); this.sm.resize(); this.menuCamera(0); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera); if (this.disposed) return;
     this.loop.start(); report(1, 'Ready'); useGame.setState({ phase: 'menu', screen: 'main', save, trouble, replay, characterId: save?.characterId ?? useGame.getState().characterId });
   }
   /** Replaces the world with another place. The old one leaves the graphics card first, so two levels are never held at once. */
-  private async enterLevel(def: LevelDef, report: (progress: number, label: string) => void) {
-    const was = this.world.level.def; if (was.id === def.id && this.standing) return;
-    if (was.id !== def.id || this.begun) { const s = useSettings.getState(); this.world.dispose(); forgetLevel(was); this.standing = false; this.world = new WorldManager(levelOf(def), s.quality, s.shadows); this.sm.scene.add(this.world.group); }
+  private async enterLevel({ level: def, dress }: MissionPackage, report: (progress: number, label: string) => void) {
+    const was = this.world.level.def; const same = was.id === def.id && this.world.dress === dress; if (same && this.standing) return;
+    if (!same || this.begun) { const s = useSettings.getState(); this.world.dispose(); forgetLevel(was); this.standing = false; this.world = new WorldManager(levelOf(def), s.quality, s.shadows, dress); this.sm.scene.add(this.world.group); }
     this.begun = true; await this.world.load(this.sm.renderer, this.sm.scene, report); this.standing = true;
   }
 
@@ -97,7 +101,7 @@ export class GameEngine {
     await useWardrobe.getState().hydrate(); const wardrobe = useWardrobe.getState().outfits, detail = QUALITY[useSettings.getState().quality].characterDetail;
     this.input.lock(); useGame.setState({ phase: 'loading', progress: 0.3, loadingLabel: `Deploying ${getCharacter(characterId).name}` }); this.endSession();
     try {
-      const st = useGame.getState; await this.enterLevel((save ? missionOf(save.mission.missionId) : FIRST_MISSION).level, (p, loadingLabel) => useGame.setState({ progress: p * 0.6, loadingLabel })); if (this.disposed) return;
+      const st = useGame.getState; await this.enterLevel(save ? missionOf(save.mission.missionId) : FIRST_MISSION, (p, loadingLabel) => useGame.setState({ progress: p * 0.6, loadingLabel })); if (this.disposed) return;
       const sim = await Simulation.create(characterId, {
         onObjectiveComplete: (o, next) => { audio.objective(); this.syncMission(); st().toast('objective', 'Objective complete', o.title); if (next) setTimeout(() => this.session && st().toast('info', 'New objective', next.title), 900); if (this.session) this.session.wantCheckpoint = true; },
         onMissionComplete: () => { audio.missionComplete(); this.syncMission(); void this.save(); setTimeout(() => { if (this.session?.sim === sim) this.overlay('complete'); }, 1500); },
@@ -111,15 +115,15 @@ export class GameEngine {
       body.asShadow(); this.sm.scene.add(body.root, npcs.group);
       const view = new PlayerCamera(this.sm.camera, sim.physics);
       const combat = await CombatPresenter.create({ sim, view, camera: this.sm.camera, scene: this.sm.scene, body, npcs, soft: this.world.weather.soft, glow: this.world.weather.glow, detail }, c.model); if (this.disposed) { combat.dispose(); sim.dispose(); return; }
-      this.session = { sim, combat, lost: 0, wantCheckpoint: false, view, body, npcs, talking: null, stage: null, focus: { at: new THREE.Vector3(), fov: 50, lean: 0, near: 1 }, lastYaw: sim.player.bodyYaw, landed: 0, saveIn: 30 };
+      this.session = { sim, combat, lost: 0, wantCheckpoint: false, view, body, npcs, talking: null, stage: null, focus: { at: new THREE.Vector3(), fov: 50, lean: 0, near: 1 }, lastYaw: sim.player.bodyYaw, landed: 0, saveIn: 30, said: null, voice: null, free: null };
       view.update(sim.player, 1, 0.016, useSettings.getState().fov, 0); this.world.vegetation.update(this.sm.camera.position, 0, true);
       useGame.setState({ progress: 0.85, loadingLabel: 'Compiling materials' }); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera);
       this.syncMission(); this.publish(); this.input.clear(); this.input.takeLook();
-      useGame.setState({ phase: 'playing', missionId: sim.pkg.def.id, characterId, replaying: replay, dialogue: null, toasts: [] }); this.overlay(opening ? 'intro' : null);
+      useGame.setState({ scene: null, phase: 'playing', missionId: sim.pkg.def.id, characterId, replaying: replay, dialogue: null, toasts: [] }); this.overlay(opening ? 'intro' : null);
       if (opening) { const g = sim.serialize(); await saveManager.begin(g, from); this.keep(g); }
     } catch (e) { console.error(e); this.endSession(); this.input.unlock(); useGame.setState({ phase: 'menu', screen: 'main', replaying: false, error: 'The mission could not be loaded. Check your connection and try again.' }); }
   }
-  private endSession() { const s = this.session; if (!s) return; this.session = null; this.input.menuOpen = false; s.combat.dispose(); s.npcs.dispose(); s.body.dispose(); s.sim.dispose(); }
+  private endSession() { const s = this.session; if (!s) return; this.session = null; useGame.setState({ scene: null }); this.input.menuOpen = false; s.combat.dispose(); s.npcs.dispose(); s.body.dispose(); s.sim.dispose(); }
 
   // --- UI-facing commands -------------------------------------------------
   overlay(o: Overlay) {
@@ -127,7 +131,7 @@ export class GameEngine {
     if (o === null && this.session) { (document.activeElement as HTMLElement | null)?.blur?.(); this.input.lock(); } else this.input.unlock();
   }
   pause() { audio.ui('back'); this.overlay('pause'); void this.save(); }
-  resume() { audio.ui('click'); this.overlay(null); }
+  resume() { audio.ui('click'); const s = this.session; if (s && useGame.getState().overlay === 'intro') { s.sim.scene.update(0); this.scene(s); } this.overlay(null); }
   async quitToMenu(screen: MenuScreen = 'main') {
     await this.save(); const r = this.session?.sim; if (r?.replay && r.mission.finished) await saveManager.dropReplay(); // its result is kept, and there is nothing left to go on with
     this.endSession(); this.overlay(null); useGame.setState({ phase: 'menu', screen, replaying: false, save: await saveManager.loadGame(), replay: await saveManager.loadReplay(), dialogue: null, toasts: [] });
@@ -183,7 +187,8 @@ export class GameEngine {
     const s = this.session!, now = s.sim.interaction.current; if (s.sim.player.down) return; const hands = s.combat.hands;
     if (now?.kind === 'door') { const open = s.sim.useDoor(now); if (open !== null) { hands.gesture(open ? 'push' : 'pull'); sounds.play(s.sim.doors.get(now.id)?.def.mat === 'steel' ? 'door_steel' : 'door_wood', now); this.publish(); } return; }
     if (now?.kind === 'action') { const r = s.sim.encounter.act(now.id); if (r) hands.gesture(now.id.startsWith('revive_') ? 'help' : (s.sim.pkg.hands[now.id] as Gesture)); if (r === 'loadout') { audio.interact(); this.publish(); this.overlay('loadout'); return; } if (r === 'done') { if (s.sim.pkg.encounters.some((e) => e.power?.object === now.id)) sounds.play('power_down', now); else audio.interact(); this.publish(); return; } }
-    const i = s.sim.beginInteraction(); if (!i) return;
+    if (!now && s.sim.scene.current) { s.sim.scene.end(); this.scene(s); audio.ui('click'); return; }
+    const i = s.sim.beginInteraction(); if (!i) return; this.scene(s);
     audio.interact(); s.talking = i.target; this.overlay('dialogue');
     s.stage = new ConversationStage(i.target.kind === 'npc' ? s.npcs.get(i.target.id) : null, i.target.label, { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); if (i.target.kind === 'npc') s.npcs.get(i.target.id)?.eyes(s.focus.at); else { s.focus.at.set(i.target.x, i.target.y + (i.target.height ?? 1), i.target.z); const h = s.sim.pkg.hands[i.target.id]; if (h) { if (HELD.includes(h)) hands.take(h as Held); else hands.gesture(h as Gesture); } }
     useGame.setState({ dialogue: { targetId: i.target.id, title: i.target.label, kind: i.target.kind === 'npc' ? 'npc' : 'object', lines: i.lines, index: 0 } }); this.perform(i.lines[0]);
@@ -191,10 +196,23 @@ export class GameEngine {
 
   private perform(line: DialogueLine) { audio.stopVoice(); if (!VOICE[line.text]?.audio) audio.dialogue(); const s = this.session; s?.stage?.line(line); if (s?.talking) s.sim.hear(line, s.talking); if (s?.talking && s.talking.id === s.sim.pkg.radio) s.combat.hands.take(line.speaker === displayName(getCharacter(s.sim.characterId)) ? 'mic' : null); } // the console is a radio: speak into it
 
+  /** Shows what the scene does now: who speaks, and whether the view is being led. */
+  private scene(s: Session) {
+    const { current: c, line } = s.sim.scene; if (line !== s.said) {
+      s.voice?.end(); s.voice = null; s.said = line; if (line) { const { who, radio, speaker, ...l } = line; s.voice = new ConversationStage(radio ? null : s.npcs.get(who), speaker, { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); s.voice.line({ ...l, speaker }); if (radio) sounds.play('radio'); else audio.dialogue(); useCombat.getState().bark(speaker, line.text); }
+    }
+    const was = useGame.getState().scene, guided = !!c && s.sim.scene.leads && s.free !== c.id && useSettings.getState().guidedLook && !CALM.matches; if (was?.id !== c?.id || was?.guided !== (c ? guided : undefined)) useGame.setState({ scene: c ? { id: c.id, guided, fade: !!c.fade } : null }); return guided;
+  }
+  /** Leads the eyes slowly. It only ever turns the head, and only until the player looks or walks. */
+  private lead(s: Session, dt: number) {
+    const to = s.sim.scene.look!, p = s.sim.player, at = this.lookAt; if (typeof to === 'string') { const b = s.npcs.get(to); if (!b) return; b.eyes(at); } else at.set(to[0], this.world.level.terrain.heightAt(to[0], to[2]) + to[1], to[2]);
+    const dx = at.x - p.pos.x, dz = at.z - p.pos.z; p.yaw = dampAngle(p.yaw, Math.atan2(-dx, -dz), 1.5, dt); p.pitch = damp(p.pitch, clamp(Math.atan2(at.y - p.pos.y - p.eye, Math.hypot(dx, dz)), -0.6, 0.5), 1.5, dt);
+  }
+
   // --- frame ---------------------------------------------------------------
   private step(dt: number) {
     const s = this.session!, p = s.sim.player, active = useGame.getState().overlay === null;
-    const intent = active ? this.input.intent() : NO_INTENT;
+    const intent = active ? this.input.intent() : NO_INTENT; if (intent.x || intent.z || intent.jump || intent.crouch) s.free = s.sim.scene.current?.id ?? s.free;
     s.sim.fixedUpdate(intent, dt); s.combat.step(); if (s.sim.encounter.checkpoint) s.wantCheckpoint = true; if (s.wantCheckpoint && s.sim.canSave && p.grounded) void this.checkpoint();
     if (p.down && (s.lost += dt) > 2.4) { this.overlay('failed'); return; }
     if (p.jumped) { audio.jump(); s.view.jumped = true; }
@@ -218,7 +236,8 @@ export class GameEngine {
     const g = useGame.getState(), set = useSettings.getState(), s = this.session, cam = this.sm.camera, frozen = !!s && FROZEN.includes(g.overlay), wdt = frozen && g.overlay !== 'intro' && g.overlay !== 'complete' ? 0 : dt;
     if (s) {
       const p = s.sim.player;
-      if (g.overlay === null) { const [dx, dy] = this.input.takeLook(), k = 0.0021 * set.sensitivity; if (dx || dy) { const fine = 1 / (1 + (s.view.zoom - 1) * s.view.aim); p.look(dx * k * fine, dy * k * fine * (set.invertY ? -1 : 1)); s.combat.look(dx * k * 900, dy * k * 900); } }
+      if (g.overlay === null) { const [dx, dy] = this.input.takeLook(), k = 0.0021 * set.sensitivity; if (dx || dy) { s.free = s.sim.scene.current?.id ?? s.free; const fine = 1 / (1 + (s.view.zoom - 1) * s.view.aim); p.look(dx * k * fine, dy * k * fine * (set.invertY ? -1 : 1)); s.combat.look(dx * k * 900, dy * k * 900); } }
+      if (this.scene(s) && g.overlay === null) this.lead(s, dt); s.voice?.update(wdt);
       const npc = s.talking?.kind === 'npc' ? s.talking : null, held = s.combat.hands.busy && !s.sim.combat.arsenal.active; s.view.framing = s.talking && g.overlay === 'dialogue' ? this.attend(s, s.talking, set.closeFraming, set.fov, dt) : null;
       s.combat.before(wdt, !!s.talking || held); const base = s.view.update(p, frozen ? 1 : alpha, dt, set.fov, set.cameraSway); this.focus.copy(base);
       // the player's body: a shadow on the ground, so it costs nothing when there are no shadows
@@ -226,7 +245,7 @@ export class GameEngine {
         s.body.root.position.copy(base); s.body.root.rotation.y = p.bodyYaw; const turnRate = wdt > 0 ? clamp(wrapAngle(p.bodyYaw - s.lastYaw) / wdt, -6, 6) : 0; s.lastYaw = p.bodyYaw;
         s.body.update({ state: p.state, speed: p.move.horizontalSpeed, heading: wrapAngle(Math.atan2(-p.move.vx, -p.move.vz) - p.bodyYaw), turnRate, vy: p.move.vy, landed: s.landed }, wdt); if (wdt > 0) s.landed = 0;
       }
-      s.stage?.update(wdt); s.npcs.update(wdt, s.sim.people, base, cam.position, npc?.id ?? null, QUALITY[set.quality].characterLod, (id) => s.sim.combat.squad.get(id), (id) => s.sim.story.mind(id)); s.combat.render(dt, wdt, set.cameraSway, QUALITY[set.quality].characterLod);
+      s.stage?.update(wdt); s.npcs.update(wdt, s.sim.people, base, cam.position, npc?.id ?? (s.said && !s.said.radio ? s.said.who : null), QUALITY[set.quality].characterLod, (id) => s.sim.combat.squad.get(id), (id) => s.sim.story.mind(id)); s.combat.render(dt, wdt, set.cameraSway, QUALITY[set.quality].characterLod);
       if (npc) this.gaze.copy(s.focus.at).lerp(cam.position, 0.6).add(this.up); this.world.lighting.updateTorch(cam, p.torch, npc ? { from: this.gaze, to: s.focus.at } : null, dt);
       if ((this.publishIn -= dt) < 0) { this.publishIn = s.sim.combat.arsenal.weapon ? 0.05 : 0.1; this.publish(); }
     } else if (g.phase !== 'loading') { this.menuCamera(dt); const [x, z] = this.world.level.def.dressing.menu.focus; this.focus.set(x, this.world.level.terrain.heightAt(x, z), z); } else return;

@@ -41,6 +41,8 @@ export function Hud() {
     <div className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`} data-testid="hud">
       {p.glasses && <Glasses />}
       <CombatHud />
+      {/* a scene that leads the view has the picture to itself */}
+      <div className={`transition-opacity duration-500 ${g.scene?.guided ? 'opacity-0' : ''}`}>
       <Compass />
       <div className={`text-lift absolute left-7 top-6 max-w-[21rem] origin-top-left ${scoped ? 'invisible' : ''}`} style={side}><div className="text-sm text-bone/80">{def.title}</div>{g.replaying && <div data-testid="replaying" className="text-sm text-brass">Replay, not part of your campaign</div>}
         <div data-testid="objective" className="mt-1 border-l-2 border-brass pl-3"><div className="font-display text-[1.55rem] font-medium leading-tight">{g.finished ? 'Mission complete' : o.title}{!g.finished && g.objectiveCount && <span className="text-brass"> {g.objectiveCount[0]}/{g.objectiveCount[1]}</span>}</div><div className="mt-1 text-[.95rem] leading-snug text-bone/85">{g.finished ? 'The valley is open. Explore freely.' : g.hint || o.hint}</div></div>{!talking && <Optional />}</div>
@@ -48,7 +50,8 @@ export function Hud() {
       <div className="absolute right-7 top-28 flex w-80 flex-col gap-2.5" aria-live="polite">{g.toasts.map((t) => <div key={t.id} className={`enter border-r-2 bg-gradient-to-l from-ink/85 to-ink/0 py-2 pr-4 text-right ${t.kind === 'info' ? 'border-bone/50' : 'border-brass'}`}><div className="text-sm text-ash">{t.title}</div><div className="font-display text-xl font-medium leading-tight">{t.text}</div></div>)}</div>
       <div className={`absolute bottom-7 left-7 origin-bottom-left ${talking ? 'invisible' : ''}`} style={side}>{s.squadPanel && <SquadPanel />}<div className="text-lift mb-2 font-display text-2xl font-medium leading-none">{c.shortRank} {c.name}</div><Bar label="Health" value={p.health} low={p.health < 35} /><div className="h-1.5" /><Bar label="Stamina" value={p.stamina} low={p.stamina < 18} /></div>
       <div className={`text-lift absolute bottom-7 right-7 origin-bottom-right text-right ${talking ? 'invisible' : ''}`} style={side}><WeaponPanel />{p.torch && <div data-testid="torch" className="mb-2 flex items-center justify-end gap-2.5 text-brass"><Key>{keyName(s.bindings.torch)}</Key><span>Torch on</span></div>}<div className="flex items-center justify-end gap-2.5"><Key>{keyName(s.bindings.map)}</Key><span>Map</span></div>{p.state === 'crouch' && <div className="mt-2 text-brass">Crouched</div>}</div>
-      {!g.overlay && !armed && <i className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bone/80 shadow-[0_0_3px_#000]" />}
+      </div>
+      {!g.overlay && !armed && !g.scene?.guided && <i className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bone/80 shadow-[0_0_3px_#000]" />}
       {p.prompt && !g.overlay && <div data-testid="prompt" className="text-lift enter absolute left-1/2 top-[64%] flex -translate-x-1/2 items-center gap-3 whitespace-nowrap font-display text-2xl"><Key>{keyName(s.bindings.interact)}</Key><span>{p.prompt.verb} <b className="font-semibold">{p.prompt.label}</b></span></div>}
       {p.mouseFree && !g.overlay && <div className="text-lift absolute bottom-24 left-1/2 -translate-x-1/2 text-bone/90">Click the game to look around with the mouse</div>}
     </div>

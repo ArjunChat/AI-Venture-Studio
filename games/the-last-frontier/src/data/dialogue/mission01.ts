@@ -122,4 +122,7 @@ export const DIALOGUE: Record<string, (c: DialogueContext) => DialogueLine[]> = 
     note('New concrete, old cable. The trunk line from the relay has been opened here and a second line spliced in. It runs north-west, towards the forest.'),
     { speaker: c.playerName, text: c.player === 'nandita' ? 'This is not sabotage. It is maintenance. Somebody looks after it.' : 'Good work, this. Whoever did it was not in a hurry.', emotion: 'focused' },
   ],
+  gate_register: () => [note('The gate register. Vehicle, time in, time out, signature.'), note('Five days ago, a staff car from Sector. Signed in and signed out by the same hand, and it is not the sentry\'s.'), note('The ration lorries do not sign. They have a company stamp. It is on every run, back to the first page.')],
+  relay_sign: () => [note('An enamel sign, older than the racks. Somebody has painted over half of it and stopped.'), note('What is left reads: KEY OUT BEFORE SH. The rest of the word is under the paint.')],
+  generator_tag: () => [note('A steel tag, wired to the frame. The name on it has been filed away, and the edges smoothed afterwards.'), note('They left the stores number. HW 07.')],
 };
