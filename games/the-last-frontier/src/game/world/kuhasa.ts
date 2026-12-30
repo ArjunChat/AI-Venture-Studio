@@ -106,7 +106,7 @@ function settlement(b: StructureBuilder, t: TerrainData, wires: Wire[], fp: Foot
       b.at(0.7, 0, 0, PI / 2, () => b.wall('planks', 6.2, 2.5, 0.08, [{ x: -1.2, w: 1.15, h: 2.05, kind: 'door' }]));
       b.gable('slate', 9.4, 7, 1.7, 2.55, 0.6, 0.14); b.box('planks', [9.2, 0.07, 6.8], [0, 2.5, 0], loose); for (let i = 0; i < 6; i++) b.box('bark', [0.14, 0.16, 6.7], [-4 + i * 1.6, 2.36, 0], loose);
       // ward: mattress, blanket, drip stand, curtain, chart
-      b.box('canvas', [0.84, 0.13, 1.85], [3.1, 0.42, -1.2], loose); b.sheetAt('fieldgreen', [3.1, 0.59, -0.95], 0.98, 1.35, (u, v) => 0.02 * Math.sin(v * 9 + u * 4) + (0.17 + 0.1 * Math.exp(-(((v - 0.86) / 0.13) ** 2))) * Math.max(0, Math.sin(u * PI)) ** 0.7); b.box('cloth_white', [0.5, 0.1, 0.32], [3.1, 0.56, -1.95], loose);
+      b.box('canvas', [0.84, 0.13, 1.85], [3.1, 0.42, -1.2], loose); b.sheetAt('fieldgreen', [3.1, 0.59, -0.95], 0.98, 1.35, (u, v) => 0.02 * Math.sin(v * 9 + u * 4) + (0.17 + 0.17 * Math.exp(-(((v - 0.62) / 0.2) ** 2))) * Math.max(0, Math.sin(u * PI)) ** 0.7); b.box('cloth_white', [0.5, 0.1, 0.32], [3.1, 0.56, -1.95], loose);
       b.cyl('steel', 0.012, 0.012, 1.75, [2.35, 0, -2.0], 6); b.bar('steel', [2.22, 1.75, -2.0], [2.48, 1.75, -2.0], 0.01, 4); b.box('white', [0.09, 0.17, 0.03], [2.46, 1.55, -2.0], loose);
       b.sheetUp('cloth_white', [3.35, 1.95, 0.15], 1.3, 1.45, 0); b.bar('steel', [2.5, 1.97, 0.15], [4.25, 1.97, 0.15], 0.012, 5);
       b.sign(['HEALTH POST KUHASA', 'OPEN MAY TO OCTOBER', 'BOIL THE WATER', 'BRING THE CHILD, NOT ONLY THE CARD'], 1.15, 0.62, [-3.0, 1.55, -3.075], 0, 'board'); b.box('lamp', [0.1, 0.1, 0.1], [-2.6, 2.05, -0.4], loose); b.bar('rope', [-2.6, 2.15, -0.4], [-2.6, 2.4, -0.4], 0.008, 3);
