@@ -38,5 +38,7 @@ export const SOUNDS = {
   door_steel: { layers: [click(900, 0.5), n('bandpass', 420, 260, 0.3, 0.5, 0.05, 4), t(170, 120, 0.12, 0.45, 0.06, 'triangle'), n('lowpass', 300, 90, 0.5, 0.16, 0.6), click(700, 0.5, 0.62)], gain: 0.6, vary: 0.06, reach: 14 },
   door_wood: { layers: [click(1300, 0.35), n('bandpass', 760, 520, 0.2, 0.42, 0.05, 6), n('lowpass', 420, 140, 0.4, 0.1, 0.6)], gain: 0.55, vary: 0.08, reach: 12 },
   power_down: { layers: [t(98, 28, 0.6, 1.3, 0, 'sawtooth'), n('lowpass', 500, 90, 0.4, 0.9)], gain: 0.4, vary: 0, reach: 25 },
+  bell: { layers: [click(2400, 0.35), t(742, 736, 0.4, 2.2, 0, 'triangle'), t(1186, 1178, 0.2, 1.6, 0, 'triangle'), t(2240, 2220, 0.08, 0.8, 0, 'triangle'), t(742, 736, 0.24, 1.8, 0.7, 'triangle')], gain: 0.5, vary: 0.02, reach: 60 },
+  /** Far away and under the ground: nothing sharp is left of it. */ thud: { layers: [t(46, 24, 1.1, 1.6), n('lowpass', 150, 40, 0.9, 2.6), n('lowpass', 240, 60, 0.35, 4.5, 0.5)], gain: 0.8, vary: 0, reach: 99 },
 } satisfies Record<string, SoundDef>;
 export type SoundId = keyof typeof SOUNDS;

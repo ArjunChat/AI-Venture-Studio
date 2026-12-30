@@ -12,11 +12,22 @@ export const DECIDED: Record<DecisionId, { mission: string; about: string; answe
   wounded: { mission: 'm01_silent_valley', about: 'The wounded men', answers: { treated: 'Treated before you moved on', left: 'Left for the column' } },
   report: { mission: 'm01_silent_valley', about: 'Your report', answers: { shared: 'Everything, from the beginning', withheld: 'Only that it is worse than you thought' } },
   recording: { mission: 'm01_silent_valley', about: 'The recording', answers: { officer: 'You told the officer', squad: 'You told the officer that the squad heard it too', nobody: 'You said there was nothing on it' } },
+  camp_view: { mission: 'm02_ghost_signal', about: 'How Kestrel left their camp', answers: { willing: 'On their own feet, for a reason', taken: 'Under pressure', open: 'You left it open' } },
+  sent: { mission: 'm02_ghost_signal', about: 'The recording in the relay hut', answers: { now: 'Sent to Sector at once', held: 'Kept until you could hand it over' } },
+  searchers: { mission: 'm02_ghost_signal', about: 'The men in the ravine', answers: { unseen: 'Read their orders without being noticed', talked: 'Sent home by telephone', seen: 'Noticed, and settled without a fight', fought: 'Taken in a fight', passed: 'Left alone' } },
+  yard: { mission: 'm02_ghost_signal', about: 'The men at the health post', answers: { unseen: 'They never knew you were inside', talked: 'You talked them into leaving', seen: 'They saw you, and nobody fired', fought: 'Taken in a fight', passed: 'Left alone' } },
+  briefing: { mission: 'm02_ghost_signal', about: 'Your report to Lt Col Sanyal', answers: { open: 'Everything you know', guarded: 'Only what you were sure of' } },
+  dar: { mission: 'm02_ghost_signal', about: 'Havildar Yusuf Dar', answers: { called: 'Reported over the radio', clinic: 'Taken down to the health post', sheltered: 'Hidden, with Gonbo\'s people' } },
 };
 /** Things that can be shown to somebody who does not believe you. */
 export const EVIDENCE: Record<string, { title: string; text: string }> = {
   junction_list: { title: 'The list from the junction', text: 'Convoys, head counts and quiet times, typed on the machine that wrote the evacuation letters.' },
   kestrel_recording: { title: 'The message to Kestrel', text: 'The last thing Himshikhar sent, taken from the relay buffer.' },
+  long_tape: { title: 'The whole tape', text: 'Kestrel\'s last transmission with the twelve seconds that Sector\'s copy does not have.' },
+  camp_set: { title: 'Kestrel\'s field radio', text: 'Switched off by its owner, with the hour pencilled on the case.' },
+  search_sheet: { title: 'The search sheet', text: 'An order to find two of your men, typed half an hour after one of them called for help.' },
+  gauge_paper: { title: 'A strip from the drum', text: 'Seven months of a level that only rises, torn off between two readings.' },
+  waybills: { title: 'Waybills from the works shed', text: 'Cement and pipe going up past Kuhasa at night, under a lorry company\'s stamp.' },
 };
 export const EVIDENCE_WORDS: Record<CampaignSave['evidence'][string], string> = { held: 'You have it', copied: 'You have a copy', given: 'Handed over', lost: 'Lost' };
 export const WHEREABOUTS_WORDS: Record<CampaignSave['people'][keyof CampaignSave['people']], string | null> = { with_us: null, elsewhere: 'Not with the squad', hurt: 'Hurt, and being looked after', held: 'Being held', lost: 'Lost' };

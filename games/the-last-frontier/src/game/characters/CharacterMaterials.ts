@@ -8,6 +8,7 @@ const UNIFORM: Record<string, { camo?: string; tint: number; web: number; wool: 
   arid: { camo: 'camo_arid', tint: 0xffffff, web: 0x8d7a57, wool: 0x86724f }, slate: { camo: 'camo_slate', tint: 0xffffff, web: 0x4b5152, wool: 0x474d52 },
   night: { tint: 0x33383d, web: 0x24282b, wool: 0x272b2f },
   olive: { tint: 0x5e6040, web: 0x5f5a3f, wool: 0x4a4f36 }, homespun: { tint: 0x8a7a63, web: 0x4a3b2c, wool: 0x6b4038 },
+  maroon: { tint: 0x5c3134, web: 0x3d2a26, wool: 0x8a6236 }, umber: { tint: 0x64503c, web: 0x3b2f25, wool: 0x4e5a52 }, sickroom: { tint: 0x8d8f86, web: 0x5a5a50, wool: 0xd2ccbc },
 };
 const BOOTS: Record<string, number> = { brown: 0x5a3b26, black: 0x26231f, tan: 0x9a774d };
 /** The part UVs follow the glTF convention (v grows downwards). */

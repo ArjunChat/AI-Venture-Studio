@@ -10,11 +10,12 @@ import type { NarrativeManager } from '../narrative/NarrativeManager';
 import type { NPCMotion } from '../npcs/Patrol';
 import type { PlayerController } from '../player/PlayerController';
 import { SquadMember, type SquadSave } from '../squad/Squad';
+import type { LivingState } from '../story/StoryDirector';
 import type { MissionManager } from './MissionManager';
 import { squadAfter, type EncounterDef, type MissionPackage, type Outcome } from './MissionPackage';
 
 export interface CombatSave { loadout: LoadoutSave; squad: SquadSave | null; enemies: EnemySave; optional: string[]; plates: string[] }
-export interface DirectorDeps { pkg: MissionPackage; combat: CombatSystem; mission: MissionManager; narrative: NarrativeManager; people: ReadonlyMap<string, NPCMotion>; interaction: InteractionManager; player: PlayerController; groundAt(x: number, z: number): number }
+export interface DirectorDeps { pkg: MissionPackage; combat: CombatSystem; mission: MissionManager; narrative: NarrativeManager; people: ReadonlyMap<string, NPCMotion>; interaction: InteractionManager; player: PlayerController; groundAt(x: number, z: number): number; story(): LivingState }
 
 /** Places a mission's encounters into the general combat system: the range, the squad joining, and each group of opponents with its outcomes. */
 export class EncounterDirector {
@@ -28,8 +29,8 @@ export class EncounterDirector {
   get flags() { return this.d.narrative.flags; }
   private get all() { return this.d.pkg.encounters; }
   private of(enemy: string) { return this.all.find((e) => e.crew.some((c) => c.id === enemy)); }
-  /** Whether something happened at an encounter: noticed, seen, fought, power_off. */ was(e: EncounterDef, what: 'noticed' | 'seen' | 'fought' | 'power_off') { return this.flags.has(`${e.id}_${what}`); }
-  outcomeOf(e: EncounterDef): Outcome | null { return this.d.mission.optionalState(e.id) !== 'done' ? null : this.was(e, 'fought') ? 'fought' : this.was(e, 'seen') ? 'seen' : 'unseen'; }
+  /** Whether something happened at an encounter: noticed, seen, fought, talked, power_off. */ was(e: EncounterDef, what: 'noticed' | 'seen' | 'fought' | 'talked' | 'power_off') { return this.flags.has(`${e.id}_${what}`); }
+  outcomeOf(e: EncounterDef): Outcome | null { return this.d.mission.optionalState(e.id) !== 'done' ? null : this.was(e, 'fought') ? 'fought' : this.was(e, 'talked') ? 'talked' : this.was(e, 'seen') ? 'seen' : 'unseen'; }
   /** How the first encounter that is over ended. */ get outcome(): Outcome | null { for (const e of this.all) { const o = this.outcomeOf(e); if (o) return o; } return null; }
   get platesHit() { return this.hit.size; }
   private bark(speaker: string, text: string) { this.d.combat.emit({ type: 'bark', speaker, text }); }
@@ -42,18 +43,28 @@ export class EncounterDirector {
     }
     c.setDifficulty(c.difficulty);
   }
+  /** How long the player has been standing next to a companion. Where it is narrow they shift about without end, and can be spoken to all the same. */ private beside = 0;
   /** Runs after everything else in a step, so it sees this step's events. */
   update(dt: number) {
     const { combat: c, mission: m, player: p } = this.d, order = squadAfter(this.d.pkg); this.checkpoint = false;
     if (!c.squad.active && (m.index > order || m.finished)) { this.join(); this.bark(c.squad.members[1].name, this.d.pkg.squad.bark); }
     for (const e of this.all) {
-      if (m.optionalState(e.id) !== 'open') continue; if (!c.enemies.get(e.crew[0].id)) c.enemies.spawn(e.crew, e.exit);
-      if (Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < e.notice && !this.was(e, 'noticed')) { this.flags.add(`${e.id}_noticed`); this.checkpoint = true; const s = c.squad.members.find((x) => !x.down); if (s) this.bark(s.name, e.brief[s.who]); c.emit({ type: 'notice', kind: 'info', title: 'Your choice', text: e.hint }); }
+      const state = m.optionalState(e.id); if (state === 'hidden') continue; this.place(e); if (state !== 'open') continue;
+      if (Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < e.notice && !this.was(e, 'noticed')) { this.flags.add(`${e.id}_noticed`); this.checkpoint = true; const s = c.squad.members.find((x) => !x.down); if (s) this.bark(s.name, e.brief[s.who as CharacterId]); c.emit({ type: 'notice', kind: 'info', title: 'Your choice', text: e.hint }); }
     }
     for (const e of [...c.events]) this.on(e);
     this.calm = c.contact ? 0 : this.calm + dt; if (this.saidDown && this.calm > 5) { const { downed } = this.saidDown; this.saidDown = null; const s = c.squad.members.find((x) => !x.down); if (s) this.bark(s.name, downed); }
-    for (const s of c.squad.members) { const t = this.revive.get(s.id)!, n = this.d.people.get(s.id)!; t.disabled = !s.down; t.label = s.name; t.x = s.pos.x; t.y = s.pos.y; t.z = s.pos.z; n.target.disabled = s.down || c.contact || s.speed > 0.3 || s.order !== 'follow'; if (s.down && this.calm > 10 && s.waiting > 12) this.raise(s.id); }
+    this.beside = p.move.horizontalSpeed < 0.3 && c.squad.members.some((s) => Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z) < 1.9) ? this.beside + dt : 0;
+    for (const s of c.squad.members) { const t = this.revive.get(s.id)!, n = this.d.people.get(s.id)!; t.disabled = !s.down; t.label = s.name; t.x = s.pos.x; t.y = s.pos.y; t.z = s.pos.z; n.target.disabled = s.down || c.contact || (s.speed > 0.3 && this.beside < 1.5) || s.order !== 'follow'; if (s.down && this.calm > 10 && s.waiting > 12) this.raise(s.id); }
   }
+  private readonly placed = new Set<string>(); private saved: EnemySave = {};
+  /** Puts a group where it belongs, once. */
+  private place(e: EncounterDef) { if (this.placed.has(e.id)) return; this.placed.add(e.id); this.d.combat.enemies.spawn(e.who?.(this.d.story()) ?? e.crew, e.exit, this.saved, e.id); }
+  private crewOf(id: string) { const e = this.all.find((x) => x.id === id); return e ? e.crew.flatMap((d) => this.d.combat.enemies.get(d.id) ?? []) : []; }
+  /** The people of an encounter have been talked into going home, or have been sent away by somebody else. */
+  settle(id: string, talked: boolean) { const e = this.all.find((x) => x.id === id); if (!e || this.d.mission.optionalState(id) !== 'open') return; if (talked) this.flags.add(`${id}_talked`); for (const c of this.crewOf(id)) c.withdraw(); this.d.mission.finishOptional(id); }
+  /** They stop and listen while the player speaks to them. */
+  parley(id: string, on: boolean) { const p = this.d.player.pos; for (const c of this.crewOf(id)) c.parley(on, p); }
   raise(id: string, by: string | null = null) { if (this.d.combat.health.revive(id, by ? 0.45 : 0.3, by)) this.d.combat.squad.get(id)?.say('up'); }
   private on(e: CombatEvent) {
     const { mission: m, pkg: { range } } = this.d;
@@ -69,7 +80,7 @@ export class EncounterDirector {
     if (target.startsWith('revive_')) { this.raise(target.slice(7), 'player'); return 'done'; }
     const lamp = this.all.find((e) => e.power?.object === target); return lamp && this.cutPower(lamp) ? 'done' : null;
   }
-  private cutPower(e: EncounterDef) { if (this.was(e, 'power_off')) return false; this.flags.add(`${e.id}_power_off`); const t = this.d.interaction.get(e.power!.object)!; this.d.combat.noise({ at: { x: t.x, y: t.y, z: t.z }, radius: 60, kind: 'power', by: 'player' }); return true; }
+  private cutPower(e: EncounterDef) { if (this.was(e, 'power_off') && !e.power!.sound) return false; this.flags.add(`${e.id}_power_off`); const t = this.d.interaction.get(e.power!.object)!; this.d.combat.noise({ at: { x: t.x, y: t.y, z: t.z }, radius: e.power!.sound ? 150 : 60, kind: 'power', by: 'player' }); return true; }
   /** A companion carries out an errand. */
   delegated(target: string, by: string) {
     const m = this.d.combat.squad.get(by)!; const lamp = this.all.find((e) => e.power?.object === target); if (lamp) { this.cutPower(lamp); return; }
@@ -89,7 +100,7 @@ export class EncounterDirector {
   restore(s: CombatSave | undefined) {
     const { combat: c, mission: m } = this.d; if (!s) return;
     for (const o of s.optional) m.optionalDone.add(o); for (const p of s.plates) this.hit.add(p); m.plates = this.hit.size; c.arsenal.restore(s.loadout); if (s.squad) { this.join(s.squad); if (s.squad.order === 'hold') c.squad.command('hold'); }
-    for (const e of this.all) if (m.optionalState(e.id) !== 'hidden') c.enemies.spawn(e.crew, e.exit, s.enemies);
+    this.saved = s.enemies; for (const e of this.all) if (!e.who && m.optionalState(e.id) !== 'hidden') this.place(e); // who came can depend on the story, which is read later
   }
-  /** How each encounter that is over ended, in words. */ summary() { return this.all.flatMap((e) => { const o = this.outcomeOf(e); return o ? [{ id: e.id, ...e.outcomes[o] }] : []; }); }
+  /** How each encounter that is over ended, in words. */ summary() { return this.all.flatMap((e) => { const o = this.outcomeOf(e); const words = o && (e.outcomes[o] ?? e.outcomes.unseen); return words ? [{ id: e.id, ...words }] : []; }); }
 }

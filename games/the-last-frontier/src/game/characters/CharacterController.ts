@@ -18,6 +18,7 @@ export class CharacterController {
   readonly root = new THREE.Group(); readonly animation: AnimationController; readonly face: FaceController;
   /** Surface used for foot placement; null keeps the captured feet. */
   ground: GroundFn | null = null;
+  /** Sits up in bed, with the place where the hips rest at the origin. */ seated = false;
   private hidden = false; private skip = 0; private owed = 0;
   /** Incapacitated people sink and come to rest on one side. */ down = false; private sunk = 0; private readonly tilt = new THREE.Group(); /** Side they fall to. */ fallTo = 1;
 
@@ -48,7 +49,18 @@ export class CharacterController {
   update(i: MotionInput, dt: number) {
     if (dt <= 0) return;
     this.owed += dt; if (this.skip > 0 && this.owed < (this.skip + 1) / 60) return; // distant people animate less often
-    const t = this.owed; this.owed = 0; if (this.down || this.sunk > 0) { this.sink(t); if (this.sunk > 0.02) i = { state: this.sunk < 0.45 ? 'crouch' : 'idle', speed: 0 }; } this.animation.update(i, t, this.hidden || this.sunk > 0.3 ? null : this.ground); if (this.sunk > 0.3) this.slacken(smoothstep(0.35, 1, this.sunk)); if (this.model.level === 0 && !this.hidden) this.face.update(t);
+    const t = this.owed; this.owed = 0; if (this.down || this.sunk > 0) { this.sink(t); if (this.sunk > 0.02) i = { state: this.sunk < 0.45 ? 'crouch' : 'idle', speed: 0 }; } this.animation.update(i, t, this.hidden || this.seated || this.sunk > 0.3 ? null : this.ground); if (this.seated) this.settleBack(); if (this.sunk > 0.3) this.slacken(smoothstep(0.35, 1, this.sunk)); if (this.model.level === 0 && !this.hidden) this.face.update(t);
+  }
+  /** Leaning against the head of a bed: back at an angle, legs out under the blanket, hands in the lap. Nobody was captured sitting, so the standing pose is folded in code. */
+  private settleBack() {
+    const lean = 0.52, hips = this.model.bones.get('b_Hips') ?? this.model.bones.get('b_Pelvis')!; this.tilt.position.set(0, 0, 0); this.tilt.rotation.set(lean, 0, 0); this.root.updateWorldMatrix(true, true);
+    const p = this.root.worldToLocal(hips.getWorldPosition(new THREE.Vector3())); this.tilt.position.set(-p.x, -p.y + 0.1, -p.z);
+    this.bend(1, (by, side) => { by('b_LThigh', side, 1.98); by('b_RThigh', side, 1.88); by('b_LCalf', side, -0.12); by('b_RCalf', side, -0.3); by('b_Spine', side, 0.1); by('b_Neck', side, -0.22); by('b_LUpperArm', side, 0.62); by('b_RUpperArm', side, 0.5); by('b_LForearm', side, 0.62); by('b_RForearm', side, 0.8); });
+  }
+  /** Turns bones about the body's own sides and front, on top of the pose they have. */
+  private bend(k: number, pose: (by: (n: string, axis: THREE.Vector3, a: number) => void, side: THREE.Vector3, front: THREE.Vector3) => void) {
+    const B = this.model.bones; this.root.updateWorldMatrix(true, true); const side = new THREE.Vector3(1, 0, 0).transformDirection(this.tilt.matrixWorld), front = new THREE.Vector3(0, 0, 1).transformDirection(this.tilt.matrixWorld);
+    pose((n, axis, a) => { const b = B.get(n); if (!b) return; b.parent!.updateWorldMatrix(true, false); const w = b.parent!.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.premultiply(w.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(axis, a * k)).multiply(w)); }, side, front);
   }
   /** There is no fall in the motion library, so the captured crouch is laid down in code: knees first, then over onto the shoulder. */
   private sink(dt: number) {
@@ -57,9 +69,8 @@ export class CharacterController {
   }
   /** Bends the resting body the way somebody lies on their side: knees drawn up, back rounded, arms loose in front. */
   private slacken(k: number) {
-    const B = this.model.bones; this.root.updateWorldMatrix(true, true); const side = new THREE.Vector3(1, 0, 0).transformDirection(this.tilt.matrixWorld), front = new THREE.Vector3(0, 0, 1).transformDirection(this.tilt.matrixWorld), by = (n: string, axis: THREE.Vector3, a: number) => { const b = B.get(n); if (!b) return; b.parent!.updateWorldMatrix(true, false); const w = b.parent!.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.premultiply(w.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(axis, a * k)).multiply(w)); };
-    by('b_Spine', side, -0.18); by('b_Spine1', side, -0.16); by('b_Neck', side, -0.2); by('b_Neck', front, -this.fallTo * 0.2); by('b_LThigh', side, 0.62); by('b_LCalf', side, -1.05); by('b_RThigh', side, 0.36); by('b_RCalf', side, -0.7); by('b_LUpperArm', side, 0.75); by('b_RUpperArm', side, 0.6); by('b_LForearm', side, 0.5); by('b_RForearm', side, 0.7);
-    const up = this.fallTo > 0 ? 'L' : 'R'; by(`b_${up}Thigh`, front, this.fallTo * 0.2); by(`b_${up}UpperArm`, front, this.fallTo * 0.55); // the upper limbs sink towards the ground
+    this.bend(k, (by, side, front) => { by('b_Spine', side, -0.18); by('b_Spine1', side, -0.16); by('b_Neck', side, -0.2); by('b_Neck', front, -this.fallTo * 0.2); by('b_LThigh', side, 0.62); by('b_LCalf', side, -1.05); by('b_RThigh', side, 0.36); by('b_RCalf', side, -0.7); by('b_LUpperArm', side, 0.75); by('b_RUpperArm', side, 0.6); by('b_LForearm', side, 0.5); by('b_RForearm', side, 0.7);
+    const up = this.fallTo > 0 ? 'L' : 'R'; by(`b_${up}Thigh`, front, this.fallTo * 0.2); by(`b_${up}UpperArm`, front, this.fallTo * 0.55); }); // the upper limbs sink towards the ground
   }
   get fallen() { return this.sunk; }
   locomotion(state: MoveState, speed: number, dt: number) { this.update({ state, speed }, dt); }

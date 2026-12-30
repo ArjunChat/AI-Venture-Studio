@@ -1,5 +1,6 @@
 import type { CharacterId } from '../../game/characters/CharacterData';
 import type { Direction } from '../../game/narrative/DialoguePerformance';
+import type { LivingState } from '../../game/story/StoryDirector';
 import type { DecisionId } from '../../game/story/WorldState';
 import type { IntelId } from '../story/intel';
 import type { PersonId, StoryEventId } from '../story/people';
@@ -8,11 +9,12 @@ import type { PersonId, StoryEventId } from '../story/people';
 export interface StoryEffect {
   /** Marks a conversation as had. */ topic?: string; intel?: IntelId | IntelId[]; event?: StoryEventId; decide?: { [K in DecisionId]?: string };
   /** Direct changes in trust and between two people, for taking sides. */ trust?: Partial<Record<PersonId, number>>; bond?: [PersonId, PersonId, number]; /** Everything found so far is handed to the duty officer. */ report?: boolean;
+  /** Speaks to the people of an encounter: they stop and listen, are persuaded to go, or are not. */ parley?: [encounter: string, how: 'listen' | 'agree' | 'refuse'];
 }
 /** `emotion`, `gesture` and the reactions direct the performance; lines without them play neutral. */
 export interface DialogueLine extends Direction { speaker: string; text: string; choices?: DialogueChoice[]; effect?: StoryEffect }
 export interface DialogueChoice { label: string; flag?: string; reply: DialogueLine[]; effect?: StoryEffect }
-export interface DialogueContext { player: CharacterId; playerName: string; officerName: string; squadName: string; fourthName?: string; fourth?: CharacterId; objective: string | null; flags: ReadonlySet<string> }
+export interface DialogueContext { player: CharacterId; playerName: string; officerName: string; squadName: string; fourthName?: string; fourth?: CharacterId; objective: string | null; flags: ReadonlySet<string>; /** What is known, done and decided. */ story?: LivingState; /** Somebody by the part they play, for who is within earshot. */ squad?: CharacterId; officer?: CharacterId }
 
 const by = <T,>(ctx: DialogueContext, map: Partial<Record<CharacterId, T>>, fallback: T) => map[ctx.player] ?? fallback;
 const note = (text: string): DialogueLine => ({ speaker: 'Observation', text });

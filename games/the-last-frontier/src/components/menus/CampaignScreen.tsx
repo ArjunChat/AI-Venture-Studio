@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { engine } from '../../app/engineRef';
 import { CAMPAIGN, CAMPAIGN_LENGTH } from '../../data/campaign/missions';
-import { nextMission } from '../../game/campaign/progress';
+import { factsOf, nextMission } from '../../game/campaign/progress';
 import { recordOf, type CampaignRecord } from '../../game/campaign/record';
 import { displayName, getCharacter } from '../../game/characters/CharacterData';
 import { finishedSave } from '../../game/core/Simulation';
@@ -45,11 +45,11 @@ function Mission({ pkg, save, at, replay, other, result }: { pkg: MissionPackage
   const again = () => void engine().replay(def.id);
   return <div>
     <h2 className="font-display text-4xl font-semibold leading-none">{def.title}</h2>
-    {!save ? <p className="mt-4 max-w-2xl text-lg leading-relaxed">{def.opening[0]}</p> : finished ? <div className="mt-4 max-w-2xl space-y-3 text-lg leading-relaxed">{def.debrief.map((l) => <p key={l}>{l}</p>)}</div> : here ? <div className="mt-4 border-l-2 border-brass pl-4"><p className="font-display text-2xl font-medium">{def.objectives[save.mission.index].title}</p><p className="text-ash">{def.objectives[save.mission.index].hint}</p></div> : <p className="mt-4 text-ash">You have not reached this mission.</p>}
+    {!save ? <p className="mt-4 max-w-2xl text-lg leading-relaxed">{def.opening[0]}</p> : finished ? <div className="mt-4 max-w-2xl space-y-3 text-lg leading-relaxed">{[...def.debrief, ...(pkg.epilogue?.(factsOf(save.world)) ?? [])].map((l) => <p key={l}>{l}</p>)}</div> : here ? <div className="mt-4 border-l-2 border-brass pl-4"><p className="font-display text-2xl font-medium">{def.objectives[save.mission.index].title}</p><p className="text-ash">{def.objectives[save.mission.index].hint}</p></div> : <p className="mt-4 text-ash">You have not reached this mission.</p>}
     {made.length > 0 && <dl data-testid="made" className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">{made.map((d) => <div key={d.id} className="border-l-2 border-bone/25 pl-3"><dt className="text-sm text-ash">{d.title}</dt><dd className="leading-snug">{d.text}</dd></div>)}</dl>}
     <div className="mt-6 max-w-md">
       {!save && <MenuButton autoFocus onClick={() => useGame.setState({ screen: 'characters', startAfterSelect: true })}>Begin the campaign</MenuButton>}
-      {save && here && !following && <MenuButton autoFocus onClick={() => void engine().start(save.characterId, save)} note={finished ? 'Explore freely' : undefined}>Continue campaign</MenuButton>}
+      {save && here && <MenuButton autoFocus={!following} onClick={() => void engine().start(save.characterId, save)} note={finished ? 'Explore freely' : undefined}>Continue campaign</MenuButton>}
       {following && <MenuButton autoFocus onClick={() => void engine().advance()} note={following.def.title}>Go on to the next mission</MenuButton>}
     </div>
     {finished && !following && here && <p className="mt-2 max-w-xl text-ash">The next mission is not in this version yet. Everything you decided and found is kept for it.</p>}

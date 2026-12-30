@@ -37,7 +37,7 @@ export function parseSave(old: unknown): SaveGame | null {
     ...(raw.replay === true ? { replay: true as const } : {}), ...(combat ? { combat } : {}), ...(world ? { world } : {}), ...(strings(raw.doors) ? { doors: raw.doors } : {}), version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
     customization: sanitizeOutfit(raw.characterId, raw.customization),
     player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, health: Math.max(1, p.health), stamina: p.stamina } /* saves from before 0.4 also name a camera, which no longer means anything */,
-    mission: { missionId: m.missionId, index: Math.min(Math.floor(m.index), pkg.def.objectives.length - 1), finished: m.finished }, campaign: parseCampaign(raw.campaign, { missionId: m.missionId, finished: m.finished }, raw.playSeconds),
+    mission: { missionId: m.missionId, index: Math.min(Math.floor(m.index), pkg.def.objectives.length - 1), finished: m.finished, ...(strings(m.examined) && m.examined.length ? { examined: m.examined.slice(0, 200) } : {}) }, campaign: parseCampaign(raw.campaign, { missionId: m.missionId, finished: m.finished }, raw.playSeconds),
     discovered: raw.discovered.filter((d): d is LocationId => pkg.level.locations.some((l) => l.id === d)), flags: raw.flags,
   };
 }

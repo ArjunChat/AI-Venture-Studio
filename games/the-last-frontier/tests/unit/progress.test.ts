@@ -12,16 +12,16 @@ import { SECOND } from './secondMission';
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../fixtures/${f}`, import.meta.url), 'utf8')) as Record<string, SaveGame>;
 const NOW = read('saves-0.5.0.json'), OLD = read('old-saves.json'), done = Object.entries({ ...NOW, ...OLD }).filter(([, s]) => s.mission.finished), M1 = 'm01_silent_valley';
-let sim: Simulation | null = null, remove = () => {}; beforeEach(() => { remove = addMission(SECOND); }); afterEach(() => { sim?.dispose(); sim = null; remove(); });
+let sim: Simulation | null = null, remove = () => {}; beforeEach(() => { remove = addMission(SECOND, M1); }); afterEach(() => { sim?.dispose(); sim = null; remove(); });
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe('the next mission', () => {
-  it('follows in order and ends with what is built', () => { expect(nextMission(M1)).toBe(SECOND); expect(nextMission('test_mission')).toBeNull(); expect(nextMission('nowhere')).toBeNull(); remove(); expect(nextMission(M1), 'only Mission 01 is part of this version').toBeNull(); expect(CAMPAIGN).toHaveLength(1); expect(CAMPAIGN_LENGTH).toBe(6); remove = () => {}; });
+  it('follows in order and ends with what is built', () => { expect(nextMission(M1)).toBe(SECOND); expect(nextMission('test_mission')?.def.id).toBe('m02_ghost_signal'); expect(nextMission('nowhere')).toBeNull(); remove(); expect(nextMission(M1)?.def.id).toBe('m02_ghost_signal'); expect(nextMission('m02_ghost_signal'), 'Missions 01 and 02 are part of this version').toBeNull(); expect(CAMPAIGN).toHaveLength(2); expect(CAMPAIGN_LENGTH).toBe(6); remove = () => {}; });
   it.each(done.map(([n]) => n))('begins from %s with every fact and none of the old place', async (name) => {
     const old = await finishedSave(parseSave({ ...NOW, ...OLD }[name])!), before = json(old), s = advance(old, SECOND, 5); expect(json(old), 'the finished save is not touched').toEqual(before);
     expect(parseSave(json(s)), 'it is a sound save').toEqual(json(s)); expect(s.mission).toEqual({ missionId: 'test_mission', index: 0, finished: false }); expect(s.campaign.mission).toBe('test_mission'); expect(s.campaign.completed).toEqual(old.campaign.completed); expect(s.campaign.completed.map((c) => c.id)).toEqual([M1]); expect(s.campaign.evidence.kestrel_recording).toBeDefined();
     for (const k of ['events', 'intel', 'topics', 'decisions', 'places', 'outcomes', 'status', 'talks', 'bonds'] as const) expect(s.world![k], k).toEqual(old.world![k]);
-    for (const p of PEOPLE) { const a = old.world!.minds[p], b = s.world!.minds[p]; expect(b.memories).toEqual(a.memories); expect(band(b.trust), `${p} does not change their mind overnight`).toBe(band(a.trust)); expect(b.mood).toBe('neutral'); }
+    for (const p of PEOPLE.filter((p) => old.world!.minds[p])) { const a = old.world!.minds[p], b = s.world!.minds[p]; expect(b.memories).toEqual(a.memories); expect(band(b.trust), `${p} does not change their mind overnight`).toBe(band(a.trust)); expect(b.mood).toBe('neutral'); }
     expect([s.playSeconds, s.characterId, s.customization]).toEqual([old.playSeconds, old.characterId, old.customization]); expect(s.discovered).toEqual([]); expect(s.doors).toBeUndefined(); expect(s.combat!.enemies).toEqual({});
     sim = await Simulation.create(s.characterId, {}, s); run(sim, 0.3); expect(sim.pkg).toBe(SECOND); expect(sim.player.pos.y, 'on the ground of the new level').toBeCloseTo(50, 0); expect(sim.player.health).toBe(100); expect(sim.campaign.finished(M1)).toBe(true); expect([...sim.story.world.intel]).toEqual(old.world!.intel); expect(Object.fromEntries(sim.story.world.decisions)).toEqual(old.world!.decisions); expect(sim.combat.squad.active).toBe(true);
   });

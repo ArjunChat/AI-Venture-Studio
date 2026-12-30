@@ -12,18 +12,18 @@ export type EnemySave = Record<string, 'down' | 'gone'>;
 
 /** All opponents in the valley: when they look, what they share and who may shoot. */
 export class EnemyForce {
-  readonly list: EnemyBrain[] = []; private tick = 0; private readonly shooters = new Set<EnemyBrain>(); private readonly due: number[] = []; private stepIn = 0; private quiet = 99;
+  readonly list: EnemyBrain[] = []; /** Who belongs together. Nobody knows of people in another place. */ private readonly groups = new Map<string, EnemyBrain[]>(); private tick = 0; private readonly shooters = new Set<EnemyBrain>(); private readonly due: number[] = []; private stepIn = 0; private quiet = 99;
   readonly world: EnemyWorld; private rules: Difficulty;
   constructor(base: Omit<EnemyWorld, 'raise' | 'claim' | 'release' | 'comrades'>, private readonly health: HealthSystem, private readonly emit: (e: CombatEvent) => void) {
     this.rules = base.rules; const self = this as EnemyForce;
     this.world = Object.assign(Object.create(base) as EnemyWorld, {
-      raise: (by: EnemyBrain, p: Vec3) => { let n = 0; for (const e of this.list) if (e !== by && e.active) { e.told(p); n++; } this.emit({ type: 'alarm', by: by.id, reached: n }); },
+      raise: (by: EnemyBrain, p: Vec3) => { let n = 0; for (const e of this.list) if (e !== by && e.active && e.group === by.group) { e.told(p); n++; } this.emit({ type: 'alarm', by: by.id, reached: n }); },
       claim: (e: EnemyBrain) => { if (this.shooters.has(e)) return true; if (this.shooters.size >= self.rules.attackers) return false; this.shooters.add(e); return true; },
-      release: (e: EnemyBrain) => { this.shooters.delete(e); }, comrades: () => this.list,
+      release: (e: EnemyBrain) => { this.shooters.delete(e); }, comrades: (of: EnemyBrain) => this.groups.get(of.group)!,
     });
   }
-  /** Those who give up make for `exit`. */ spawn(defs: readonly EnemyDef[], exit: Point, saved: EnemySave = {}) { for (const d of defs) { if (this.list.some((e) => e.id === d.id)) continue; const e = new EnemyBrain(d, exit, this.world, this.health.add(d.id, this.world.rules.enemyHealth)); if (saved[d.id]) e.settleAs(saved[d.id]); this.list.push(e); this.due.push(0); } }
-  clear() { for (const e of this.list) this.health.remove(e.id); this.list.length = 0; this.due.length = 0; this.shooters.clear(); }
+  /** Those who give up make for `exit`. */ spawn(defs: readonly EnemyDef[], exit: Point, saved: EnemySave = {}, group = '') { for (const d of defs) { if (this.list.some((e) => e.id === d.id)) continue; const e = new EnemyBrain(d, exit, this.world, this.health.add(d.id, this.world.rules.enemyHealth), group); const mates = this.groups.get(group); if (mates) mates.push(e); else this.groups.set(group, [e]); if (saved[d.id]) e.settleAs(saved[d.id]); this.list.push(e); this.due.push(0); } }
+  clear() { for (const e of this.list) this.health.remove(e.id); this.list.length = 0; this.groups.clear(); this.due.length = 0; this.shooters.clear(); }
   get(id: string) { return this.list.find((e) => e.id === id); }
   get active() { return this.list.filter((e) => e.active); }
   /** Somebody is fighting right now, or was a moment ago. */ get contact() { return this.quiet < 4 && this.list.some((e) => e.active) && this.list.length > 0; }

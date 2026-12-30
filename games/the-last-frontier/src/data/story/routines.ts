@@ -1,7 +1,8 @@
 import type { ClipName } from '../../game/characters/motion';
+import type { LivingState } from '../../game/story/StoryDirector';
 
 /** A designated place and what somebody does there. `yaw` follows the player convention: 0 faces north. */
-export interface Station { place: string; x: number; z: number; yaw: number; /** Seconds spent here. */ wait: number; habits?: ClipName[]; /** Seconds they are willing to wait here for somebody to turn up. */ hope?: number; /** Only once the task force has been briefed, or only before. */ when?: 'before' | 'after' }
+export interface Station { place: string; x: number; z: number; yaw: number; /** Seconds spent here. */ wait: number; habits?: ClipName[]; /** Seconds they are willing to wait here for somebody to turn up. */ hope?: number; /** Only once the task force has been briefed, or only before, or what the story has to be like. */ when?: 'before' | 'after' | ((s: LivingState) => boolean) }
 export interface Routine {
   /** The first station is the post, where the mission expects this person. */ stations: Station[];
   /** What they do when shots are fired in the valley. */ danger: { x: number; z: number; yaw: number; low: boolean; /** Seconds until they react, and metres per second. */ react: number; speed: number };

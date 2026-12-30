@@ -6,10 +6,10 @@ import { DialoguePerformance, REACTION, TALK_CLIP, type PerformanceEvents } from
 /** Directs a conversation seen through the player's eyes: how the other person speaks with face and hands, and how they take what the player says. */
 export class ConversationStage {
   performance: DialoguePerformance | null = null; private speaker: CharacterController | null = null; private listening = false;
-  constructor(private readonly npc: CharacterController | null, private readonly npcName: string, private readonly events: PerformanceEvents = {}) {}
+  constructor(private readonly npc: CharacterController | null, /** What the other person is called, before and after they have said their name. */ private readonly names: readonly string[], private readonly events: PerformanceEvents = {}) {}
   line(l: DialogueLine) {
     this.speaker?.face.speak({}); this.performance = null;
-    this.speaker = l.speaker === this.npcName ? this.npc : null; this.listening = !this.speaker;
+    this.speaker = this.names.includes(l.speaker) ? this.npc : null; this.listening = !this.speaker;
     const e = l.emotion ?? 'neutral', reaction = l.reaction ?? REACTION[e];
     this.performance = new DialoguePerformance(l.text, l, VOICE[l.text] ?? null, { ...this.events, onEmotion: (x, s) => { this.speaker?.face.set(x, s); this.events.onEmotion?.(x, s); } });
     if (this.speaker) { this.speaker.face.set(e, l.strength ?? 1); const g = l.gesture ?? TALK_CLIP[e]; if (g.startsWith('talk')) this.speaker.stand(g); else { this.speaker.stand('talk'); this.speaker.animation.gesture(g); } }

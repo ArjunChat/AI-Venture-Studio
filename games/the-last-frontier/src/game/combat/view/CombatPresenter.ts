@@ -30,29 +30,29 @@ let hurtId = 1;
 
 /** Turns the combat rules into pictures and sound: weapons in hands, enemies, effects, cues and the numbers on the HUD. It reads the simulation and never changes it. */
 export class CombatPresenter {
-  /** Weapons in the player's shadow. */ private readonly shadow: ArmedBody; private readonly squad = new Map<string, ArmedBody>(); private readonly foes: Foe[] = []; private loading = false; private disposed = false; private readonly fx: CombatEffects; private stow = 0; private primary = '';
+  /** Weapons in the player's shadow. */ private readonly shadow: ArmedBody; private readonly squad = new Map<string, ArmedBody>(); private readonly foes: Foe[] = []; private readonly asked = new Set<string>(); private disposed = false; private readonly fx: CombatEffects; private stow = 0; private primary = '';
   private readonly plates: { id: string; mesh: THREE.Mesh; swing: number; v: number }[] = []; private readonly spare = new Map<string, WeaponModel>(); private readonly ring: THREE.Mesh; private ringLeft = 0;
   private readonly seen = new Map<string, { x: number; z: number; now: boolean }>(); private lookIn = 0; private readonly seenAs: ViewState = { ...STILL }; private readonly state: ArmedState = { weapon: null, raised: 0, aim: 0, dir: new THREE.Vector3(), reload: 0, dry: false, empty: false, sprint: 0, flinch: 0 }; private worry = 0; private lookX = 0; private lookY = 0; private hurtShake = 0;
   private constructor(private readonly d: PresenterDeps, readonly hands: ViewModel) {
     this.shadow = new ArmedBody(d.body, true); this.shadow.setGhost(true); this.fx = new CombatEffects(d.soft, d.glow, (at) => sounds.play('case_drop', at)); d.scene.add(this.fx.group, hands.holder);
     const steel = new THREE.MeshStandardMaterial({ color: 0xc9c2ae, roughness: 0.6, metalness: 0.35 }); for (const p of d.sim.combat.plates) { const g = new THREE.CylinderGeometry(p.radius, p.radius, 0.018, 28); g.rotateZ(Math.PI / 2); g.translate(0, -p.radius, 0); const m = new THREE.Mesh(g, steel); m.position.set(p.x, p.y + p.radius, p.z); m.castShadow = m.receiveShadow = true; this.fx.group.add(m); this.plates.push({ id: p.id, mesh: m, swing: 0, v: 0 }); }
-    const T = d.sim.terrain; for (const [id, x] of [['rifle', 11.3], ['marksman', 11.95]] as const) { const w = new WeaponModel(id, true); w.root.position.set(x, T.heightAt(11.6, 65.4) + 0.5, 65.44); w.root.rotation.set(1.42, 0, 0); this.fx.group.add(w.root); this.spare.set(id, w); }
+    const T = d.sim.terrain; for (const [id, x, up, z] of d.sim.pkg.spares ?? []) { const w = new WeaponModel(id, true); w.root.position.set(x, T.heightAt(x, z) + up, z); w.root.rotation.set(1.42, 0, 0); this.fx.group.add(w.root); this.spare.set(id, w); }
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xdca04c, transparent: true, depthWrite: false, opacity: 0 })); this.ring.visible = false; this.fx.group.add(this.ring);
   }
   static async create(d: PresenterDeps, model: string) { const p = new CombatPresenter(d, await ViewModel.load(model, d.sim.outfit, d.detail)); useCombat.setState(EMPTY_COMBAT); await p.populate(); return p; }
 
-  /** Loads the opponents once the rules have placed them. The models are shared with people already in the valley, so this is quick. */
+  /** Loads the opponents once the rules have placed them, one group after another. The models are shared with people already in the valley, so this is quick. */
   private async populate() {
-    const { enemies } = this.d.sim.combat; if (this.loading || this.foes.length || !enemies.list.length) return; this.loading = true;
-    const made = await Promise.all(enemies.list.filter((e) => e.state !== 'gone').map(async (brain) => { const look = CREW_LOOKS[brain.id], body = await CharacterController.load(look.model, 'm', look.outfit, { detail: this.d.detail }); body.model.scene.traverse((o) => { if (o.name === 'patch') o.scale.setScalar(0.0001); }); body.ground = this.d.sim.surfaceAt; const arms = new ArmedBody(body, true); arms.carry([brain.gun.def.id]); return { brain, body, arms, yaw: brain.yaw, unwrap: wrapFace(body.model, look.wrap) }; }));
+    const fresh = this.d.sim.combat.enemies.list.filter((e) => !this.asked.has(e.id)); if (!fresh.length) return; for (const e of fresh) this.asked.add(e.id);
+    const made = await Promise.all(fresh.filter((e) => e.state !== 'gone').map(async (brain) => { const look = CREW_LOOKS[brain.id], body = await CharacterController.load(look.model, 'm', look.outfit, { detail: this.d.detail }); body.model.scene.traverse((o) => { if (o.name === 'patch') o.scale.setScalar(0.0001); }); body.ground = this.d.sim.surfaceAt; const arms = new ArmedBody(body, true); arms.carry([brain.gun.def.id]); return { brain, body, arms, yaw: brain.yaw, unwrap: wrapFace(body.model, look.wrap) }; }));
     if (this.disposed) { made.forEach((f) => { f.unwrap(); f.arms.dispose(); f.body.dispose(); }); return; }
-    for (const f of made) { f.body.fallTo = f.brain.id.length % 2 ? 1 : -1; this.d.scene.add(f.body.root); this.foes.push(f); } this.loading = false;
+    for (const f of made) { f.body.fallTo = f.brain.id.length % 2 ? 1 : -1; this.d.scene.add(f.body.root); this.foes.push(f); }
   }
 
   /** What it has put into the scene. */ get roots(): THREE.Object3D[] { return [this.fx.group, this.hands.holder, ...this.foes.map((f) => f.body.root)]; }
 
   // --- after each step of the rules -----------------------------------------
-  step() { for (const e of this.d.sim.combat.events) this.on(e); if (!this.foes.length && this.d.sim.combat.enemies.list.length) void this.populate(); }
+  step() { for (const e of this.d.sim.combat.events) this.on(e); if (this.asked.size < this.d.sim.combat.enemies.list.length) void this.populate(); }
   private armed(id: string) { return this.squad.get(id) ?? this.foes.find((f) => f.brain.id === id)?.arms; }
   private on(e: CombatEvent) {
     const { sim, camera, view } = this.d, V = useCombat.getState();

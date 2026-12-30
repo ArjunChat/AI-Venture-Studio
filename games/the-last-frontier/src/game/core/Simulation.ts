@@ -68,7 +68,7 @@ export class Simulation {
     this.doorways = this.layout.builder.doors.map((d) => ({ x: d.x, z: d.z })); this.narrative = new NarrativeManager(characterId, pkg.script);
     this.campaign = new CampaignState(pkg.def.id); this.mission = new MissionManager(pkg.def, { onObjectiveComplete: (a, b) => this.events.onObjectiveComplete?.(a, b), onMissionComplete: (m) => { this.campaign.finish(m.id, this.playSeconds); this.events.onMissionComplete?.(m); }, onOptional: (o, st) => this.events.onOptional?.(o, st) });
     physics.step(); for (const n of pkg.cast) {
-      const y = this.floorAt(n.x, n.z), collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z, height: 1.55 };
+      const y = n.seat === undefined ? this.floorAt(n.x, n.z) : this.terrain.heightAt(n.x, n.z) + n.seat, collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z, height: n.seat === undefined ? 1.55 : 0.62 };
       this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, pkg.routines[n.id], target, collider, this.level.nav, this.surfaceAt));
     }
     for (const o of pkg.objects) this.interaction.add({ ...o, kind: o.action ? 'action' : 'object', y: this.terrain.heightAt(o.x, o.z), height: o.y });
@@ -77,7 +77,7 @@ export class Simulation {
     const { spawn } = this.level.def; this.player.teleport(spawn.x, spawn.z); this.player.yaw = this.player.bodyYaw = spawn.yaw;
     const civilians: Body[] = [...this.people.values()].map((n) => ({ id: n.def.id, side: 'civilian', get eye() { return n.low ? 1.06 : 1.66; }, get standing() { return !n.following; }, pos: n }));
     this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: this.level.nav, terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: (x, z) => weaponsSafe(pkg, x, z), doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
-    this.encounter = new EncounterDirector({ pkg, combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt });
+    this.encounter = new EncounterDirector({ pkg, combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt, story: () => this.story });
     this.story = new StoryDirector({ pkg, mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: this.canSee }); this.encounter.onErrand = (t) => this.story.inspected(t);
     this.scene = new SceneDirector(pkg.scenes ?? [], { story: this.story, combat: this.combat, people: this.people, player: this.player, now: () => this.playSeconds, busy: () => this.engaged, canSee: this.canSee });
   }
@@ -89,16 +89,17 @@ export class Simulation {
     return s;
   }
 
+  /** Objects that can be taken or lose their use. */ private get leaving() { return (this.passing ??= this.pkg.objects.filter((o) => o.gone)); } private passing?: MissionPackage['objects'];
   fixedUpdate(intent: MoveIntent, dt: number) {
-    this.playSeconds += dt; this.combat.events.length = 0;
+    this.playSeconds += dt; this.combat.events.length = 0; this.combat.dark = this.pkg.def.objectives[0].hour === undefined ? 0 : 1 - this.mission.hour;
     const goal = this.mission.current?.goal, { x, z } = this.player.pos;
     const move = this.combat.control(intent, dt), near: { x: number; z: number; radius: number }[] = [];
     const briefed = this.combat.squad.active, all = [...this.people.values()]; if ((this.social -= dt) < 0) { this.social = 0.5; gather(all); }
-    for (const p of all) { if (!p.following) near.push({ x: p.x, z: p.z, radius: 0.55 }); p.update(dt, { player: this.player.pos, needed: (goal?.type === 'talk' && goal.npc === p.def.id) || this.story.expects(p.def.id, Math.hypot(p.x - x, p.z - z)), briefed, doorways: this.doorways, others: all.filter((o) => o !== p && !o.following && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2).map((o) => ({ x: o.x, z: o.z, radius: 0.5 })), aimedAt: this.story.threatened === p.def.id }); }
+    for (const p of all) { if (!p.following) near.push({ x: p.x, z: p.z, radius: 0.55 }); p.update(dt, { player: this.player.pos, needed: (goal?.type === 'talk' && goal.npc === p.def.id) || this.story.expects(p.def.id, Math.hypot(p.x - x, p.z - z)), briefed, story: this.story, doorways: this.doorways, others: all.filter((o) => o !== p && !o.following && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2).map((o) => ({ x: o.x, z: o.z, radius: 0.5 })), aimedAt: this.story.threatened === p.def.id }); }
     this.player.update(move, dt); this.physics.step(); this.combat.update(dt, near);
     this.doors.update(dt, this.player.pos, [...[...this.people.values()].filter((p) => !p.following), ...this.combat.squad.members.map((m) => ({ x: m.pos.x, z: m.pos.z, speed: m.speed }))]);
     this.trackLocation();
-    const p = this.player; this.encounter.update(dt); this.scene.update(dt); this.story.update(dt, this.location?.id ?? null); this.interaction.update({ x: p.pos.x, y: p.pos.y, z: p.pos.z, eye: p.eye, yaw: p.yaw, pitch: p.pitch }, this.inSight);
+    const p = this.player; this.encounter.update(dt); this.scene.update(dt); this.story.update(dt, this.location?.id ?? null); for (const o of this.leaving) this.interaction.get(o.id)!.disabled = o.gone!(this.story); this.interaction.update({ x: p.pos.x, y: p.pos.y, z: p.pos.z, eye: p.eye, yaw: p.yaw, pitch: p.pitch }, this.inSight);
   }
   /** Nothing solid between the player's eye and a thing within reach. The thing itself, and what it stands on, do not count. */
   private readonly inSight = (t: InteractTarget) => {
@@ -127,10 +128,11 @@ export class Simulation {
   }
 
   /** Begins the conversation or inspection under the crosshair. Mission credit is given when it ends. */
+  /** What somebody is really called. */ nameOf(npc: string) { const who = this.story.who(npc); return who ? this.story.name(who) : npc; }
   beginInteraction(): { target: InteractTarget; lines: DialogueLine[] } | null {
     const target = this.interaction.current;
     if (!target || target.kind === 'door' || target.id.startsWith('revive_') || this.combat.contact) return null;
-    const lines = (target.kind === 'npc' ? this.story.converse(target.id) : null) ?? this.story.notice(target.id, this.narrative.script(target.id, this.mission.current?.id ?? null));
+    const lines = (target.kind === 'npc' ? this.story.converse(target.id) : null) ?? this.story.notice(target.id, this.narrative.script(target.id, this.mission.current?.id ?? null, this.story));
     if (!lines.length) return null; this.engaged = true; this.scene.end(); return { target, lines };
   }
   /** Every line that is actually spoken or read passes here, and every answer the player gives, so the valley remembers it. */

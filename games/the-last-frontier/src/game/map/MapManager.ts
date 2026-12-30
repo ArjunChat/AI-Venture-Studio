@@ -6,12 +6,12 @@ export const toMap = (x: number, z: number, span: number): [number, number] => [
 
 /** Survey-style chart computed from the live terrain grid: hill-shade, contours, forest, roads and building footprints. */
 export function renderMapCanvas({ terrain: t, layout, def }: Level, size = 1400) {
-  const span = def.world.size;
+  const span = def.world.size, [low, over] = def.relief ?? [8, 90];
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!, img = g.createImageData(size, size), step = span / size, INT = 5;
   const H = new Float32Array((size + 1) * (size + 1)); for (let j = 0; j <= size; j++) for (let i = 0; i <= size; i++) H[j * (size + 1) + i] = t.heightAt(i * step - t.half, j * step - t.half);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const k = j * (size + 1) + i, h = H[k], dx = (H[k + 1] - h) / step, dz = (H[k + size + 1] - h) / step, x = i * step - t.half, z = j * step - t.half;
-    const shade = Math.max(0, Math.min(1, 0.62 - dx * 0.38 - dz * 0.38)), f = t.forestDensity(x, z) > 0.42 ? 1 : 0, alt = Math.min(1, Math.max(0, (h - 8) / 90));
+    const shade = Math.max(0, Math.min(1, 0.62 - dx * 0.38 - dz * 0.38)), f = t.forestDensity(x, z) > 0.42 ? 1 : 0, alt = Math.min(1, Math.max(0, (h - low) / over));
     let r = 52 + alt * 62, gg = 58 + alt * 52, b = 50 + alt * 46; if (f) { r = r * 0.72 + 2; gg = gg * 0.92 + 6; b *= 0.68; }
     const s = 0.42 + shade * 0.95; r *= s; gg *= s; b *= s;
     const lv = Math.floor(h / INT); if (lv !== Math.floor(H[k + 1] / INT) || lv !== Math.floor(H[k + size + 1] / INT)) { const w = Math.max(lv, 0) % 5 === 0 ? 0.5 : 0.24; r += (205 - r) * w; gg += (180 - gg) * w; b += (130 - b) * w; }

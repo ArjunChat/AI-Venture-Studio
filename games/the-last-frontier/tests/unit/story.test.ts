@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { LEAVE, SMALL_TALK, TOPICS, VERDICT } from '../../src/data/dialogue/living';
+import { LEAVE, SMALL_TALK, TOPICS, VERDICT, type ValleyPerson } from '../../src/data/dialogue/living';
 import type { DialogueChoice, DialogueLine } from '../../src/data/dialogue/mission01';
 import { INTEL, type IntelId } from '../../src/data/story/intel';
 import { OVERHEARD } from '../../src/data/story/overheard';
@@ -71,7 +71,7 @@ describe('dialogue continuity', () => {
     expect([...new Set(problems)]).toEqual([]); expect(routes).toBeGreaterThan(200);
   });
   it('is written: no line is used by two people, and nobody runs out of small talk', () => {
-    const by = new Map<string, string>(), twice: string[] = []; for (const p of PEOPLE) for (const tone of ['warm', 'plain', 'cool'] as const) { expect(SMALL_TALK[p][tone].length, `${p} ${tone}`).toBeGreaterThan(0); for (const l of SMALL_TALK[p][tone]) { if (by.has(l)) twice.push(l); by.set(l, p); } } expect(twice).toEqual([]);
+    const by = new Map<string, string>(), twice: string[] = []; for (const p of Object.keys(SMALL_TALK) as ValleyPerson[]) for (const tone of ['warm', 'plain', 'cool'] as const) { expect(SMALL_TALK[p][tone].length, `${p} ${tone}`).toBeGreaterThan(0); for (const l of SMALL_TALK[p][tone]) { if (by.has(l)) twice.push(l); by.set(l, p); } } expect(twice).toEqual([]);
     for (const r of REMARKS) { expect(Object.keys(r.say).length, r.id).toBeGreaterThan(0); expect(new Set(Object.values(r.say)).size, r.id).toBe(Object.keys(r.say).length); } expect(new Set(REMARKS.map((r) => r.id)).size).toBe(REMARKS.length); expect(new Set(TOPICS.map((t) => t.id)).size).toBe(TOPICS.length); expect(new Set(OVERHEARD.map((t) => t.id)).size).toBe(OVERHEARD.length);
   });
   it('the elder remembers a promise, and keeps it apart from the news that it was kept', async () => {

@@ -38,6 +38,6 @@ export function advance(from: SaveGame, next: MissionPackage, now = Date.now()):
     player: { x: at.x, y: -50, z: at.z, yaw: at.yaw, pitch: 0, health: 100, stamina: 100 } /* the ground of the new level lifts them up */,
     mission: { missionId: next.def.id, index: 0, finished: false }, discovered: [], flags: [],
     combat: { loadout: { primary: combat?.loadout.primary ?? 'rifle', active: null, rounds: { primary: full, secondary: full } }, squad: null, enemies: {}, optional: [], plates: [] },
-    world: { ...structuredClone(w), minds: Object.fromEntries(PEOPLE.map((p) => { const m = w.minds[p]; return [p, { trust: +settle(m.trust).toFixed(2), mood: 'neutral' as const, strength: 0, memories: m.memories.map((x) => ({ ...x })) }]; })) }, campaign,
+    world: { ...structuredClone(w), minds: Object.fromEntries(PEOPLE.filter((p) => w.minds[p]).map((p) => { const m = w.minds[p]; return [p, { trust: +settle(m.trust).toFixed(2), mood: 'neutral' as const, strength: 0, memories: m.memories.map((x) => ({ ...x })) }]; })) }, campaign,
   };
 }

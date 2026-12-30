@@ -1,5 +1,5 @@
 import { INTEL } from '../../data/story/intel';
-import { MOODS, PEOPLE, REGARD, STORY_EVENTS, TEMPER, type StoryEventId } from '../../data/story/people';
+import { LATER, MOODS, PEOPLE, REGARD, STORY_EVENTS, TEMPER, type StoryEventId } from '../../data/story/people';
 import type { Memory, MindSave } from '../story/Mind';
 import { DECISIONS, PLACES, type WorldSave } from '../story/WorldState';
 
@@ -24,6 +24,6 @@ export function parseWorld(raw: unknown): WorldSave | null {
   return {
     events: words(raw.events, (s) => EVENTS.has(s)), intel: words(raw.intel, (s) => own(INTEL, s)), topics: words(raw.topics), decisions: choices(raw.decisions, DECISIONS), places: choices(raw.places, PLACES), outcomes: labels(raw.outcomes, () => true),
     status: labels(raw.status, (_, s) => ['well', 'hurt', 'sheltering'].includes(s)), talks: Object.fromEntries(Object.entries(talks).slice(0, 32).map(([k, v]) => [k, Math.floor(num(v, 0, 9999, 0))])),
-    minds: Object.fromEntries(PEOPLE.map((p) => [p, parseMind(minds[p], TEMPER[p].start)])), bonds: Object.fromEntries(Object.entries(REGARD).map(([k, or]) => [k, num(bonds[k], -100, 100, or)])),
+    minds: Object.fromEntries(PEOPLE.filter((p) => !LATER.includes(p) || minds[p]).map((p) => [p, parseMind(minds[p], TEMPER[p].start)])), bonds: Object.fromEntries(Object.entries(REGARD).map(([k, or]) => [k, num(bonds[k], -100, 100, or)])),
   };
 }

@@ -1,6 +1,6 @@
 import { engine } from '../../app/engineRef';
 import { useMission } from '../../app/mission';
-import { nextMission } from '../../game/campaign/progress';
+import { factsOf, nextMission } from '../../game/campaign/progress';
 import { recordOf } from '../../game/campaign/record';
 import { displayName, getCharacter } from '../../game/characters/CharacterData';
 import { useGame } from '../../store/gameStore';
@@ -12,7 +12,7 @@ export function CompletionScreen() {
   return <section role="dialog" aria-label={title} className="graticule fade absolute inset-0 z-10 grid items-center overflow-auto bg-ink/90 px-[clamp(1.5rem,9vw,10rem)] py-12"><div className="max-w-3xl">
     <h2 className="enter font-display text-[clamp(3rem,7vw,6rem)] font-semibold leading-[.88]">{title}</h2><p className="mt-3 text-xl text-brass">{def.title}, {displayName(getCharacter(g.characterId))}</p>
     {g.replaying && <p className="mt-2 text-lg text-ash">This is kept apart. Your campaign still holds what you decided the first time.</p>}
-    <div className="mt-7 space-y-3 text-xl leading-relaxed">{!g.replaying && def.debrief.map((l) => <p key={l}>{l}</p>)}{outcomes.map((o) => <p key={o.id} data-testid="outcome"><b className="font-semibold">{o.title}.</b> {o.text}</p>)}{!g.replaying && <p className="text-ash">{def.nextHook}</p>}</div>
+    <div className="mt-7 space-y-3 text-xl leading-relaxed">{!g.replaying && [...def.debrief, ...(sim?.pkg.epilogue?.(factsOf(sim.story.serialize())) ?? [])].map((l) => <p key={l}>{l}</p>)}{outcomes.map((o) => <p key={o.id} data-testid="outcome"><b className="font-semibold">{o.title}.</b> {o.text}</p>)}{!g.replaying && <p className="text-ash">{def.nextHook}</p>}</div>
     {g.replaying && g.save && g.replay && <div className="mt-6"><ReplayComparison campaign={g.save} replay={g.replay} /></div>}
     {!g.replaying && carried.length > 0 && <div data-testid="carried" className="mt-6"><h3 className="font-display text-2xl font-medium">What you carry with you</h3><ul className="mt-2 space-y-1 text-lg text-bone/85">{carried.slice(0, 6).map((l) => <li key={l} className="border-l-2 border-brass pl-3">{l}</li>)}</ul></div>}
     {proof.length > 0 && <div data-testid="proof" className="mt-6"><h3 className="font-display text-2xl font-medium">What you can prove</h3><ul className="mt-2 space-y-1 text-lg text-bone/85">{proof.map((e) => <li key={e.id} className="border-l-2 border-bone/30 pl-3">{e.title} <span className="text-ash">{e.state}</span></li>)}</ul></div>}

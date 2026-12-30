@@ -50,15 +50,21 @@ export const NPC_OUTFITS: Record<string, Partial<Customization>> = {
   sentry: { ...base, vest: 'assault', headgear: 'turban', facialHair: 'full', knees: 'on', boots: 'black' },
   signaller: { ...base, vest: 'rig', headgear: 'beanie', comms: 'on', scarf: 'on', gloves: 'half', belt: 'plain', boots: 'black' },
   elder: { ...base, uniform: 'homespun', vest: 'none', belt: 'none', headgear: 'topi', gloves: 'none', scarf: 'on', facialHair: 'moustache' },
+  dar: { ...base, vest: 'none', belt: 'plain', headgear: 'beanie', gloves: 'half', scarf: 'on', facialHair: 'beard' },
+  karan: { ...base, uniform: 'sickroom', vest: 'none', belt: 'none', headgear: 'bandage', gloves: 'none', scarf: 'none' },
+  pema: { ...base, uniform: 'maroon', vest: 'none', belt: 'none', headgear: 'none', gloves: 'none', scarf: 'on', hair: 'bun' },
+  gonbo: { ...base, uniform: 'umber', vest: 'none', belt: 'none', headgear: 'beanie', gloves: 'none', scarf: 'on', facialHair: 'moustache' },
 };
 
+/** People without a uniform of ours, or without the rest of it. */
+const CIVILIANS = new Set(['elder', 'karan', 'pema', 'gonbo']);
 /** Mesh parts to show for an outfit. `gear` parts are merged into a single draw. */
 export function partsFor(model: string, c: Partial<Customization>): { body: string[]; gear: string[] } {
-  const body = ['head', 'hands', 'eyes', 'brows', 'lashes', 'teeth', 'uniform', 'boots'], gear: string[] = [], civilian = model === 'elder';
+  const body = ['head', 'hands', 'eyes', 'brows', 'lashes', 'teeth', 'uniform', 'boots'], gear: string[] = [], civilian = CIVILIANS.has(model);
   const hat = c.headgear && c.headgear !== 'none';
   const hair = c.hair === 'crop' ? 'hair_crop' : 'hair_a';
   if (model !== 'sentry') body.push(hat ? `${hair}_under` : hair);
-  if (model === 'nandita') body.push('hair_line'); else if (hair === 'hair_a' && !hat) body.push('hair_crop'); // short hair under the longer top keeps the scalp covered
+  if (c.hair === 'bun') body.push('hair_line'); else if (hair === 'hair_a' && !hat) body.push('hair_crop'); // short hair under the longer top keeps the scalp covered
   if (c.facialHair === 'moustache') body.push('mous'); else if (c.facialHair === 'beard') body.push('beard', 'mous'); else if (c.facialHair === 'full') body.push('beard_full', 'mous');
   gear.push('shafts'); if (!civilian) { gear.push('undershirt'); body.push('patch'); }
   if (c.vest && c.vest !== 'none') gear.push(`vest_${c.vest}`);

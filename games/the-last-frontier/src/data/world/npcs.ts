@@ -1,13 +1,15 @@
-import type { CharacterId } from '../../game/characters/CharacterData';
+import type { PersonId } from '../story/people';
 import type { ClipName } from '../../game/characters/motion';
 
 export interface NPCDef {
   id: string; label: string; x: number; z: number; yaw: number; role?: 'officer' | 'squad' | 'fourth'; model?: string; gender?: 'm' | 'f';
+  /** Sits up in bed and stays there: height of the seat above the ground. */ seat?: number;
 }
 /** Small habits people fall into while waiting. One set per person keeps them recognisable from a distance. */
-export const HABITS: Record<CharacterId | 'sentry' | 'elder' | 'signaller', ClipName[]> = {
+export const HABITS: Record<Exclude<PersonId, 'sanyal'>, ClipName[]> = {
   aditya: ['look', 'thoughtful', 'idle2'], nandita: ['look2', 'thoughtful', 'touchFace'], rohan: ['stretch', 'dust', 'rollHead'], vikram: ['dust', 'waiting', 'look'],
   sentry: ['look', 'look2', 'rollHead'], elder: ['idle3', 'touchFace', 'look2'], signaller: ['touchFace', 'rollHead', 'look2'],
+  dar: ['look', 'touchFace', 'look2'], karan: [], pema: ['dust', 'thoughtful', 'look2'], gonbo: ['waiting', 'dust', 'look'],
 };
 /** Everybody's post. What they do with their evening is in data/story/routines.ts. yaw follows the player convention: 0 faces north (-Z). */
 export const NPCS: NPCDef[] = [

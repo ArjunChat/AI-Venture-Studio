@@ -6,4 +6,13 @@ export const CREW_LOOKS: Record<string, { model: string; outfit: Partial<Customi
   crew_young: { model: 'aditya', outfit: { uniform: 'slate', vest: 'rig', belt: 'plain', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'half' }, wrap: 0x2f3438 },
   crew_older: { model: 'vikram', outfit: { uniform: 'slate', vest: 'assault', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'none' }, wrap: 0x3c4334 },
   crew_tall: { model: 'rohan', outfit: { uniform: 'slate', vest: 'rig', belt: 'kit', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'full', scarf: 'on' }, wrap: 0x2b2d31 },
+
+  // the men in Kuhasa, dressed for the cold: the same grey uniform, the same new boots
+  search_lead: { model: 'vikram', outfit: { uniform: 'slate', vest: 'rig', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'moustache', boots: 'black', gloves: 'half', scarf: 'on' }, wrap: 0x494a42 },
+  search_tall: { model: 'rohan', outfit: { uniform: 'slate', vest: 'rig', belt: 'plain', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'full' }, wrap: 0x33383c },
+  search_boy: { model: 'aditya', outfit: { uniform: 'slate', vest: 'none', belt: 'kit', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'half', scarf: 'on' }, wrap: 0x57504a },
+  yard_lead: { model: 'vikram', outfit: { uniform: 'slate', vest: 'rig', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'moustache', boots: 'black', gloves: 'none', scarf: 'on' }, wrap: 0x3f443c },
+  yard_young: { model: 'signaller', outfit: { uniform: 'slate', vest: 'rig', belt: 'plain', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'half' }, wrap: 0x2f3438 },
+  yard_smoker: { model: 'rohan', outfit: { uniform: 'slate', vest: 'assault', belt: 'kit', headgear: 'cap', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'none' }, wrap: 0x4a4e55 },
+  yard_driver: { model: 'aditya', outfit: { uniform: 'slate', vest: 'none', belt: 'kit', headgear: 'beanie', hair: 'crop', facialHair: 'clean', boots: 'black', gloves: 'full', scarf: 'on' }, wrap: 0x2b2d31 },
 };

@@ -19,7 +19,7 @@ export class WorldManager {
   readonly group = new THREE.Group();
   readonly vegetation = new Vegetation();
   readonly lighting: Lighting; readonly weather: Weather; readonly sky: THREE.Mesh;
-  private readonly profile: QualityProfile; private readonly hours: readonly [Air, Air]; private hour = 0; private shown = -1; /** How far the light has moved on, 0 to 1. The world follows slowly. */ towards = 0; private stage: { renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null = null; private culled: { o: THREE.Object3D; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag?: THREE.Mesh; private brazier?: THREE.PointLight; private readonly terrain; private readonly layout; private readonly leaves = new Map<string, THREE.Group>();
+  private readonly profile: QualityProfile; private readonly hours: readonly [Air, Air]; private hour = 0; private shown = -1; /** How far the light has moved on, 0 to 1. The world follows slowly. */ towards = 0; private stage: { renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null = null; private culled: { o: THREE.Object3D; of?: string; x: number; z: number; range: number }[] = []; private cullIn = 0; private flag?: THREE.Mesh; private brazier?: THREE.PointLight; private readonly terrain; private readonly layout; private readonly leaves = new Map<string, THREE.Group>();
 
   constructor(readonly level: Level, quality: SettingsQuality, shadows: boolean, /** What the mission itself has put there. */ readonly dress?: MissionPackage['dress']) {
     this.terrain = level.terrain; this.layout = level.layout;
@@ -79,20 +79,21 @@ export class WorldManager {
   private async buildProps() {
     const byModel = new Map<string, THREE.Matrix4[]>(), q = new THREE.Quaternion(), e = new THREE.Euler();
     const add = (model: string, m: THREE.Matrix4) => (byModel.get(model) ?? byModel.set(model, []).get(model)!).push(m);
-    const region = (o: { model: string; x: number; z: number }) => `${o.model}@${Math.floor(o.x / 80)},${Math.floor(o.z / 80)}`; // split for frustum culling
+    const region = (o: { model: string; x: number; z: number; of?: string }) => `${o.model}@${Math.floor(o.x / 80)},${Math.floor(o.z / 80)}@${o.of ?? ''}`; // split for frustum culling
     for (const p of this.layout.props) add(region(p), new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.gy, p.z), q.setFromEuler(e.set(p.tilt ?? 0, p.yaw ?? 0, 0, 'YXZ')), new THREE.Vector3().setScalar(p.scale ?? 1)));
     for (const r of this.layout.rocks) add(region(r), new THREE.Matrix4().compose(new THREE.Vector3(r.x, r.y - 0.02 * r.s, r.z), q.setFromEuler(e.set(r.tilt, r.yaw, 0, 'YXZ')), new THREE.Vector3().setScalar(r.s)));
     await Promise.all([...byModel].map(async ([model, list]) => {
       const { scene } = await loadGLTF(`models/${model.split('@')[0]}.glb`); scene.updateMatrixWorld(true);
       scene.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); list.forEach((m, i) => im.setMatrixAt(i, m.clone().multiply(o.matrixWorld))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.name = model; this.group.add(im); o.geometry.computeBoundingSphere();
-        const size = Math.max(...list.map((m) => m.getMaxScaleOnAxis())) * o.geometry.boundingSphere!.radius * o.matrixWorld.getMaxScaleOnAxis(); this.cull(im, im.boundingSphere!.center, im.boundingSphere!.radius, size); });
+        const size = Math.max(...list.map((m) => m.getMaxScaleOnAxis())) * o.geometry.boundingSphere!.radius * o.matrixWorld.getMaxScaleOnAxis(); this.cull(im, im.boundingSphere!.center, im.boundingSphere!.radius, size, model.split('@')[2]); });
     }));
   }
+  /** Objects that have been taken, by the name the player uses them under. */ readonly gone = new Set<string>();
   /** Registers a static mesh for size-based distance culling. */
-  private cull(o: THREE.Object3D, c: THREE.Vector3, spread: number, size: number) { this.culled.push({ o, x: c.x, z: c.z, range: spread + size * this.profile.objectRange }); }
+  private cull(o: THREE.Object3D, c: THREE.Vector3, spread: number, size: number, of?: string) { this.culled.push({ o, of, x: c.x, z: c.z, range: spread + size * this.profile.objectRange }); }
   update(dt: number, cam: THREE.Vector3, focus: THREE.Vector3) {
     if (this.hour !== this.towards) { const step = dt / 420; this.hour += Math.max(-step, Math.min(step, this.towards - this.hour)); this.light(); }
-    if ((this.cullIn -= dt) <= 0) { this.cullIn = 0.25; for (const c of this.culled) c.o.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < c.range; }
+    if ((this.cullIn -= dt) <= 0) { this.cullIn = 0.25; for (const c of this.culled) c.o.visible = !(c.of && this.gone.has(c.of)) && Math.hypot(c.x - cam.x, c.z - cam.z) < c.range; }
     this.weather.update(dt, cam, cam); this.vegetation.update(cam, dt); this.lighting.update(focus);
     const T = performance.now() / 1000; if (this.brazier) this.brazier.intensity = 12 + Math.sin(T * 11) * 2 + Math.sin(T * 23.7) * 2;
     if (this.flag) { const p = this.flag.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.6 - T * 5) * 0.13 * x); } p.needsUpdate = true; this.flag.geometry.computeVertexNormals(); this.flag.rotation.y = -0.35 + Math.sin(T * 0.3) * 0.15; }

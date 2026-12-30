@@ -25,7 +25,7 @@ export interface LevelDef {
   pads: Pad[]; /** The road with the id "main" carries vehicles; the others are trails that branch off it. */ roads: Road[]; forests: Forest[];
   locations: WorldLocation[]; spawn: { x: number; z: number; yaw: number };
   /** Height of the untouched landscape, valid far beyond the playable square. */ natural(x: number, z: number): number;
-  build(t: TerrainData): WorldLayout; dressing: LevelDressing;
+  build(t: TerrainData): WorldLayout; dressing: LevelDressing; /** The height at which the chart starts to grow paler, and over how many metres. */ relief?: [low: number, over: number];
   /** The hours it is seen in: the light moves from the first to the second as the mission goes on. `picture` is the photographed sky that lights everything softly, turned by `turn`. */ light?: { from: Air; to?: Air; picture?: string; turn?: number };
   ground?: GroundLook; /** Loose stone from 0 to 1, as in a river bed. */ gravel?(x: number, z: number): number; plants?: PlantLook; /** What the loading screen says while building and planting. */ loading?: [string, string];
 }

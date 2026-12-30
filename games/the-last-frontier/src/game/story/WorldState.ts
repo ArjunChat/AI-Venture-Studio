@@ -1,16 +1,17 @@
 import type { IntelId } from '../../data/story/intel';
-import { PEOPLE, type PersonId, type StoryEventId } from '../../data/story/people';
+import { LATER, PEOPLE, TEMPER, type PersonId, type StoryEventId } from '../../data/story/people';
 import { Bonds, Mind, type MindSave } from './Mind';
 
 /** Choices Stage 5 can branch on. Each has a fixed set of answers. */
 export const DECISIONS = {
   first_question: ['evacuation', 'kestrel', 'civilians'], approach: ['quiet', 'quick'], elder: ['promised', 'pressed', 'warned'], relay_plan: ['caution', 'action'], junction: ['unseen', 'seen', 'fought', 'passed'], wounded: ['treated', 'left'], witness: ['left', 'fetched'], report: ['shared', 'withheld'], recording: ['officer', 'squad', 'nobody'],
+  camp_view: ['willing', 'taken', 'open'], sent: ['now', 'held'], searchers: ['unseen', 'talked', 'seen', 'fought', 'passed'], yard: ['unseen', 'talked', 'seen', 'fought', 'passed'], briefing: ['open', 'guarded'], dar: ['called', 'clinic', 'sheltered'],
 } as const;
 export type DecisionId = keyof typeof DECISIONS;
 export type Decision<K extends DecisionId> = (typeof DECISIONS)[K][number];
 
 /** Lasting changes to places. */
-export const PLACES = { junction: ['unknown', 'guarded', 'alerted', 'taken'], generator: ['running', 'off'], relay: ['silent', 'reached'], sonapani: ['hidden', 'found', 'reassured', 'frightened'] } as const;
+export const PLACES = { junction: ['unknown', 'guarded', 'alerted', 'taken'], generator: ['running', 'off'], relay: ['silent', 'reached'], sonapani: ['hidden', 'found', 'reassured', 'frightened'], ravine: ['unknown', 'guarded', 'alerted', 'taken'], health_post: ['unknown', 'guarded', 'alerted', 'taken'] } as const;
 export type PlaceId = keyof typeof PLACES;
 export type PlaceState<K extends PlaceId> = (typeof PLACES)[K][number];
 export type PersonStatus = 'well' | 'hurt' | 'sheltering';
@@ -29,7 +30,7 @@ export class WorldState {
   decision<K extends DecisionId>(k: K) { return this.decisions.get(k) as Decision<K> | undefined; }
   place<K extends PlaceId>(k: K) { return (this.places.get(k) ?? PLACES[k][0]) as PlaceState<K>; }
   serialize(): WorldSave {
-    return { events: [...this.events], intel: [...this.intel], topics: [...this.topics], decisions: Object.fromEntries(this.decisions), places: Object.fromEntries(this.places), outcomes: Object.fromEntries(this.outcomes), status: Object.fromEntries(this.status), talks: Object.fromEntries(this.talks), minds: Object.fromEntries(PEOPLE.map((p) => [p, this.minds[p].serialize()])), bonds: this.bonds.serialize() };
+    return { events: [...this.events], intel: [...this.intel], topics: [...this.topics], decisions: Object.fromEntries(this.decisions), places: Object.fromEntries(this.places), outcomes: Object.fromEntries(this.outcomes), status: Object.fromEntries(this.status), talks: Object.fromEntries(this.talks), minds: Object.fromEntries(PEOPLE.filter((p) => !LATER.includes(p) || this.minds[p].memories.length || this.minds[p].trust !== TEMPER[p].start).map((p) => [p, this.minds[p].serialize()])), bonds: this.bonds.serialize() };
   }
   /** Expects a repaired save, see parseWorld. */
   restore(s: WorldSave) {

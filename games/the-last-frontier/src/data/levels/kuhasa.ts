@@ -59,6 +59,7 @@ export const KUHASA: LevelDef = {
     { id: 'bridge', name: 'Cut Bridge', grid: 'KM-0101', x: -12, z: STREAM(-12), radius: 17, description: 'A herders\' footbridge over the ravine. Its northern cables are down.', discoverable: true },
     { id: 'roadhead', name: 'Road Head', grid: 'KM-6016', x: -62, z: 166, radius: 24, description: 'The end of the motor road.', discoverable: false },
   ],
+  relief: [66, 66],
   light: { from: BEFORE_DAWN, to: SUNRISE, picture: 'qwantani_dawn', turn: 0.6 },
   ground: { snow: [172, 300], hollows: [66, 96, 0.9], rock: [168, 330], grass: [1.04, 0.92, 0.66], canopy: [84, 124] }, plants: { treeline: [128, 122], tint: [1.06, 0.86, 0.66], bushes: 0.55, grass: 2.4, dry: 0.3, bare: (x, z) => Math.abs(z - STREAM(x)) < 3.4 || FLOORS.some((f) => Math.abs(x - f.x) < f.hx + 0.8 && Math.abs(z - f.z) < f.hz + 0.8) || (Math.abs(x - 62) < 5.4 && Math.abs(z + 120) < 3.6) },
   gravel: (x, z) => 1 - smoothstep(2.6, 6, Math.abs(z - STREAM(x))), loading: ['Raising the stone houses', 'Growing the high meadow'],

@@ -25,7 +25,7 @@ export class NPCManager {
     this.npcs = await Promise.all(cast.map(async (def) => {
       const id = def.role ? narrative[def.role] : null, c = id ? getCharacter(id) : null, model = c?.model ?? def.model!, outfit = id ? wardrobe[id] ?? DEFAULT_OUTFITS[id] : NPC_OUTFITS[model];
       const body = await CharacterController.load(model, c?.gender ?? def.gender!, outfit, { detail, emotes: true });
-      body.ground = ground; this.group.add(body.root);
+      body.ground = ground; body.seated = def.seat !== undefined; this.group.add(body.root);
       return { chat: Math.random() * 6, def, body, habits: HABITS[(id ?? model) as keyof typeof HABITS], yaw: def.yaw, habitIn: 4 + Math.random() * 8, glance: 0 };
     }));
   }
@@ -39,7 +39,7 @@ export class NPCManager {
       const member = squad(n.def.id); if (member) { this.companion(n, member, dt, player, camera, n.def.id === talkingTo, moodOf); continue; }
       const talk = n.def.id === talkingTo, face = Math.atan2(-dx, -dz), before = n.yaw, still = m.speed < 0.1;
       const uneasy = m.mood === 'danger' || m.mood === 'threatened' || m.mood === 'startled', company = !uneasy && !talk && d > GREET ? m.company : null;
-      n.yaw = dampAngle(n.yaw, still && !uneasy && (talk || d < GREET) ? face : m.yaw, still ? 3.4 : 9, dt); root.rotation.y = n.yaw;
+      n.yaw = n.body.seated ? n.def.yaw : dampAngle(n.yaw, still && !uneasy && (talk || d < GREET) ? face : m.yaw, still ? 3.4 : 9, dt); root.rotation.y = n.yaw;
       // people look a visitor in the eye, looking away now and then
       n.glance = (n.glance + dt) % 9; if (company) n.body.lookAt(this.eye.set(company.x, company.y + 1.6, company.z), 0.9); else if (talk || m.mood === 'threatened' || (d < NOTICE && !uneasy && n.glance < 6.4)) n.body.lookAt(camera, talk ? 1 : 0.85); else n.body.lookAt(null);
       if (!talk) {
@@ -47,7 +47,7 @@ export class NPCManager {
         if (m.mood === 'danger') n.body.face.set('concerned', 0.9); else if (m.mood === 'threatened') n.body.face.set('surprised', 0.8); else if (m.mood === 'startled') n.body.face.set('surprised', 0.5); else if (felt) n.body.face.set(f.mood, 0.35 + f.strength * 0.5); else n.body.face.set(d < NOTICE ? 'focused' : 'neutral', 0.4);
         // two people together take turns: one talks with their hands, the other listens
         n.chat += dt; const mine = company && (Math.floor(n.chat / 6.5) + (n.def.id > company.def.id ? 1 : 0)) % 2 === 0; n.body.stand(m.mood === 'threatened' ? 'listen' : company && still ? (mine ? 'talkRelaxed' : 'listen') : 'idle');
-        if (still && !uneasy && !company && (n.habitIn -= dt) < 0 && d > GREET) { n.habitIn = 9 + Math.random() * 11; const h = m.settled ? m.station.habits ?? n.habits : n.habits; n.body.animation.gesture(h[Math.floor(Math.random() * h.length)]); }
+        if (still && !uneasy && !company && !n.body.seated && (n.habitIn -= dt) < 0 && d > GREET) { n.habitIn = 9 + Math.random() * 11; const h = m.settled ? m.station.habits ?? n.habits : n.habits; n.body.animation.gesture(h[Math.floor(Math.random() * h.length)]); }
       }
       n.body.update({ state: m.low ? 'crouch' : 'idle', speed: m.speed, turnRate: wrapAngle(n.yaw - before) / dt }, dt);
     }

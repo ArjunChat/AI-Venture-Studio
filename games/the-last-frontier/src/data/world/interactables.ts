@@ -1,5 +1,6 @@
+import type { LivingState } from '../../game/story/StoryDirector';
 /** Inspectable world objects. `y` is the height of the part one looks at, above the ground. NPC targets are registered by the NPCManager. */
-export interface InteractableDef { id: string; label: string; verb: string; x: number; z: number; y: number; range?: number; /** Happens at once instead of opening a text. */ action?: boolean; /** Small, and part of something else that can be used: it has to be looked at itself. */ exact?: boolean }
+export interface InteractableDef { id: string; label: string; verb: string; x: number; z: number; y: number; range?: number; /** Happens at once instead of opening a text. */ action?: boolean; /** Small, and part of something else that can be used: it has to be looked at itself. */ exact?: boolean; /** Taken, or of no more use. */ gone?(s: LivingState): boolean }
 export const INTERACTABLES: InteractableDef[] = [
   { id: 'briefing_table', label: 'Terrain Board', verb: 'Study', x: -20, z: 62, y: 1, range: 3.2 },
   { id: 'command_laptop', label: 'Signals Log', verb: 'Read', x: -24.2, z: 59.4, y: 1, range: 2 },

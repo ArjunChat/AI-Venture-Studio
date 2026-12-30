@@ -12,6 +12,10 @@ export interface Talk {
   has(i: IntelId): boolean; did(e: StoryEventId): boolean; /** This person knows about it. */ knows(e: StoryEventId): boolean; decided(d: DecisionId): string | undefined; had(topic: string): boolean; /** Handed to the officer. */ reported(i: IntelId): boolean; fresh(): IntelId[];
   finished: boolean; /** Out in the valley with the player. */ field: boolean; objective: string | null;
 }
+/** How somebody speaks to the player, from how far they trust them. */
+export type Tone = 'warm' | 'plain' | 'cool';
+/** Those who can be met in any mission. Everybody else brings their own words with the mission they belong to. */
+export type ValleyPerson = CharacterId | 'sentry' | 'signaller' | 'elder';
 export interface Topic {
   id: string; who: PersonId[]; when(t: Talk): boolean; lines(t: Talk): DialogueLine[];
   /** What the player asks. Without it the person brings it up. */ ask?: string; /** Higher comes first. */ weight: number; /** Can be had more than once. */ again?: boolean; /** Needs both companions within earshot. */ both?: boolean;
@@ -153,7 +157,7 @@ export const TOPICS: Topic[] = [
 ];
 
 /** What people say when nothing is pressing. Chosen by how far they trust the player, then in turn. */
-export const SMALL_TALK: Record<PersonId, { warm: string[]; plain: string[]; cool: string[] }> = {
+export const SMALL_TALK: Record<ValleyPerson, Record<Tone, string[]>> = {
   aditya: { warm: ['You are doing this well. I will only say it now, while there is nobody to hear it.', 'Whatever you decide up there, I will be standing next to it.'], plain: ['Drink something. Decisions get worse before you notice you are thirsty.', 'I keep counting people. It is not useful. It is only a habit.'], cool: ['Your decision. I have said what I had to say.'] },
   nandita: { warm: ['I kept a chair for you and a page. You have earned the chair.', 'If I start sounding certain, interrupt me. I trust you to.'], plain: ['Every hour that relay is dark, this valley belongs to whoever turned it off.', 'Bring me paper if you can. Paper does not try to be helpful.'], cool: ['I will read your report when there is something in it.'] },
   rohan: { warm: ['I am all right. Better, with you in front.', 'Ask me to do something difficult. I am serious.'], plain: ['I paced that power line on the map. Twice. It is a long way to walk without talking.', 'I keep looking at the ground. I want to see a boot I recognise.'], cool: ['Yes, sir. Ready when you are, sir.'] },
@@ -163,7 +167,7 @@ export const SMALL_TALK: Record<PersonId, { warm: string[]; plain: string[]; coo
   elder: { warm: ['Sit. You make the place look inhabited.', 'I put a second cup out. It is not a sign of anything. It is a cup.'], plain: ['The well is low, the wood is wet, and I am still here. That is the news.', 'Walk on the stones by the terrace. The mud remembers people.'], cool: ['You know where the path is.'] },
 };
 /** First words when the player could ask about something. */
-export const OPENERS: Record<PersonId, { warm: string; plain: string; cool: string }> = {
+export const OPENERS: Record<ValleyPerson, Record<Tone, string>> = {
   aditya: { warm: 'Good. I was hoping it was you. Speak freely.', plain: 'I am listening.', cool: 'Be brief.' }, nandita: { warm: 'Come in. Tell me something that does not fit.', plain: 'You have a face with a question in it.', cool: 'You have a question. I have several.' },
   rohan: { warm: 'I was about to come and find you.', plain: 'Sir?', cool: 'Yes, sir.' }, vikram: { warm: 'Stand here, out of the wind.', plain: 'Hm. Ask.', cool: 'What is it.' },
   sentry: { warm: 'Come and stand by the fire a minute.', plain: 'All quiet. What do you need?', cool: 'Yes?' }, signaller: { warm: 'You came. Good. Listen to this. No, there is nothing. That is the point.', plain: 'One moment. Yes. Go ahead. Over. Sorry.', cool: 'Am I in trouble?' }, elder: { warm: 'You again. Good.', plain: 'You are still walking about, then.', cool: 'You came back.' },

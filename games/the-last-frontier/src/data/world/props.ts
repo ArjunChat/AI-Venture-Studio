@@ -1,5 +1,5 @@
 /** Placement of imported CC0 GLB props. `half` is the collision box (metres, unscaled), centred on the base. */
-export interface PropDef { model: string; x: number; z: number; yaw?: number; y?: number; scale?: number; half?: [number, number, number]; tilt?: number }
+export interface PropDef { model: string; x: number; z: number; yaw?: number; y?: number; scale?: number; half?: [number, number, number]; tilt?: number; /** The object it can be taken as: once that is gone, so is this. */ of?: string }
 
 const BARREL: PropDef['half'] = [0.26, 0.44, 0.26];
 const BARRIER: PropDef['half'] = [0.78, 0.55, 0.2];

@@ -30,13 +30,14 @@ import { saveManager, type SaveGame } from '../save/SaveManager';
 import type { MissionPackage } from '../missions/MissionPackage';
 import { forgetLevel, levelOf } from '../world/Level';
 import { QUALITY } from '../world/quality';
+import { Moments } from '../world/Moments';
 import { WorldManager } from '../world/WorldManager';
 import { GameLoop } from './GameLoop';
 import { InputManager, type Action } from './InputManager';
 import { SceneManager } from './SceneManager';
 import { finishedSave, Simulation } from './Simulation';
 
-interface Session { sim: Simulation; combat: CombatPresenter; /** Seconds since the player went down. */ lost: number; wantCheckpoint: boolean; view: PlayerCamera; /** The player's shadow. */ body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stage: ConversationStage | null; /** What the player's eyes rest on while talking or reading. */ focus: Framing; lastYaw: number; landed: number; saveIn: number; /** The line of a scene being spoken, and who performs it. */ said: SceneLine | null; voice: ConversationStage | null; /** The scene whose lead the player has declined by looking or moving for themselves. */ free: string | null }
+interface Session { sim: Simulation; combat: CombatPresenter; moments: Moments | null; /** Seconds since the player went down. */ lost: number; wantCheckpoint: boolean; view: PlayerCamera; /** The player's shadow. */ body: CharacterController; npcs: NPCManager; talking: InteractTarget | null; stage: ConversationStage | null; /** What the player's eyes rest on while talking or reading. */ focus: Framing; lastYaw: number; landed: number; saveIn: number; /** The line of a scene being spoken, and who performs it. */ said: SceneLine | null; voice: ConversationStage | null; /** The scene whose lead the player has declined by looking or moving for themselves. */ free: string | null }
 /** People who asked their system for less motion are never turned around. */
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const HELD: readonly string[] = ['page', 'glasses', 'mic'];
@@ -116,15 +117,16 @@ export class GameEngine {
       body.asShadow(); this.sm.scene.add(body.root, npcs.group);
       const view = new PlayerCamera(this.sm.camera, sim.physics);
       const combat = await CombatPresenter.create({ sim, view, camera: this.sm.camera, scene: this.sm.scene, body, npcs, soft: this.world.weather.soft, glow: this.world.weather.glow, detail }, c.model); if (this.disposed) { combat.dispose(); sim.dispose(); return; }
-      this.session = { sim, combat, lost: 0, wantCheckpoint: false, view, body, npcs, talking: null, stage: null, focus: { at: new THREE.Vector3(), fov: 50, lean: 0, near: 1 }, lastYaw: sim.player.bodyYaw, landed: 0, saveIn: 30, said: null, voice: null, free: null };
-      view.update(sim.player, 1, 0.016, useSettings.getState().fov, 0); this.world.vegetation.update(this.sm.camera.position, 0, true);
+      const moments = sim.pkg.moments ? new Moments(sim.pkg.moments, this.sm.scene, sim.story, this.world.level.terrain.heightAt, (id) => { sounds.play(id); view.landed = 2.6; }) : null;
+      this.session = { sim, combat, moments, lost: 0, wantCheckpoint: false, view, body, npcs, talking: null, stage: null, focus: { at: new THREE.Vector3(), fov: 50, lean: 0, near: 1 }, lastYaw: sim.player.bodyYaw, landed: 0, saveIn: 30, said: null, voice: null, free: null };
+      this.world.setHour(sim.mission.hour); view.update(sim.player, 1, 0.016, useSettings.getState().fov, 0); this.world.vegetation.update(this.sm.camera.position, 0, true);
       useGame.setState({ progress: 0.85, loadingLabel: 'Compiling materials' }); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera); if (this.disposed) return; this.sm.warm([body.root, npcs.group, ...combat.roots]);
       this.syncMission(); this.publish(); this.input.clear(); this.input.takeLook();
       useGame.setState({ scene: null, phase: 'playing', missionId: sim.pkg.def.id, characterId, replaying: replay, dialogue: null, toasts: [] }); this.overlay(opening ? 'intro' : null);
       if (opening) { const g = sim.serialize(); await saveManager.begin(g, from); this.keep(g); }
     } catch (e) { console.error(e); this.endSession(); this.input.unlock(); useGame.setState({ phase: 'menu', screen: 'main', replaying: false, error: 'The mission could not be loaded. Check your connection and try again.' }); }
   }
-  private endSession() { const s = this.session; if (!s) return; this.session = null; useGame.setState({ scene: null }); this.input.menuOpen = false; s.combat.dispose(); s.npcs.dispose(); s.body.dispose(); s.sim.dispose(); }
+  private endSession() { const s = this.session; if (!s) return; this.session = null; useGame.setState({ scene: null }); this.input.menuOpen = false; s.combat.dispose(); s.moments?.dispose(); s.npcs.dispose(); s.body.dispose(); s.sim.dispose(); }
 
   // --- UI-facing commands -------------------------------------------------
   overlay(o: Overlay) {
@@ -187,11 +189,11 @@ export class GameEngine {
   private interact() {
     const s = this.session!, now = s.sim.interaction.current; if (s.sim.player.down) return; const hands = s.combat.hands;
     if (now?.kind === 'door') { const open = s.sim.useDoor(now); if (open !== null) { hands.gesture(open ? 'push' : 'pull'); sounds.play(s.sim.doors.get(now.id)?.def.mat === 'steel' ? 'door_steel' : 'door_wood', now); this.publish(); } return; }
-    if (now?.kind === 'action') { const r = s.sim.encounter.act(now.id); if (r) hands.gesture(now.id.startsWith('revive_') ? 'help' : (s.sim.pkg.hands[now.id] as Gesture)); if (r === 'loadout') { audio.interact(); this.publish(); this.overlay('loadout'); return; } if (r === 'done') { if (s.sim.pkg.encounters.some((e) => e.power?.object === now.id)) sounds.play('power_down', now); else audio.interact(); this.publish(); return; } }
+    if (now?.kind === 'action') { const r = s.sim.encounter.act(now.id); if (r) hands.gesture(now.id.startsWith('revive_') ? 'help' : (s.sim.pkg.hands[now.id] as Gesture)); if (r === 'loadout') { audio.interact(); this.publish(); this.overlay('loadout'); return; } if (r === 'done') { const lamp = s.sim.pkg.encounters.find((e) => e.power?.object === now.id)?.power; if (lamp) sounds.play(lamp.sound ?? 'power_down', now); else audio.interact(); this.publish(); return; } }
     if (!now && s.sim.scene.current) { s.sim.scene.end(); this.scene(s); audio.ui('click'); return; }
     const i = s.sim.beginInteraction(); if (!i) return; this.scene(s);
     audio.interact(); s.talking = i.target; this.overlay('dialogue');
-    s.stage = new ConversationStage(i.target.kind === 'npc' ? s.npcs.get(i.target.id) : null, i.target.label, { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); if (i.target.kind === 'npc') s.npcs.get(i.target.id)?.eyes(s.focus.at); else { s.focus.at.set(i.target.x, i.target.y + (i.target.height ?? 1), i.target.z); const h = s.sim.pkg.hands[i.target.id]; if (h) { if (HELD.includes(h)) hands.take(h as Held); else hands.gesture(h as Gesture); } }
+    s.stage = new ConversationStage(i.target.kind === 'npc' ? s.npcs.get(i.target.id) : null, [i.target.label, ...(i.target.kind === 'npc' ? [s.sim.nameOf(i.target.id)] : [])], { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); if (i.target.kind === 'npc') s.npcs.get(i.target.id)?.eyes(s.focus.at); else { s.focus.at.set(i.target.x, i.target.y + (i.target.height ?? 1), i.target.z); const h = s.sim.pkg.hands[i.target.id]; if (h) { if (HELD.includes(h)) hands.take(h as Held); else hands.gesture(h as Gesture); } }
     useGame.setState({ dialogue: { targetId: i.target.id, title: i.target.label, kind: i.target.kind === 'npc' ? 'npc' : 'object', lines: i.lines, index: 0 } }); this.perform(i.lines[0]);
   }
 
@@ -200,7 +202,7 @@ export class GameEngine {
   /** Shows what the scene does now: who speaks, and whether the view is being led. */
   private scene(s: Session) {
     const { current: c, line } = s.sim.scene; if (line !== s.said) {
-      s.voice?.end(); s.voice = null; s.said = line; if (line) { const { who, radio, speaker, ...l } = line; s.voice = new ConversationStage(radio ? null : s.npcs.get(who), speaker, { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); s.voice.line({ ...l, speaker }); if (radio) sounds.play('radio'); else audio.dialogue(); useCombat.getState().bark(speaker, line.text); }
+      s.voice?.end(); s.voice = null; s.said = line; if (line) { const { who, radio, speaker, ...l } = line; s.voice = new ConversationStage(radio ? null : s.npcs.get(who), [speaker], { onAudio: (path) => void audio.voice(`${import.meta.env.BASE_URL}assets/voice/${path}`) }); s.voice.line({ ...l, speaker }); if (radio) sounds.play('radio'); else audio.dialogue(); useCombat.getState().bark(speaker, line.text); }
     }
     const was = useGame.getState().scene, guided = !!c && s.sim.scene.leads && s.free !== c.id && useSettings.getState().guidedLook && !CALM.matches; if (was?.id !== c?.id || was?.guided !== (c ? guided : undefined)) useGame.setState({ scene: c ? { id: c.id, guided, fade: !!c.fade } : null }); return guided;
   }
@@ -212,9 +214,9 @@ export class GameEngine {
 
   // --- frame ---------------------------------------------------------------
   private step(dt: number) {
-    const s = this.session!, p = s.sim.player, active = useGame.getState().overlay === null;
+    const s = this.session!, p = s.sim.player; this.world.towards = s.sim.mission.hour; const active = useGame.getState().overlay === null;
     const intent = active ? this.input.intent() : NO_INTENT; if (intent.x || intent.z || intent.jump || intent.crouch) s.free = s.sim.scene.current?.id ?? s.free;
-    s.sim.fixedUpdate(intent, dt); s.combat.step(); if (s.sim.encounter.checkpoint) s.wantCheckpoint = true; if (s.wantCheckpoint && s.sim.canSave && p.grounded) void this.checkpoint();
+    s.sim.fixedUpdate(intent, dt); for (const o of s.sim.pkg.objects) if (o.gone) this.world.gone[o.gone(s.sim.story) ? 'add' : 'delete'](o.id); s.combat.step(); s.moments?.update(dt, s.sim.story); if (s.sim.encounter.checkpoint) s.wantCheckpoint = true; if (s.wantCheckpoint && s.sim.canSave && p.grounded) void this.checkpoint();
     if (p.down && (s.lost += dt) > 2.4) { this.overlay('failed'); return; }
     if (p.jumped) { audio.jump(); s.view.jumped = true; }
     if (p.landedAt > 1.5) { s.landed = s.view.landed = p.landedAt; const k = Math.min(1, p.landedAt / 10); audio.land(k); this.world.weather.footstep(p.pos.x, p.pos.y, p.pos.z, 1 + k * 2); }
