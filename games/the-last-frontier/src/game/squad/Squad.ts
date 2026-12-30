@@ -136,6 +136,7 @@ export class Squad {
   has(t: Trait) { return this.own === t || this.members.some((m) => !m.down && m.role.trait === t); }
   get(id: string) { return this.members.find((m) => m.id === id); }
   join(m: SquadMember) { this.members.push(m); }
+  /** Somebody stays behind. */ part(id: string) { const i = this.members.findIndex((m) => m.id === id); if (i >= 0) this.members.splice(i, 1); }
 
   command(order: OrderId, at: Point | null = null, target: string | null = null): boolean {
     const fit = this.members.filter((m) => !m.down), L = this.world.leader; if (!fit.length) return false; const quick = this.has('coordinate') ? 0.5 : 1;

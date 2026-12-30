@@ -18,6 +18,10 @@ export const DECIDED: Record<DecisionId, { mission: string; about: string; answe
   yard: { mission: 'm02_ghost_signal', about: 'The men at the health post', answers: { unseen: 'They never knew you were inside', talked: 'You talked them into leaving', seen: 'They saw you, and nobody fired', fought: 'Taken in a fight', passed: 'Left alone' } },
   briefing: { mission: 'm02_ghost_signal', about: 'Your report to Lt Col Sanyal', answers: { open: 'Everything you know', guarded: 'Only what you were sure of' } },
   dar: { mission: 'm02_ghost_signal', about: 'Havildar Yusuf Dar', answers: { called: 'Reported over the radio', clinic: 'Taken down to the health post', sheltered: 'Hidden, with Gonbo\'s people' } },
+  stanzin: { mission: 'm03_forgotten_station', about: 'Stanzin Wangdus and his set', answers: { vouched: 'You put your name under his', relieved: 'Relieved, as Sector asked' } },
+  station_entry: { mission: 'm03_forgotten_station', about: 'The way into the station', answers: { invited: 'You gave the name of the pass', unnoticed: 'Down the ventilation shaft', forced: 'Through the door, with a crowbar' } },
+  pant: { mission: 'm03_forgotten_station', about: 'Ishwar Pant', answers: { working: 'He goes on working, with you beside him', held: 'He stays in the station until his drawings are checked', arrested: 'Arrested, as ordered' } },
+  water: { mission: 'm03_forgotten_station', about: 'When the water came', answers: { door: 'You wound Door Four shut', archive: 'You carried the archive out' } },
 };
 /** Things that can be shown to somebody who does not believe you. */
 export const EVIDENCE: Record<string, { title: string; text: string }> = {
@@ -28,6 +32,10 @@ export const EVIDENCE: Record<string, { title: string; text: string }> = {
   search_sheet: { title: 'The search sheet', text: 'An order to find two of your men, typed half an hour after one of them called for help.' },
   gauge_paper: { title: 'A strip from the drum', text: 'Seven months of a level that only rises, torn off between two readings.' },
   waybills: { title: 'Waybills from the works shed', text: 'Cement and pipe going up past Kuhasa at night, under a lorry company\'s stamp.' },
+  letter_samples: { title: 'The typed samples', text: 'Four sheets from the orderly room, with the letter that drops below the line. The same machine wrote the evacuation orders.' },
+  three_warnings: { title: 'The three warnings', text: 'Ishwar Pant\'s letters of 2024, 2025 and this spring, with the army\'s stamps on them. The third carries the initials of the task force.' },
+  true_drawing: { title: 'Sheet 14, Gallery Two', text: 'The gallery that was never there, as it was driven in 2006. It runs under the moraine, below the line where Pant wants to cut.' },
+  measurements: { title: 'Lt Bhandari\'s measurements', text: 'The lower gallery, taken with a tape. It is eleven metres longer than the plan on the wall.' },
 };
 export const EVIDENCE_WORDS: Record<CampaignSave['evidence'][string], string> = { held: 'You have it', copied: 'You have a copy', given: 'Handed over', lost: 'Lost' };
 export const WHEREABOUTS_WORDS: Record<CampaignSave['people'][keyof CampaignSave['people']], string | null> = { with_us: null, elsewhere: 'Not with the squad', hurt: 'Hurt, and being looked after', held: 'Being held', lost: 'Lost' };

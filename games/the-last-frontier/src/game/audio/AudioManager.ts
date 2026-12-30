@@ -2,7 +2,7 @@ import type { Settings } from '../../store/settingsStore';
 import { sounds } from './SoundBank';
 
 type Bus = 'ambience' | 'effects' | 'music';
-export type Surface = 'earth' | 'gravel' | 'wood' | 'concrete';
+export type Surface = 'earth' | 'gravel' | 'wood' | 'concrete' | 'water' | 'snow';
 
 /** All sound is synthesised at run time with Web Audio, so nothing here is sampled or licensed from elsewhere. */
 export class AudioManager {
@@ -49,6 +49,8 @@ export class AudioManager {
     const v = (0.35 + 0.65 * power) * 1.1, r = 0.88 + Math.random() * 0.24;
     if (surface === 'wood') { this.burst(210 * r, 1.4, 0.12, v); this.tone(95 * r, 0.09, 0.12 * v, 'sine', this.buses.effects); }
     else if (surface === 'concrete') { this.burst(900 * r, 0.8, 0.06, v * 0.7); this.burst(160 * r, 1, 0.08, v * 0.8); }
+    else if (surface === 'water') { this.burst(760 * r, 0.6, 0.2, v * 0.6); this.burst(1700 * r, 0.5, 0.26, v * 0.35, 0.05); this.burst(260 * r, 0.8, 0.14, v * 0.6); }
+    else if (surface === 'snow') { this.burst(1250 * r, 0.9, 0.13, v * 0.42); this.burst(640 * r, 0.8, 0.12, v * 0.45, 0.04); this.burst(150 * r, 1, 0.08, v * 0.4); }
     else if (surface === 'gravel') { this.burst(2300 * r, 0.7, 0.1, v * 0.75); this.burst(1500 * r, 0.8, 0.09, v * 0.5, 0.035); this.burst(170 * r, 1, 0.08, v * 0.7); }
     else { this.burst(520 * r, 0.6, 0.11, v * 0.55); this.burst(130 * r, 1, 0.09, v); }
   }

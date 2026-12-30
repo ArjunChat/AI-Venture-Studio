@@ -6,6 +6,7 @@ import { Bonds, Mind, type MindSave } from './Mind';
 export const DECISIONS = {
   first_question: ['evacuation', 'kestrel', 'civilians'], approach: ['quiet', 'quick'], elder: ['promised', 'pressed', 'warned'], relay_plan: ['caution', 'action'], junction: ['unseen', 'seen', 'fought', 'passed'], wounded: ['treated', 'left'], witness: ['left', 'fetched'], report: ['shared', 'withheld'], recording: ['officer', 'squad', 'nobody'],
   camp_view: ['willing', 'taken', 'open'], sent: ['now', 'held'], searchers: ['unseen', 'talked', 'seen', 'fought', 'passed'], yard: ['unseen', 'talked', 'seen', 'fought', 'passed'], briefing: ['open', 'guarded'], dar: ['called', 'clinic', 'sheltered'],
+  stanzin: ['vouched', 'relieved'], station_entry: ['invited', 'unnoticed', 'forced'], pant: ['working', 'held', 'arrested'], water: ['door', 'archive'],
 } as const;
 export type DecisionId = keyof typeof DECISIONS;
 export type Decision<K extends DecisionId> = (typeof DECISIONS)[K][number];

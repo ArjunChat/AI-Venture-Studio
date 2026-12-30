@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import type { StoryEventId } from '../../data/story/people';
 import type { DialogueChoice, DialogueLine } from '../../data/dialogue/mission01';
 import { FIRST_MISSION, missionById } from '../../data/campaign/missions';
 import { SQUAD } from '../../data/combat/squad';
@@ -15,7 +16,7 @@ import { Doors } from '../interaction/Doors';
 import { InteractionManager, type InteractTarget } from '../interaction/InteractionManager';
 import { MissionManager } from '../missions/MissionManager';
 import { EncounterDirector } from '../missions/EncounterDirector';
-import { weaponsSafe, type MissionPackage } from '../missions/MissionPackage';
+import { weaponsSafe, type MissionPackage, type Whereabouts } from '../missions/MissionPackage';
 import type { MissionDef, ObjectiveDef, OptionalDef, OptionalState } from '../missions/types';
 import { NarrativeManager } from '../narrative/NarrativeManager';
 import { gather, NPCMotion } from '../npcs/Patrol';
@@ -26,7 +27,7 @@ import type { MoveIntent } from '../player/PlayerState';
 import { SAVE_VERSION, type SaveGame } from '../save/SaveManager';
 import { SceneDirector } from '../scenes/SceneDirector';
 import { StoryDirector } from '../story/StoryDirector';
-import { levelOf } from '../world/Level';
+import { inside, levelOf } from '../world/Level';
 
 export interface SimulationEvents {
   onObjectiveComplete?(done: ObjectiveDef, next: ObjectiveDef | null): void;
@@ -36,6 +37,7 @@ export interface SimulationEvents {
   onDiscover?(l: WorldLocation): void;
 }
 
+/** Nobody wades into water deeper than this. */ const DEEP = 1.15;
 /** Buildings and walkable ground of a level, or of the Silent Valley. */
 export const getLayout = (def = SILENT_VALLEY) => levelOf(def).layout;
 export const getNav = (def = SILENT_VALLEY) => levelOf(def).nav;
@@ -76,7 +78,7 @@ export class Simulation {
     this.player = new PlayerController(physics, this.terrain);
     const { spawn } = this.level.def; this.player.teleport(spawn.x, spawn.z); this.player.yaw = this.player.bodyYaw = spawn.yaw;
     const civilians: Body[] = [...this.people.values()].map((n) => ({ id: n.def.id, side: 'civilian', get eye() { return n.low ? 1.06 : 1.66; }, get standing() { return !n.following; }, pos: n }));
-    this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: this.level.nav, terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians, safe: (x, z) => weaponsSafe(pkg, x, z), doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
+    this.combat = new CombatSystem({ world: physics.world, surfaces: c.surfaces, player: this.player, nav: this.level.nav, terrain: this.terrain, surfaceAt: this.surfaceAt, difficulty, trait: SQUAD[characterId].trait, civilians: () => civilians.filter((c) => !this.people.get(c.id)!.absent), safe: (x, z) => weaponsSafe(pkg, x, z), doorways: this.doorways, handle: (t, by) => this.encounter.delegated(t, by) });
     this.encounter = new EncounterDirector({ pkg, combat: this.combat, mission: this.mission, narrative: this.narrative, people: this.people, interaction: this.interaction, player: this.player, groundAt: this.terrain.heightAt, story: () => this.story });
     this.story = new StoryDirector({ pkg, mission: this.mission, narrative: this.narrative, combat: this.combat, encounter: this.encounter, people: this.people, player: this.player, now: () => this.playSeconds, canSee: this.canSee }); this.encounter.onErrand = (t) => this.story.inspected(t);
     this.scene = new SceneDirector(pkg.scenes ?? [], { story: this.story, combat: this.combat, people: this.people, player: this.player, now: () => this.playSeconds, busy: () => this.engaged, canSee: this.canSee });
@@ -85,19 +87,56 @@ export class Simulation {
     const pkg = mission ?? (save ? missionById(save.mission.missionId) : FIRST_MISSION); if (!pkg) throw new Error(`Unknown mission ${save!.mission.missionId}`);
     const s = new Simulation(await PhysicsManager.create(), pkg, characterId, events, difficulty);
     s.replay = replay; if (outfit) s.outfit = sanitizeOutfit(characterId, outfit);
-    if (save) s.restore(save);
+    if (save) s.restore(save); else s.arrange(true);
     return s;
+  }
+
+  // --- what the mission moves -------------------------------------------------------------------------------------
+  /** Height of each body of water, from its base. */ readonly water = new Map<string, number>(); private readonly spot = new Map<string, number>(); /** Counts every time the player was taken somewhere else at once. */ moved = 0; private arrangeIn = 0;
+  /** Where the water stands over the ground here: its surface, or -Infinity. */
+  waterAt(x: number, z: number) { let y = -Infinity; for (const f of this.pkg.flood ?? []) if (inside(f.area, x, z)) y = Math.max(y, this.terrain.heightAt(f.base.x, f.base.z) + (this.water.get(f.id) ?? f.from)); return y; }
+  private rise(dt: number) {
+    const list = this.pkg.flood; if (!list) return; const p = this.player;
+    for (const f of list) {
+      const now = this.water.get(f.id) ?? f.from, { to, rate } = f.level(this.story), base = this.terrain.heightAt(f.base.x, f.base.z), held = inside(f.area, p.pos.x, p.pos.z) ? Math.max(now, p.pos.y - base + DEEP) : Infinity;
+      this.water.set(f.id, now < to ? Math.min(to, held, now + rate * dt) : Math.max(to, now - rate * dt)); // it never closes over somebody who is still down there
+    }
+    const depth = this.waterAt(p.pos.x, p.pos.z) - p.pos.y; p.move.wade = depth > 0.08 ? Math.max(0.42, 1 - depth * 0.5) : 1; this.wet = Math.max(0, depth);
+    p.refuses = (x, z) => { const y = this.waterAt(x, z), to = this.terrain.heightAt(x, z); return y - to > DEEP && to < this.terrain.heightAt(p.pos.x, p.pos.z) - 0.02; };
+  }
+  /** How deep the player stands in water. */ wet = 0;
+  /** Puts people where the story has them, as soon as nobody can see it happen. */
+  private arrange(now = false) {
+    for (const [id, list] of Object.entries(this.pkg.whereabouts ?? {})) {
+      const n = this.people.get(id); if (!n) continue; const i = list.findIndex((w) => w.when(this.story)); if (i < 0 || i === (this.spot.get(id) ?? -1)) continue; const { at } = list[i], d = Math.hypot(n.x - this.player.pos.x, n.z - this.player.pos.z);
+      if (!now && ((!n.absent && d < 45 && this.canSee(id)) || (at && Math.hypot(at.x - this.player.pos.x, at.z - this.player.pos.z) < 9))) continue; this.spot.set(id, i); if (this.combat.squad.get(id)) { this.combat.squad.part(id); n.release(); } n.put(at, !at ? 0 : at.seat === undefined ? this.floorAt(at.x, at.z) : this.terrain.heightAt(at.x, at.z));
+    }
+    for (const [id, f] of Object.entries(this.pkg.locks ?? {})) { const d = this.doors.get(`door_${id}`); if (!d) continue; const open = f(this.story); if (now && open !== null) d.set(open); d.hold(open); const { hinge: [hx, , hz], yaw, w } = d.def; this.level.nav.bar(id, hx, hz, hx + Math.cos(yaw) * w, hz - Math.sin(yaw) * w, open === false); }
+  }
+  /** Takes the player, and whoever walks with them, somewhere else. */
+  relocate(to: Whereabouts) {
+    const p = this.player; p.teleport(to.x, to.z, this.floorAt(to.x, to.z) + 0.05); p.yaw = p.bodyYaw = to.yaw; p.pitch = 0; this.moved++; let k = 0;
+    for (const m of this.combat.squad.members) { const side = k++ ? 1 : -1, q = this.level.nav.nearest(to.x + Math.sin(to.yaw) * 1.6 + Math.cos(to.yaw) * 0.6 * side, to.z + Math.cos(to.yaw) * 1.6 - Math.sin(to.yaw) * 0.6 * side, 3) ?? to; m.walk.place(q.x, q.z, this.floorAt(q.x, q.z)); m.walk.yaw = to.yaw; }
+  }
+  private readonly past = new Set<string>();
+  /** Afterwards: whatever took its time is done, and everybody stands where that leaves them. */
+  private cut(silent = false) { for (const [e, to] of Object.entries(this.pkg.cuts ?? {}) as [StoryEventId, Whereabouts][]) if (!this.past.has(e) && this.story.did(e)) { this.past.add(e); if (!silent) { this.relocate(to); this.arrange(true); } } }
+  /** Something done with the hands. */
+  act(target: string): 'loadout' | 'done' | 'moved' | null {
+    if (this.combat.contact && !target.startsWith('revive_') && (this.pkg.passages?.[target] || this.pkg.acts?.[target])) return null;
+    const way = this.pkg.passages?.[target]; if (way) { this.relocate(way.to); if (way.event) this.story.apply({ event: way.event }); this.story.inspected(target); return 'moved'; }
+    const a = this.pkg.acts?.[target]; if (a) { a.run(this.story); this.story.inspected(target); this.mission.handle({ type: 'inspect', object: target }); return 'done'; } return this.encounter.act(target);
   }
 
   /** Objects that can be taken or lose their use. */ private get leaving() { return (this.passing ??= this.pkg.objects.filter((o) => o.gone)); } private passing?: MissionPackage['objects'];
   fixedUpdate(intent: MoveIntent, dt: number) {
-    this.playSeconds += dt; this.combat.events.length = 0; this.combat.dark = this.pkg.def.objectives[0].hour === undefined ? 0 : 1 - this.mission.hour;
+    this.playSeconds += dt; this.combat.events.length = 0; this.rise(dt); if ((this.arrangeIn -= dt) < 0) { this.arrangeIn = 0.4; this.arrange(); } this.combat.dark = this.pkg.def.objectives[0].hour === undefined ? 0 : 1 - this.mission.hour;
     const goal = this.mission.current?.goal, { x, z } = this.player.pos;
     const move = this.combat.control(intent, dt), near: { x: number; z: number; radius: number }[] = [];
     const briefed = this.combat.squad.active, all = [...this.people.values()]; if ((this.social -= dt) < 0) { this.social = 0.5; gather(all); }
-    for (const p of all) { if (!p.following) near.push({ x: p.x, z: p.z, radius: 0.55 }); p.update(dt, { player: this.player.pos, needed: (goal?.type === 'talk' && goal.npc === p.def.id) || this.story.expects(p.def.id, Math.hypot(p.x - x, p.z - z)), briefed, story: this.story, doorways: this.doorways, others: all.filter((o) => o !== p && !o.following && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2).map((o) => ({ x: o.x, z: o.z, radius: 0.5 })), aimedAt: this.story.threatened === p.def.id }); }
+    for (const p of all) { if (!p.following) near.push({ x: p.x, z: p.z, radius: p.absent ? 0 : 0.55 }); p.update(dt, { player: this.player.pos, needed: (goal?.type === 'talk' && goal.npc === p.def.id) || this.story.expects(p.def.id, Math.hypot(p.x - x, p.z - z)), briefed, story: this.story, doorways: this.doorways, others: all.filter((o) => o !== p && !o.following && !o.absent && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2).map((o) => ({ x: o.x, z: o.z, radius: 0.5 })), aimedAt: this.story.threatened === p.def.id }); }
     this.player.update(move, dt); this.physics.step(); this.combat.update(dt, near);
-    this.doors.update(dt, this.player.pos, [...[...this.people.values()].filter((p) => !p.following), ...this.combat.squad.members.map((m) => ({ x: m.pos.x, z: m.pos.z, speed: m.speed }))]);
+    this.doors.update(dt, this.player.pos, [...[...this.people.values()].filter((p) => !p.following && !p.absent), ...this.combat.squad.members.map((m) => ({ x: m.pos.x, z: m.pos.z, speed: m.speed }))]);
     this.trackLocation();
     const p = this.player; this.encounter.update(dt); this.scene.update(dt); this.story.update(dt, this.location?.id ?? null); for (const o of this.leaving) this.interaction.get(o.id)!.disabled = o.gone!(this.story); this.interaction.update({ x: p.pos.x, y: p.pos.y, z: p.pos.z, eye: p.eye, yaw: p.yaw, pitch: p.pitch }, this.inSight);
   }
@@ -139,7 +178,7 @@ export class Simulation {
   hear(line: DialogueLine, target: InteractTarget) { this.story.hear(line, target.kind === 'npc' ? target.id : null); }
   choose(choice: DialogueChoice, target: InteractTarget) { if (choice.flag) this.narrative.flags.add(choice.flag); this.story.choose(choice, target.kind === 'npc' ? target.id : null); }
   endInteraction(target: InteractTarget) {
-    this.engaged = false;
+    this.engaged = false; this.cut();
     if (target.kind === 'npc') this.story.met(target.id); else this.story.inspected(target.id);
     if (target.kind === 'npc' ? this.combat.squad.get(target.id) : false) return;
     this.mission.handle(target.kind === 'npc' ? { type: 'talk', npc: target.id } : { type: 'inspect', object: target.id });
@@ -150,7 +189,7 @@ export class Simulation {
     return {
       version: SAVE_VERSION, savedAt: Date.now(), playSeconds: this.playSeconds, characterId: this.characterId, customization: { ...this.outfit },
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.move.stamina },
-      mission: this.mission.serialize(), discovered: [...this.mission.discovered], flags: [...this.narrative.flags], doors: this.doors.serialize(), combat: this.encounter.serialize(), world, campaign: settled(this.campaign.serialize(), world, this.pkg), ...(this.replay ? { replay: true as const } : {}),
+      mission: this.mission.serialize(), discovered: [...this.mission.discovered], flags: [...this.narrative.flags], doors: this.doors.serialize(), ...(this.pkg.flood ? { water: Object.fromEntries(this.water) } : {}), combat: this.encounter.serialize(), world, campaign: settled(this.campaign.serialize(), world, this.pkg), ...(this.replay ? { replay: true as const } : {}),
     };
   }
   private restore(s: SaveGame) {
@@ -158,7 +197,8 @@ export class Simulation {
     const p = this.player;
     p.teleport(s.player.x, s.player.z, Math.max(s.player.y, this.terrain.heightAt(s.player.x, s.player.z)) + 0.03);
     p.yaw = p.bodyYaw = s.player.yaw; p.pitch = s.player.pitch; p.health = s.player.health; p.move.stamina = s.player.stamina;
-    this.mission.restore(s.mission, s.discovered); s.flags.forEach((f) => this.narrative.flags.add(f)); this.playSeconds = s.playSeconds; this.encounter.restore(s.combat); this.doors.restore(s.doors, p.pos); this.story.restore(s.world); this.campaign.restore(s.campaign);
+    this.mission.restore(s.mission, s.discovered); s.flags.forEach((f) => this.narrative.flags.add(f)); this.playSeconds = s.playSeconds; for (const [k, v] of Object.entries(s.water ?? {})) this.water.set(k, v);
+    if (s.world) this.story.restore(s.world); this.arrange(true); this.encounter.restore(s.combat); this.doors.restore(s.doors, p.pos); if (!s.world) this.story.restore(undefined); this.arrange(true); this.cut(true); this.campaign.restore(s.campaign);
   }
   dispose() { this.physics.dispose(); }
 }

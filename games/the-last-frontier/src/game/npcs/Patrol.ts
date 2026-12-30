@@ -17,21 +17,29 @@ export class NPCMotion {
   readonly walk: Walker; readonly routine: Routine; mood: NPCMood = 'routine'; /** Kneeling behind something. */ low = false; /** Somebody standing with them, for a word. */ company: NPCMotion | null = null; /** Where a scene wants them. Danger and a weapon pointed at them come first. */ mark: { x: number; z: number; yaw: number } | null = null;
   private at = 0; private wait: number; private near = 0; private alarm = 0; private react = 0; private source: Point | null = null; private flinch = 0; private hoped = 0; private owed = 0; private tick: number; private lead: { pos: Vec3; yaw: number; speed: number } | null = null; private led = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
   constructor(readonly def: NPCDef, r: Routine, readonly target: InteractTarget, private readonly collider: RAPIER.Collider, nav: NavGrid, ground: GroundAt) {
-    this.routine = { ...r, stations: r.stations.map((g) => (def.seat !== undefined || nav.walkable(g.x, g.z) ? g : { ...g, ...(nav.nearest(g.x, g.z, 2) ?? {}) })) }; this.walk = new Walker(nav, ground, def.x, target.y, def.z, def.yaw); this.wait = this.routine.stations[0].wait; this.tick = def.id.length;
+    this.routine = { ...r, stations: r.stations.map((g) => (def.seat !== undefined || nav.walkable(g.x, g.z) ? g : { ...g, ...(nav.nearest(g.x, g.z, 2) ?? {}) })) }; this.seat = def.seat; this.walk = new Walker(nav, ground, def.x, target.y, def.z, def.yaw); this.wait = this.routine.stations[0].wait; this.tick = def.id.length;
   }
   get x() { return this.lead ? this.led.x : this.walk.pos.x; } get y() { return this.lead ? this.led.y : this.walk.pos.y; } get z() { return this.lead ? this.led.z : this.walk.pos.z; }
   get yaw() { return this.lead ? this.led.yaw : this.walk.yaw; } get speed() { return this.lead ? this.led.speed : this.walk.speed; }
   get station(): Station { return this.routine.stations[this.at]; } /** Standing at the place they meant to be. */ get settled() { return !this.walk.moving && this.walk.speed < 0.1 && (this.mood === 'routine' || this.mood === 'called') && this.walk.distanceTo(this.station) < 1.2; }
   private post = 0; /** Where the mission expects them now. */ get atPost() { return this.walk.distanceTo(this.routine.stations[this.post]) < 1.2; }
+  /** Height of the seat they are on, if any. */ seat: number | undefined; /** Not here at all. */ absent = false; /** Has a place of their own and does not walk with the player. */ apart = false;
+  /** Is somewhere else from now on, and stays there. */
+  put(w: { x: number; z: number; yaw: number; seat?: number; habits?: Station['habits'] } | null, y: number) {
+    this.apart = true; this.absent = !w; this.target.disabled = !w; this.collider.setEnabled(!!w && !this.lead); if (!w) { this.target.y = -500; return; } if (this.lead) return;
+    this.seat = w.seat; this.routine.stations = [{ place: 'here', x: w.x, z: w.z, yaw: w.yaw, wait: 999, habits: w.habits }]; this.routine.danger = { ...this.routine.danger, x: w.x, z: w.z, yaw: w.yaw }; this.at = this.post = 0; this.wait = 999;
+    this.walk.place(w.x, w.z, y + (w.seat ?? 0)); this.walk.yaw = w.yaw; const t = this.target; t.x = w.x; t.y = y + (w.seat ?? 0); t.z = w.z; t.height = w.seat === undefined ? 1.55 : 0.62; this.collider.setTranslation({ x: w.x, y: t.y + 0.9, z: w.z });
+  }
   follow(l: { pos: Vec3; yaw: number; speed: number }) { this.lead = l; this.collider.setEnabled(false); this.target.soft = true; this.target.range = 2; this.mood = 'routine'; this.low = false; this.sync(); }
+  /** No longer walks with the player. */ release() { this.lead = null; this.target.soft = false; }
   get following() { return this.lead !== null; }
   private sync() { const l = this.lead!; Object.assign(this.led, { x: l.pos.x, y: l.pos.y, z: l.pos.z, yaw: l.yaw, speed: l.speed }); this.target.x = l.pos.x; this.target.y = l.pos.y; this.target.z = l.pos.z; }
 
   /** A sound somebody would react to: `real` when it means danger, otherwise it only makes them look round. */
-  hear(from: Point, real: boolean) { if (this.lead) return; this.source = { x: from.x, z: from.z }; if (!real) { if (this.mood === 'routine') this.flinch = 1.6; return; } if (this.alarm <= 0) { this.react = this.routine.danger.react; this.walk.stop(); } this.alarm = PATROL.calmAfter; }
+  hear(from: Point, real: boolean) { if (this.lead || this.absent) return; this.source = { x: from.x, z: from.z }; if (!real) { if (this.mood === 'routine') this.flinch = 1.6; return; } if (this.alarm <= 0) { this.react = this.routine.danger.react; this.walk.stop(); } this.alarm = PATROL.calmAfter; }
 
   update(step: number, s: Surroundings) {
-    if (this.lead) { this.sync(); return; } if (this.def.seat !== undefined) { this.alarm -= step; this.mood = s.aimedAt ? 'threatened' : this.alarm > 0 ? 'danger' : 'routine'; return; } // they sit where they sit
+    if (this.lead) { this.sync(); return; } if (this.absent) return; if (this.seat !== undefined) { this.alarm -= step; this.mood = s.aimedAt ? 'threatened' : this.alarm > 0 ? 'danger' : 'routine'; return; } // they sit where they sit
     const p = this.walk.pos, d = Math.hypot(s.player.x - p.x, s.player.z - p.z); this.owed += step; if (d > PATROL.far && ++this.tick % PATROL.everyFar) return; const dt = this.owed; this.owed = 0;
     this.flinch -= dt; this.alarm -= dt; let speed = this.routine.pace, face: number | null = null;
     if (s.aimedAt) { // hands off everything, eyes on the weapon, a step back
@@ -60,5 +68,5 @@ export class NPCMotion {
 }
 /** Pairs up people who stand together with nothing pressing, so they turn to each other. */
 export function gather(people: Iterable<NPCMotion>) {
-  const list = [...people]; for (const a of list) { if (a.following) { a.company = null; continue; } a.company = a.settled ? list.find((b) => b !== a && !b.following && b.settled && Math.hypot(a.x - b.x, a.z - b.z) < 5.8) ?? null : null; }
+  const list = [...people]; for (const a of list) { if (a.following || a.absent) { a.company = null; continue; } a.company = a.settled ? list.find((b) => b !== a && !b.following && !b.absent && b.settled && Math.hypot(a.x - b.x, a.z - b.z) < 5.8) ?? null : null; }
 }

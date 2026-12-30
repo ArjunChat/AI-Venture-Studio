@@ -26,6 +26,7 @@ export class PlayerController {
   /** The torch clipped to the shoulder strap. */ torch = false;
   grounded = false; crouched = false;
   eye: number = PLAYER.eyeStand;
+  /** Says where the player will not go: into deep water. */ refuses: ((x: number, z: number) => boolean) | null = null;
   /** Events raised during the last update. */
   landedAt = 0; jumped = false;
   private airTime = 0;
@@ -93,7 +94,8 @@ export class PlayerController {
     this.jumped = m.update(intent, this.yaw, this.grounded, this.crouched, dt);
     if (this.jumped) this.kcc.disableSnapToGround(); else if (m.vy <= 0) this.kcc.enableSnapToGround(0.45);
 
-    const want = { x: (m.vx + (push?.x ?? 0)) * dt, y: m.vy * dt, z: (m.vz + (push?.z ?? 0)) * dt }, far = Math.hypot(want.x, want.z); this.kcc.computeColliderMovement(this.collider, want);
+    const want = { x: (m.vx + (push?.x ?? 0)) * dt, y: m.vy * dt, z: (m.vz + (push?.z ?? 0)) * dt }, r = this.refuses; if (r) { const p = this.pos; if (want.x && r(p.x + Math.sign(want.x) * 0.3, p.z)) want.x = m.vx = 0; if (want.z && r(p.x, p.z + Math.sign(want.z) * 0.3)) want.z = m.vz = 0; }
+    const far = Math.hypot(want.x, want.z); this.kcc.computeColliderMovement(this.collider, want);
     let d: { x: number; y: number; z: number } = this.kcc.computedMovement();
     if (this.grounded && !this.lift && !this.jumped && far > 1e-3 && Math.hypot(d.x, d.z) < far * 0.5) { const h = this.ledge(want.x / far, want.z / far); if (h) this.lift = { to: this.pos.y + h + 0.03, left: 0.5 }; }
     if (this.lift) d = this.climb(want, far, dt);

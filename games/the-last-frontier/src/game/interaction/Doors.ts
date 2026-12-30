@@ -21,7 +21,7 @@ export class Door {
   }
   /** Rotation of the leaf about its hinge, world space. */
   get yaw() { return this.def.yaw + this.angle(this.amount); }
-  private angle(k: number) { return this.side * OPEN * k * k * (3 - 2 * k); }
+  private angle(k: number) { return this.side * (this.def.swing ?? OPEN) * k * k * (3 - 2 * k); }
   get isOpen() { return this.want; }
   private turn(now: boolean) { const a = this.yaw / 2, q = { x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }; if (now) this.body.setRotation(q, true); this.body.setNextKinematicRotation(q); }
   private describe() { const t = this.target, r = this.def.w * 0.62; t.verb = this.want ? 'Close' : 'Open'; t.x = this.def.hinge[0] + Math.cos(this.yaw) * r; t.z = this.def.hinge[2] - Math.sin(this.yaw) * r; }
@@ -37,6 +37,8 @@ export class Door {
     const next = to > this.amount ? Math.min(1, this.amount + dt / TIME) : Math.max(0, this.amount - dt / TIME); if (people.some((p) => this.gap(p, next) < 0.46 && this.gap(p, next) < this.gap(p, this.amount))) return false;
     this.amount = next; this.turn(false); this.describe(); return true;
   }
+  /** Moved by the story rather than by a hand. Null gives it back to whoever pushes it. */
+  hold(open: boolean | null) { this.target.disabled = open !== null; if (open !== null && open !== this.want) { this.want = open; this.describe(); } }
   /** At once, for loading a game. */
   set(open: boolean, side = this.side) { this.want = open; this.side = side; this.amount = open ? 1 : 0; this.turn(true); this.describe(); }
   near(p: Person) { return Math.hypot(p.x - this.def.x, p.z - this.def.z); }
@@ -51,7 +53,7 @@ export class Doors {
   get(target: string) { return this.list.find((d) => d.target.id === target); }
   /** `walkers` are people who open doors for themselves on their way through. */
   update(dt: number, player: Person, walkers: readonly (Person & { speed: number })[]) {
-    for (const d of this.list) { if (!d.isOpen && d.amount === 0) { const w = walkers.find((p) => p.speed > 0.25 && d.near(p) < 1.25); if (w) d.toggle(w); } d.update(dt, [player, ...walkers]); }
+    for (const d of this.list) { if (!d.isOpen && d.amount === 0 && !d.target.disabled) { const w = walkers.find((p) => p.speed > 0.25 && d.near(p) < 1.25); if (w) d.toggle(w); } d.update(dt, [player, ...walkers]); }
   }
   serialize() { return this.list.filter((d) => d.isOpen).map((d) => (d.side > 0 ? d.def.id : `${d.def.id}-`)); }
   /** Saves from before there were doors keep each door the way the valley starts. Nobody is ever restored inside a leaf. */

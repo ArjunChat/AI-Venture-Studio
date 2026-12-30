@@ -33,6 +33,12 @@ export class NavGrid {
       for (let k = 0; k < 4; k++) { const dx = x - px, dy = lo + ((hi - lo) * k) / 3 - py, dz = z - pz; if (Math.abs(dx * X[0] + dy * X[1] + dz * X[2]) < hx + ROOM && Math.abs(dx * Y[0] + dy * Y[1] + dz * Y[2]) < hy + 0.02 && Math.abs(dx * Z[0] + dy * Z[1] + dz * Z[2]) < hz + ROOM) { this.blocked[j * this.n + i] = 1; break; } }
     }
   }
+  private readonly bars = new Map<string, number[]>();
+  /** A door that nobody can push open is a wall for as long as it is shut. */
+  bar(id: string, ax: number, az: number, bx: number, bz: number, shut: boolean) {
+    const had = this.bars.get(id); if (shut === !!had) return; if (had) { for (const k of had) this.blocked[k] = 0; this.bars.delete(id); return; } const cells: number[] = [], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
+    for (let i = 0; i <= n; i++) for (const [dx, dz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { const k = this.index(ax + ((bx - ax) * i) / n + dx, az + ((bz - az) * i) / n + dz); if (!this.blocked[k]) { this.blocked[k] = 1; cells.push(k); } } this.bars.set(id, cells);
+  }
   walkable(x: number, z: number) { return Math.abs(x) < this.limit - 1 && Math.abs(z) < this.limit - 1 && !this.blocked[this.index(x, z)]; }
   /** The closest walkable point, searching outwards. */
   nearest(x: number, z: number, reach = 4): Point | null {

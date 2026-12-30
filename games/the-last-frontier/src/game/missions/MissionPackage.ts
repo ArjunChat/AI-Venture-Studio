@@ -4,7 +4,7 @@ import type { IntelId } from '../../data/story/intel';
 import type { Exchange } from '../../data/story/overheard';
 import type { PersonId, StoryEventId } from '../../data/story/people';
 import type { Remark } from '../../data/story/remarks';
-import type { Routine } from '../../data/story/routines';
+import type { Routine, Station } from '../../data/story/routines';
 import type { SoundId } from '../../data/audio/sounds';
 import type { WeaponId } from '../../data/combat/weapons';
 import type { InteractableDef } from '../../data/world/interactables';
@@ -17,7 +17,7 @@ import type { CampaignView, Consequence, Facts, Setup } from '../campaign/progre
 import type { SceneDef } from '../scenes/SceneDirector';
 import type { LivingState, StoryDirector } from '../story/StoryDirector';
 import type { DecisionId, PlaceId } from '../story/WorldState';
-import type { LevelDef } from '../world/Level';
+import type { LevelDef, Rect } from '../world/Level';
 import type { StructureBuilder } from '../world/StructureBuilder';
 import type { TerrainData } from '../world/terrainData';
 import type { MissionDef } from './types';
@@ -53,6 +53,9 @@ export interface StoryRules {
   /** Twice a second. */ tick?(s: StoryDirector): void;
 }
 
+export interface Whereabouts extends Point { yaw: number; /** Sits there, this high above the ground. */ seat?: number; habits?: Station['habits'] }
+export interface FloodDef { id: string; area: Rect; base: Point; /** Where it stands at first. */ from: number; /** Where it is going, and how many metres a second. */ level(s: LivingState): { to: number; rate: number } }
+
 /** One mission of the campaign, complete: the rules of the game know nothing about any particular mission beyond this. */
 export interface MissionPackage {
   def: MissionDef; level: LevelDef; cast: NPCDef[]; routines: Record<string, Routine>; objects: InteractableDef[]; /** Things the mission puts into the level, to be looked at. They are never solid. */ dress?(b: StructureBuilder, t: TerrainData): void; script: Record<string, (c: DialogueContext) => DialogueLine[]>;
@@ -61,6 +64,13 @@ export interface MissionPackage {
   /** What the player's hands do with each thing. */ hands: Record<string, Gesture | Held>; /** A radio the player speaks into. */ radio?: string;
   /** What a pair of binoculars is turned to, line by line: x, height above the ground, z. */ views: Record<string, readonly (readonly [number, number, number])[]>;
   /** Things too large and too far away to be objects, each the moment it becomes true: a flash at x, height above the ground, z, or a sound that comes through the ground. */ moments?: readonly { when(s: LivingState): boolean; flash?: readonly [number, number, number]; sound?: SoundId }[];
+  /** Where somebody is once the story has moved them on: the first entry that applies, or nowhere at all. They are only ever moved while the player cannot see them. */ whereabouts?: Record<string, readonly { when(s: LivingState): boolean; at: Whereabouts | null }[]>;
+  /** Doors that are not moved by hand: open, shut, or null for an ordinary door. */ locks?: Record<string, (s: LivingState) => boolean | null>;
+  /** Work that takes a while and ends somewhere: once the conversation in which it was decided is over, from black. Doors and people stand as they would afterwards. */ cuts?: Partial<Record<StoryEventId, Whereabouts>>;
+  /** Ladders, shafts and long climbs: an object that takes everybody somewhere else, from black. */ passages?: Record<string, { to: Whereabouts; event?: StoryEventId }>;
+  /** Things done with the hands on the spot, without a word. */ acts?: Record<string, { sound?: SoundId; run(s: StoryDirector): void }>;
+  /** Water that rises or falls, measured from the ground at `base`. */ flood?: readonly FloodDef[];
+  /** Props, lamps and groups named `@name` that are only there while this holds. */ shown?: Record<string, (s: LivingState) => boolean>;
   story: StoryRules; /** Short passages seen through the player's eyes. */ scenes?: readonly SceneDef[];
   /** How this mission begins after what came before. */ enter?(c: CampaignView): Setup;
   /** What this mission writes down for those after it. Asked at every save, so it must follow from facts alone. */ leave?(f: Facts): Consequence; /** What the end of the mission says about what was decided, after the words every ending has. */ epilogue?(f: Facts): string[];

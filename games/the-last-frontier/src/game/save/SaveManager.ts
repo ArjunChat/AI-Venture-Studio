@@ -17,7 +17,7 @@ export interface SaveGame {
   version: number; savedAt: number; playSeconds: number;
   characterId: CharacterId; customization: Customization;
   player: PlayerSnapshot; mission: MissionProgress; discovered: LocationId[]; flags: string[];
-  /** Added in Stage 3. Older saves do not have it and load without it. */ combat?: CombatSave; /** Doors standing open. Added with the first-person build. */ doors?: string[]; /** What people remember and what has changed. Added in Stage 4. */ world?: WorldSave; /** Missions done and what lasts beyond them. Added with version 2. */ campaign: CampaignSave;
+  /** Added in Stage 3. Older saves do not have it and load without it. */ combat?: CombatSave; /** How high water stands that can rise. */ water?: Record<string, number>; /** Doors standing open. Added with the first-person build. */ doors?: string[]; /** What people remember and what has changed. Added in Stage 4. */ world?: WorldSave; /** Missions done and what lasts beyond them. Added with version 2. */ campaign: CampaignSave;
   /** A finished mission played again on the side. Kept apart from the campaign wherever it is stored. */ replay?: true;
 }
 
@@ -34,7 +34,7 @@ export function parseSave(old: unknown): SaveGame | null {
   if (!strings(raw.discovered) || !strings(raw.flags) || !num(raw.savedAt, 0, 1e15) || !num(raw.playSeconds, 0, 1e9)) return null;
   const combat = parseCombat(raw.combat, limit), world = parseWorld(raw.world);
   return {
-    ...(raw.replay === true ? { replay: true as const } : {}), ...(combat ? { combat } : {}), ...(world ? { world } : {}), ...(strings(raw.doors) ? { doors: raw.doors } : {}), version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
+    ...(raw.replay === true ? { replay: true as const } : {}), ...(combat ? { combat } : {}), ...(world ? { world } : {}), ...(strings(raw.doors) ? { doors: raw.doors } : {}), ...(obj(raw.water) ? { water: Object.fromEntries((pkg.flood ?? []).flatMap((f) => { const v = (raw.water as Record<string, unknown>)[f.id]; return num(v, -20, 20) ? [[f.id, v]] : []; })) } : {}), version: SAVE_VERSION, savedAt: raw.savedAt, playSeconds: raw.playSeconds, characterId: raw.characterId,
     customization: sanitizeOutfit(raw.characterId, raw.customization),
     player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, health: Math.max(1, p.health), stamina: p.stamina } /* saves from before 0.4 also name a camera, which no longer means anything */,
     mission: { missionId: m.missionId, index: Math.min(Math.floor(m.index), pkg.def.objectives.length - 1), finished: m.finished, ...(strings(m.examined) && m.examined.length ? { examined: m.examined.slice(0, 200) } : {}) }, campaign: parseCampaign(raw.campaign, { missionId: m.missionId, finished: m.finished }, raw.playSeconds),

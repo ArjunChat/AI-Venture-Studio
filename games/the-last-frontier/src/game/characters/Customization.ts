@@ -54,10 +54,22 @@ export const NPC_OUTFITS: Record<string, Partial<Customization>> = {
   karan: { ...base, uniform: 'sickroom', vest: 'none', belt: 'none', headgear: 'bandage', gloves: 'none', scarf: 'none' },
   pema: { ...base, uniform: 'maroon', vest: 'none', belt: 'none', headgear: 'none', gloves: 'none', scarf: 'on', hair: 'bun' },
   gonbo: { ...base, uniform: 'umber', vest: 'none', belt: 'none', headgear: 'beanie', gloves: 'none', scarf: 'on', facialHair: 'moustache' },
+  pant: { ...base, uniform: 'homespun', vest: 'none', belt: 'none', headgear: 'none', gloves: 'none', scarf: 'on', facialHair: 'moustache' },
+  sarita: { ...base, uniform: 'umber', vest: 'none', belt: 'none', headgear: 'none', gloves: 'none', scarf: 'on', hair: 'bun' },
+  joshi: { ...base, vest: 'none', belt: 'none', headgear: 'none', gloves: 'none', scarf: 'on' },
+  sanyal: { ...base, vest: 'none', belt: 'plain', headgear: 'none', gloves: 'none', scarf: 'none', hair: 'bun' },
+  suri: { ...base, uniform: 'sickroom', vest: 'none', belt: 'none', headgear: 'none', gloves: 'none', scarf: 'on' },
+  meher: { ...base, vest: 'none', belt: 'plain', headgear: 'beanie', gloves: 'half', scarf: 'on', hair: 'bun' },
+  arvind: { ...base, vest: 'none', belt: 'plain', headgear: 'beanie', gloves: 'half', scarf: 'none', facialHair: 'beard' },
+  lepcha: { ...base, vest: 'none', belt: 'plain', headgear: 'none', gloves: 'none', scarf: 'on' },
+  tara: { ...base, uniform: 'maroon', vest: 'none', belt: 'none', headgear: 'none', gloves: 'none', scarf: 'on', hair: 'bun' },
+  padma: { ...base, uniform: 'homespun', vest: 'none', belt: 'none', headgear: 'none', gloves: 'none', scarf: 'on', hair: 'bun' },
+  balbir: { ...base, uniform: 'umber', vest: 'none', belt: 'none', headgear: 'topi', gloves: 'none', scarf: 'on', facialHair: 'beard' },
+  karim: { ...base, uniform: 'homespun', vest: 'none', belt: 'none', headgear: 'topi', gloves: 'none', scarf: 'none', facialHair: 'beard' },
 };
 
 /** People without a uniform of ours, or without the rest of it. */
-const CIVILIANS = new Set(['elder', 'karan', 'pema', 'gonbo']);
+const CIVILIANS = new Set(['elder', 'karan', 'pema', 'gonbo', 'pant', 'sarita', 'suri', 'tara', 'padma', 'balbir', 'karim']);
 /** Mesh parts to show for an outfit. `gear` parts are merged into a single draw. */
 export function partsFor(model: string, c: Partial<Customization>): { body: string[]; gear: string[] } {
   const body = ['head', 'hands', 'eyes', 'brows', 'lashes', 'teeth', 'uniform', 'boots'], gear: string[] = [], civilian = CIVILIANS.has(model);

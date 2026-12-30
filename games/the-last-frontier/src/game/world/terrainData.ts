@@ -1,7 +1,7 @@
 import { SILENT_VALLEY } from '../../data/levels/silentValley';
 import type { Pad, Vec2 } from '../../data/world/layout';
 import { clamp, lerp, noise2, smoothstep } from '../../utils/math';
-import { levelOf, type LevelDef } from './Level';
+import { inside, levelOf, type LevelDef, type Rect } from './Level';
 
 export function sampleSpline(points: Vec2[], step = 1.5): Vec2[] {
   const out: Vec2[] = [];
@@ -27,6 +27,7 @@ export interface TerrainData {
   road: Float32Array; dirt: Float32Array; forest: Float32Array;
   roads: RoadPath[];
   heightAt(x: number, z: number): number;
+  /** What lies open to the sky: the ground, or the hillside over rooms cut into it. */ surface(x: number, z: number): number; readonly cover: readonly Rect[];
   /** The untouched landscape, valid far beyond the playable square. */ natural(x: number, z: number): number;
   normalAt(x: number, z: number): [number, number, number];
   roadDistance(x: number, z: number): number;
@@ -40,7 +41,7 @@ const padWeightOf = (p: Pad, x: number, z: number) => {
 };
 
 /** Pure and deterministic. Rendering, physics, map and tests all sample the same grid. */
-export function buildTerrain({ world, pads, roads: tracks, forests, natural, gravel }: LevelDef): TerrainData {
+export function buildTerrain({ world, pads, roads: tracks, forests, natural, gravel, cover = [] }: LevelDef): TerrainData {
   const cell = world.cell, half = world.size / 2, N = world.size / cell + 1;
   const forestDensity = (x: number, z: number) => {
     let d = 0;
@@ -107,7 +108,7 @@ export function buildTerrain({ world, pads, roads: tracks, forests, natural, gra
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
   return {
-    n: N, cell, half, limit: world.limit, natural, heights, road, dirt, forest, roads, heightAt, forestDensity,
+    n: N, cell, half, limit: world.limit, natural, heights, road, dirt, forest, roads, heightAt, forestDensity, cover, surface: (x, z) => (cover.some((r) => inside(r, x, z)) ? natural(x, z) : heightAt(x, z)),
     normalAt(x, z) {
       const e = 1.2, dx = heightAt(x + e, z) - heightAt(x - e, z), dz = heightAt(x, z + e) - heightAt(x, z - e);
       const l = Math.hypot(dx, 2 * e, dz);
@@ -124,6 +125,18 @@ export function buildTerrain({ world, pads, roads: tracks, forests, natural, gra
 
 /** The ground of a level, or of the Silent Valley. */
 export const getTerrain = (level: LevelDef = SILENT_VALLEY) => levelOf(level).terrain;
+
+/** The hillside over rooms cut into it. Its rim dips under the open ground around it, so the seam does not show. */
+export function coverMesh(t: TerrainData) {
+  // laid on the corners of the ground's own grid, so that both meet without a seam where the pit ends
+  const pos: number[] = [], idx: number[] = [], wood: number[] = [], c = t.cell, snap = (v: number, r: (n: number) => number) => r((v + t.half) / c) * c - t.half;
+  for (const r of t.cover) {
+    const x0 = snap(r.x0, Math.floor), z0 = snap(r.z0, Math.floor), nx = Math.round((snap(r.x1, Math.ceil) - x0) / c), nz = Math.round((snap(r.z1, Math.round) - z0) / c), base = pos.length / 3;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * c, z = z0 + j * c; pos.push(x, t.natural(x, z), z); wood.push(0, 0, t.forestDensity(x, z)); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = base + j * (nx + 1) + i, b = a + 1, d = a + nx + 1; idx.push(a, d, b, b, d, d + 1); }
+  }
+  return { positions: new Float32Array(pos), indices: new Uint32Array(idx), splat: new Float32Array(wood) };
+}
 
 export function terrainMesh(t: TerrainData) {
   const positions = new Float32Array(t.n * t.n * 3), indices = new Uint32Array((t.n - 1) ** 2 * 6);

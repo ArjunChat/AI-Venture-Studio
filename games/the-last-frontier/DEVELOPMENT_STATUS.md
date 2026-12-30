@@ -1,6 +1,25 @@
 # Development status
 
-Mission 02 build, version 0.7.0. **Two missions can be played: The Silent Valley and Ghost Signal.** Missions 03 to 06 do not exist. All four characters are playable in both, the game is first person only, and saves of every earlier version still load.
+Mission 03 build, version 0.8.0. **Three missions can be played: The Silent Valley, Ghost Signal and The Forgotten Station.** Missions 04 to 06 do not exist. All four characters are playable in each, the game is first person only, and saves of every earlier version still load.
+
+## New in Stage 5, step 5.4: Mission 03, The Forgotten Station
+
+What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/02-MISSIONS.md#mission-03-the-forgotten-station).
+
+### Fully implemented
+
+- **Station Dhruva,** the first level that goes underground: a cutting in the forest, and seventeen rooms and galleries on two floors under the hill, with their own light, sound and air.
+- **12 main and 4 optional objectives,** none of them a fight. Three ways in, two ways out of the lower level, and no answer that locks anybody out.
+- **Three campaign decisions:** Stanzin's place, what happens to Ishwar Pant, and Door Four or the archive. Four pieces of evidence, two of which can be lost for good.
+- **Water that rises,** room by room, slows whoever walks in it, is heard, and is saved.
+- **New rules for all later missions:** doors that the story opens and shuts, shafts and long climbs, people who are somewhere else afterwards, work that takes time and ends from black.
+- **Three new people here:** Ishwar Pant, Sarita Negi and Sapper Joshi. Nine more are built for later missions.
+
+### Partially implemented
+
+- **Water** is a flat, dark, moving surface with foam at the edge. It does not flow around things or reflect the room.
+- **Winding the door shut, and climbing the shaft,** happen in black. There is no climbing animation.
+- **Joshi** sits or lies in a pose folded in code. New faces are good real-time models, not scans.
 
 ## New in Stage 5, step 5.3: Mission 02, Ghost Signal
 

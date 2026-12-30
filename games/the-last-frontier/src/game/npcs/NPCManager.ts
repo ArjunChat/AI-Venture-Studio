@@ -34,12 +34,12 @@ export class NPCManager {
   update(dt: number, people: ReadonlyMap<string, NPCMotion>, player: THREE.Vector3, camera: THREE.Vector3, talkingTo: string | null, lodBias: number, squad: (id: string) => SquadMember | undefined = () => undefined, moodOf: MoodOf = () => null) {
     for (const n of this.npcs) {
       const m = people.get(n.def.id)!, dx = player.x - m.x, dz = player.z - m.z, d = Math.hypot(dx, dz), lens = Math.hypot(camera.x - m.x, camera.y - m.y - 1.2, camera.z - m.z), root = n.body.root;
-      root.visible = lens < 170; if (lens > 110 || dt <= 0) continue;
+      root.visible = !m.absent && lens < 170; if (m.absent || lens > 110 || dt <= 0) continue; n.body.seated = m.seat !== undefined;
       root.position.set(m.x, m.y, m.z); n.body.setDistance(lens, lodBias);
       const member = squad(n.def.id); if (member) { this.companion(n, member, dt, player, camera, n.def.id === talkingTo, moodOf); continue; }
       const talk = n.def.id === talkingTo, face = Math.atan2(-dx, -dz), before = n.yaw, still = m.speed < 0.1;
       const uneasy = m.mood === 'danger' || m.mood === 'threatened' || m.mood === 'startled', company = !uneasy && !talk && d > GREET ? m.company : null;
-      n.yaw = n.body.seated ? n.def.yaw : dampAngle(n.yaw, still && !uneasy && (talk || d < GREET) ? face : m.yaw, still ? 3.4 : 9, dt); root.rotation.y = n.yaw;
+      n.yaw = n.body.seated ? m.yaw : dampAngle(n.yaw, still && !uneasy && (talk || d < GREET) ? face : m.yaw, still ? 3.4 : 9, dt); root.rotation.y = n.yaw;
       // people look a visitor in the eye, looking away now and then
       n.glance = (n.glance + dt) % 9; if (company) n.body.lookAt(this.eye.set(company.x, company.y + 1.6, company.z), 0.9); else if (talk || m.mood === 'threatened' || (d < NOTICE && !uneasy && n.glance < 6.4)) n.body.lookAt(camera, talk ? 1 : 0.85); else n.body.lookAt(null);
       if (!talk) {

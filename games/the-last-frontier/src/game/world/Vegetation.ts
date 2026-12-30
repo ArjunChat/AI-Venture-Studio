@@ -92,7 +92,7 @@ export class Vegetation {
       const cells = new Map<string, Plant[]>(); for (const p of list) { const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(p); }
       for (const l of cells.values()) {
         const g = geo.clone(), cell = new Float32Array(l.length), im = new THREE.InstancedMesh(g, mat, l.length); im.receiveShadow = true; im.castShadow = shadow; if (shadow) im.customDepthMaterial = depth;
-        l.forEach((p, i) => { cell[i] = p.cell; im.setMatrixAt(i, m4.compose(P.set(p.x, t.heightAt(p.x, p.z) - sink * p.h, p.z), q.setFromAxisAngle(Y, p.yaw), S.set(p.w, p.h, p.w))); im.setColorAt(i, c.setRGB(p.c[0] * tint[0], p.c[1] * tint[1], p.c[2] * tint[2])); });
+        l.forEach((p, i) => { cell[i] = p.cell; im.setMatrixAt(i, m4.compose(P.set(p.x, t.surface(p.x, p.z) - sink * p.h, p.z), q.setFromAxisAngle(Y, p.yaw), S.set(p.w, p.h, p.w))); im.setColorAt(i, c.setRGB(p.c[0] * tint[0], p.c[1] * tint[1], p.c[2] * tint[2])); });
         g.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 1)); im.computeBoundingSphere(); im.visible = false; this.group.add(im); this.patches.push({ mesh: im, x: im.boundingSphere!.center.x, z: im.boundingSphere!.center.z, range: range + CELL * 0.5 });
       }
     };

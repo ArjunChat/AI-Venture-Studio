@@ -5,9 +5,11 @@ import type { WorldLayout } from './structures';
 import { buildTerrain, type TerrainData } from './terrainData';
 
 type P3 = [x: number, up: number, z: number];
+export interface Rect { x0: number; z0: number; x1: number; z1: number }
+export const inside = (r: Rect, x: number, z: number, by = 0) => x > r.x0 - by && x < r.x1 + by && z > r.z0 - by && z < r.z1 + by;
 /** What a level looks and sounds like beyond its ground and buildings. Heights are above the ground. Everything is optional: a level without a flag has no flag. */
 export interface LevelDressing {
-  lamps: { at: P3; /** Measured from the ground at this point instead of the lamp's own. */ base?: Vec2; color: number; power: number; reach: number }[];
+  lamps: { at: P3; /** Goes dark while this name is among the things that are gone. */ of?: string; /** Measured from the ground at this point instead of the lamp's own. */ base?: Vec2; color: number; power: number; reach: number }[];
   /** An open fire in a drum, with its light. */ brazier?: P3; /** Smoke that rises steadily. */ smoke: { at: P3; rate: number; size: number; alpha: number; range: number }[];
   /** A broken cable that spits now and then. */ arc?: P3; mist: Vec2[]; flag?: Vec2;
   sounds: Partial<Record<'generator' | 'relay' | 'fire', Vec2>>;
@@ -27,6 +29,8 @@ export interface LevelDef {
   /** Height of the untouched landscape, valid far beyond the playable square. */ natural(x: number, z: number): number;
   build(t: TerrainData): WorldLayout; dressing: LevelDressing; /** The height at which the chart starts to grow paler, and over how many metres. */ relief?: [low: number, over: number];
   /** The hours it is seen in: the light moves from the first to the second as the mission goes on. `picture` is the photographed sky that lights everything softly, turned by `turn`. */ light?: { from: Air; to?: Air; picture?: string; turn?: number };
+  /** Rooms cut into the hill: the ground grid holds their floors, and over these rectangles the untouched hillside is laid on top as a second surface. */ cover?: Rect[];
+  /** How far inside the hill a point is, 0 to 1, and the light there. */ under?: { at(x: number, z: number): number; light: Air; floor?: 'concrete' | 'gravel' | 'earth' };
   ground?: GroundLook; /** Loose stone from 0 to 1, as in a river bed. */ gravel?(x: number, z: number): number; plants?: PlantLook; /** What the loading screen says while building and planting. */ loading?: [string, string];
 }
 

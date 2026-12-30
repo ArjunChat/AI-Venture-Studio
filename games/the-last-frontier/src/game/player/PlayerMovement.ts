@@ -8,6 +8,7 @@ export class PlayerMovement {
   stamina = PLAYER.staminaMax;
   sprinting = false;
   /** Walking-speed multiplier for whatever is being carried. */ pace = 1;
+  /** The same for water. */ wade = 1;
   private exhausted = false;
   private coyote = 0;
 
@@ -20,12 +21,12 @@ export class PlayerMovement {
     const wx = x * c + z * s, wz = -x * s + z * c;
 
     if (this.exhausted && this.stamina > PLAYER.staminaResume) this.exhausted = false;
-    this.sprinting = intent.sprint && z < -0.1 && !crouched && !this.exhausted && this.stamina > 0;
+    this.sprinting = intent.sprint && this.wade > 0.8 && z < -0.1 && !crouched && !this.exhausted && this.stamina > 0;
     if (this.sprinting) { this.stamina -= PLAYER.staminaDrain * dt; if (this.stamina <= 0) this.exhausted = true; }
     else this.stamina += PLAYER.staminaRegen * dt * (len > 0.1 ? 0.6 : 1);
     this.stamina = clamp(this.stamina, 0, PLAYER.staminaMax);
 
-    const speed = crouched ? PLAYER.crouch : this.sprinting ? PLAYER.sprint : PLAYER.walk, carried = speed * this.pace;
+    const speed = crouched ? PLAYER.crouch : this.sprinting ? PLAYER.sprint : PLAYER.walk, carried = speed * this.pace * this.wade;
     const rate = !grounded ? PLAYER.airControl : len > 0.01 ? PLAYER.accel : PLAYER.decel;
     this.vx = damp(this.vx, wx * carried, rate, dt);
     this.vz = damp(this.vz, wz * carried, rate, dt);

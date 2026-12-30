@@ -3,7 +3,7 @@ import { mulberry32 } from '../../utils/math';
 import { loadLayerStrip } from '../core/assets';
 import type { GroundLook } from './Level';
 import type { QualityProfile } from './quality';
-import { terrainMesh, type TerrainData } from './terrainData';
+import { coverMesh, terrainMesh, type TerrainData } from './terrainData';
 
 // Value noise read from a small lookup texture: far cheaper per pixel than hashing.
 const NOISE = /* glsl */ `
@@ -119,6 +119,10 @@ export function createTerrainMeshes(t: TerrainData, material: THREE.Material) {
     add(list, true);
   }
   add(idx.slice((t.n - 1) ** 2 * 6), false);
+
+  if (t.cover.length) { // both sides cast, so no sunlight finds its way into the rooms below
+    const c = coverMesh(t), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(c.positions, 3)); g.setAttribute('aSplat', new THREE.BufferAttribute(c.splat, 3)); g.setIndex(new THREE.BufferAttribute(c.indices, 1)); g.computeVertexNormals(); const m = new THREE.Mesh(g, material); m.name = 'cover'; m.receiveShadow = m.castShadow = true; group.add(m);
+  }
 
   // Mountain ranges outside the playable square: progressively coarser grid with a hole in the middle.
   const hole = t.half - 10, axis: number[] = []; for (let a = 0; a <= t.half; a += 10) axis.push(a); for (let a = t.half, s = 9; a < 3400; s = Math.min(s * 1.05, 52)) axis.push((a += s));

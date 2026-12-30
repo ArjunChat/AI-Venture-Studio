@@ -10,6 +10,7 @@ export const HABITS: Record<Exclude<PersonId, 'sanyal'>, ClipName[]> = {
   aditya: ['look', 'thoughtful', 'idle2'], nandita: ['look2', 'thoughtful', 'touchFace'], rohan: ['stretch', 'dust', 'rollHead'], vikram: ['dust', 'waiting', 'look'],
   sentry: ['look', 'look2', 'rollHead'], elder: ['idle3', 'touchFace', 'look2'], signaller: ['touchFace', 'rollHead', 'look2'],
   dar: ['look', 'touchFace', 'look2'], karan: [], pema: ['dust', 'thoughtful', 'look2'], gonbo: ['waiting', 'dust', 'look'],
+  pant: ['thoughtful', 'touchFace', 'look2'], sarita: ['dust', 'waiting', 'look2'], joshi: [], suri: ['look', 'thoughtful'], meher: ['thoughtful', 'dust', 'look2'], arvind: ['rollHead', 'waiting'], lepcha: ['look', 'touchFace'], tara: ['dust', 'look2'], padma: ['waiting', 'thoughtful'], balbir: ['stretch', 'dust'], karim: ['dust', 'waiting'],
 };
 /** Everybody's post. What they do with their evening is in data/story/routines.ts. yaw follows the player convention: 0 faces north (-Z). */
 export const NPCS: NPCDef[] = [

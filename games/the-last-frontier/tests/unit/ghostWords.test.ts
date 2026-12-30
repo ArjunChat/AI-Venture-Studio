@@ -3,7 +3,7 @@ import type { DialogueChoice, DialogueLine } from '../../src/data/dialogue/missi
 import { SMALL_TALK, TOPICS } from '../../src/data/dialogue/living';
 import { DIALOGUE_02 } from '../../src/data/dialogue/mission02';
 import { GHOST_SIGNAL } from '../../src/data/missions/mission02Package';
-import { SILENT_VALLEY_MISSION } from '../../src/data/missions/mission01Package';
+import { CAMPAIGN } from '../../src/data/campaign/missions';
 import { INTEL, type IntelId } from '../../src/data/story/intel';
 import { PEOPLE, STORY_EVENTS, type PersonId } from '../../src/data/story/people';
 import type { CharacterId } from '../../src/game/characters/CharacterData';
@@ -31,9 +31,9 @@ describe('what is said in Kuhasa', () => {
     expect([...problems]).toEqual([]); expect(ways).toBeGreaterThan(200);
   });
   it('is named once in the whole campaign, and belongs to one person', () => {
-    const M = [SILENT_VALLEY_MISSION, GHOST_SIGNAL]; for (const ids of [M.flatMap((m) => m.story.topics.map((t) => t.id)), M.flatMap((m) => m.story.remarks.map((t) => t.id)), M.flatMap((m) => m.story.overheard.map((t) => t.id)), M.flatMap((m) => (m.scenes ?? []).map((t) => t.id)), M.flatMap((m) => [...m.def.objectives, ...(m.def.optional ?? [])].map((o) => o.id)), M.flatMap((m) => m.objects.map((o) => o.id))]) expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
+    const M = [...CAMPAIGN]; for (const ids of [M.flatMap((m) => m.story.topics.map((t) => t.id)), M.flatMap((m) => m.story.remarks.map((t) => t.id)), M.flatMap((m) => m.story.overheard.map((t) => t.id)), M.flatMap((m) => (m.scenes ?? []).map((t) => t.id)), M.flatMap((m) => [...m.def.objectives, ...(m.def.optional ?? [])].map((o) => o.id)), M.flatMap((m) => m.objects.map((o) => o.id))]) expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
     expect(M[0].story.topics).toBe(TOPICS);
-    const by = new Map<string, string>(), twice: string[] = []; for (const [p, tones] of [...Object.entries(SMALL_TALK).map(([p, t]) => [p, t] as const), ...Object.entries(S.speech ?? {}).map(([p, t]) => [`${p} in Kuhasa`, t!.small] as const)]) for (const l of new Set(Object.values(tones).flat())) { if (by.has(l)) twice.push(`${p}: ${l}`); by.set(l, p); } expect(twice).toEqual([]);
+    const by = new Map<string, string>(), twice: string[] = []; for (const [p, tones] of [...Object.entries(SMALL_TALK).map(([p, t]) => [p, t] as const), ...M.flatMap((m) => Object.entries(m.story.speech ?? {}).map(([p, t]) => [`${p} in ${m.def.code}`, t!.small] as const))]) for (const l of new Set(Object.values(tones).flat())) { if (by.has(l)) twice.push(`${p}: ${l}`); by.set(l, p); } expect(twice).toEqual([]);
     for (const r of S.remarks) { const said = Object.values(r.say); expect(said.length, r.id).toBeGreaterThan(0); expect(new Set(said).size, r.id).toBe(said.length); }
   });
   it('gives every object a text, and every piece of news a place where it is found', () => {

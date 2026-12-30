@@ -40,5 +40,12 @@ export const SOUNDS = {
   power_down: { layers: [t(98, 28, 0.6, 1.3, 0, 'sawtooth'), n('lowpass', 500, 90, 0.4, 0.9)], gain: 0.4, vary: 0, reach: 25 },
   bell: { layers: [click(2400, 0.35), t(742, 736, 0.4, 2.2, 0, 'triangle'), t(1186, 1178, 0.2, 1.6, 0, 'triangle'), t(2240, 2220, 0.08, 0.8, 0, 'triangle'), t(742, 736, 0.24, 1.8, 0.7, 'triangle')], gain: 0.5, vary: 0.02, reach: 60 },
   /** Far away and under the ground: nothing sharp is left of it. */ thud: { layers: [t(46, 24, 1.1, 1.6), n('lowpass', 150, 40, 0.9, 2.6), n('lowpass', 240, 60, 0.35, 4.5, 0.5)], gain: 0.8, vary: 0, reach: 99 },
+  wheel: { layers: [n('bandpass', 380, 520, 0.35, 0.5, 0, 6), t(210, 250, 0.1, 0.5, 0, 'sawtooth'), n('bandpass', 420, 300, 0.35, 0.55, 0.7, 6), t(240, 190, 0.1, 0.5, 0.7, 'sawtooth'), n('lowpass', 260, 70, 0.8, 0.4, 1.5), click(600, 0.6, 1.52)], gain: 0.6, vary: 0.03, reach: 22 },
+  gush: { layers: [t(52, 28, 0.9, 1.4), n('lowpass', 420, 160, 0.9, 3.8, 0.2), n('bandpass', 900, 500, 0.5, 4.2, 0.4, 0.6), n('highpass', 2400, 1700, 0.16, 3.6, 0.5)], gain: 0.75, vary: 0, reach: 70 },
+  knock: { layers: [n('lowpass', 480, 160, 0.8, 0.07), click(520, 0.5), n('lowpass', 480, 160, 0.75, 0.07, 0.34), click(520, 0.45, 0.34), n('lowpass', 480, 160, 0.8, 0.07, 0.68), click(520, 0.5, 0.68)], gain: 0.6, vary: 0.03, reach: 25 },
+  siren: { layers: [t(290, 640, 0.3, 2.6, 0, 'sawtooth'), t(640, 300, 0.3, 2.8, 2.6, 'sawtooth'), t(296, 652, 0.2, 2.6, 0.06, 'triangle'), t(652, 306, 0.2, 2.8, 2.66, 'triangle')], gain: 0.4, vary: 0, reach: 400, far: true },
+  page: { layers: [n('bandpass', 2600, 3800, 0.18, 0.14, 0, 0.8), n('bandpass', 1900, 2600, 0.1, 0.1, 0.1, 0.8)], gain: 0.4, vary: 0.12, reach: 4 },
+  key: { layers: [click(2900, 0.35), click(2300, 0.3, 0.11), click(2900, 0.35, 0.3), click(2300, 0.3, 0.52)], gain: 0.5, vary: 0.04, reach: 7 },
+  cut: { layers: [click(3100, 0.5), n('bandpass', 1500, 900, 0.3, 0.08, 0.02, 1.4), click(1500, 0.5, 0.1)], gain: 0.5, vary: 0.08, reach: 6 },
 } satisfies Record<string, SoundDef>;
 export type SoundId = keyof typeof SOUNDS;

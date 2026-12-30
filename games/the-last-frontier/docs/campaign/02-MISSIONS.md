@@ -83,6 +83,22 @@ The shares are targets for level design, to be measured when each mission is pla
 
 ## Mission 03: The Forgotten Station
 
+**Built in 0.8.0.** This describes the mission as it can be played. The approved outline follows below it.
+
+1. **Summary.** Over the cold fire where Kestrel stopped, a written order: find the persons responsible, detain them, seal the entrance, touch nothing. Behind the deodars lies a station that has been on no plan since 1994. Three people live in it. One of them has written three letters about a lake.
+2. **Location.** *Station Dhruva*, 3,230 m: forest path and cold fire, cutting with a steel door, goat path to a ledge with a ventilation hood; underground a long passage, listening room, bunk room with 48 calendars, orderly room, sick room, machine room, gauge room; one floor down the lower gallery, drawing office, Door Four, wet chamber, ventilation shaft, gauge gallery and the barred way into Gallery One. Overcast afternoon outside, lamps in pools inside.
+3. **Main objectives, 12.** Officer, two signs of the one who walks here at night, the way in, any four things in the living quarters, the sentry, the engineer, the three warnings, what happens to Pant, the water at 16:10, out of the lower level, into the open, the telephone.
+4. **Optional, 4.** Where the air comes from (leaning flame, dry leaves, or the hood on the ledge). The seven names. Meher's tape against the wall plan. The drawing that was withdrawn (register, then the right drawer).
+5. **Three ways in.** Answer the voice in the speaking tube with the name of the pass (known from Mission 01, or read on a milestone here); climb down the shaft from the ledge; break the bolt, which costs goodwill and some burnt letters. No answer locks anybody out.
+6. **No combat.** Weapons stay on safe. The danger is the water. It rises slowly enough to walk out of whichever way was chosen, and nobody can drown in it.
+7. **Decisions.**
+   - **`stanzin`.** Sign under his name, or relieve him as Sector asks. If he stays and the line at the junction was not passed by, the station's field telephone reaches him over the old trunk: a line Sector cannot hear.
+   - **`pant`.** He goes on working with somebody beside him, stays in the station until his drawings are checked, or is arrested.
+   - **`water`.** *Door:* wound shut from the wet side, the stamped originals are lost, the way out is the gauge gallery or the shaft. *Archive:* the originals and the true drawing are carried out, the lower level fills, Door Four stands open under water.
+8. **What Mission 04 receives.** All three, how the station was entered, whether the initials were owned or hidden, what each person thinks of it, and four pieces of evidence: the typed samples, the three warnings (held or lost), Sheet 14 (held, copied, or never found) and Meher's measurements.
+9. **End.** Sanyal wants the forty-one people of Sonapani taken home tomorrow, as proof that nothing is wrong.
+
+
 1. **Summary.** Beneath the deodars is an army station that does not exist. Inside are the typewriter, the sentry, the engineer, and three warnings with our own stamp on them. No shot is fired by anybody.
 2. **Location.** *Station Dhruva*: listening room, bunk room with forty years of calendars, typing room, archive, ventilation shaft, gauge gallery, Door Four. Lamps in pools, dripping water, warm rooms and cold tunnels.
 3. **Opening briefing.** In the forest, over the cold fire from M1. Sanyal's written order: find the persons responsible, detain them, seal the entrance, touch nothing.

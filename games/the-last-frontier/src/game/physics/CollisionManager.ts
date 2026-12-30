@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { SurfaceKind } from '../combat/events';
 import { surfaceOf } from '../combat/surfaces';
 import type { ColliderDef } from '../world/StructureBuilder';
-import { terrainMesh, type TerrainData } from '../world/terrainData';
+import { coverMesh, terrainMesh, type TerrainData } from '../world/terrainData';
 import type { PhysicsManager } from './PhysicsManager';
 
 /** Turns world layout data into static colliders. */
@@ -13,6 +13,7 @@ export class CollisionManager {
   addTerrain(t: TerrainData) {
     const { positions, indices } = terrainMesh(t);
     const ground = this.physics.world.createCollider(RAPIER.ColliderDesc.trimesh(positions, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(1)); this.surfaces.set(ground.handle, 'earth');
+    if (t.cover.length) { const c = coverMesh(t), hill = this.physics.world.createCollider(RAPIER.ColliderDesc.trimesh(c.positions, c.indices).setFriction(1)); this.surfaces.set(hill.handle, 'earth'); }
   }
   addStatic(defs: ColliderDef[]) {
     for (const c of defs) {

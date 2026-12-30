@@ -14,7 +14,7 @@ const SPEC: Record<MatName, Spec> = {
   lamp: { color: 0xfff0d0, emissive: 0xffd9a0, power: 2.6 }, redlamp: { color: 0x7a1208, emissive: 0xff2a12, power: 1.8 }, screen: { color: 0x0c2a22, emissive: 0x4dffc0, power: 0.9 }, white: { color: 0xc9c7bf, rough: 0.75, grime: 0.7 },
   limewash: { tex: 'concrete_wall_006', color: 0xc9d2dc, gain: 6.2, grime: 0.45 }, fieldgreen: { tex: 'concrete_wall_006', color: 0x7f9166, gain: 2, grime: 0.6 }, painted_wood: { tex: 'weathered_brown_planks', color: 0x5f8f9e, gain: 2.4, grime: 0.6 }, weatherboard: { tex: 'weathered_brown_planks', color: 0xe6d9c4, gain: 1.9, grime: 0.55 },
   whitewash: { color: 0xd8d3c4, rough: 0.95 }, net: { color: 0xffffff, rough: 1, double: true }, solar: { color: 0x10182c, rough: 0.18, metal: 0.4 }, hay: { tex: 'denim_fabric_05', color: 0xf0c878, normal: 2, grime: 0.5 }, clay: { color: 0x9c5a38, rough: 0.9, grime: 0.6 },
-  water: { color: 0x1b2524, rough: 0.14, metal: 0 }, rope: { color: 0x7d7058, rough: 1 }, mapboard: { color: 0xffffff, rough: 0.85 },
+  water: { color: 0x1b2524, rough: 0.14, metal: 0 }, flood: { color: 0x141a19, rough: 0.09, metal: 0 }, ice: { color: 0x9fb6c4, rough: 0.22, metal: 0 }, snow: { color: 0xe4e9ef, rough: 0.95 }, rope: { color: 0x7d7058, rough: 1 }, mapboard: { color: 0xffffff, rough: 0.85 },
   cloth_red: { color: 0xa83224, rough: 1, double: true, flutter: true }, cloth_blue: { color: 0x2c5790, rough: 1, double: true, flutter: true }, cloth_yellow: { color: 0xd0a032, rough: 1, double: true, flutter: true }, cloth_white: { color: 0xd9d4c8, rough: 1, double: true, flutter: true }, cloth_green: { color: 0x3f7748, rough: 1, double: true, flutter: true },
 };
 
@@ -48,7 +48,8 @@ export async function createStructureMaterials(): Promise<Record<MatName, THREE.
     }
     if (s.emissive !== undefined) { m.emissive.setHex(s.emissive); m.emissiveIntensity = s.power ?? 1; }
     if (name === 'net') { m.map = netTexture(); m.alphaTest = 0.5; m.emissive.setHex(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.16; } // daylight filtering through
-    if (name === 'water') { m.envMapIntensity = 0.55; m.onBeforeCompile = (x) => { // small standing and running waves; there is no refraction, only a dark bed
+    if (name === 'flood') { m.transparent = true; m.opacity = 0.86; m.envMapIntensity = 0.9; }
+    if (name === 'water' || name === 'flood') { m.envMapIntensity = 0.55; m.onBeforeCompile = (x) => { // small standing and running waves; there is no refraction, only a dark bed
       x.uniforms.uTime = SHARED.time; x.vertexShader = x.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = uv;');
       x.fragmentShader = x.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow; uniform float uTime; float wv(vec2 p){ return sin(p.x * 9.0 + p.y * 3.1 + sin(p.y * 7.3 + uTime * 1.3) * 1.4) * 0.4 + sin(p.y * 23.0 - uTime * 5.0 + sin(p.x * 11.0 + p.y * 1.7) * 2.3) * 0.35 + sin(p.y * 51.0 - uTime * 8.0 + p.x * 17.0) * 0.25; }')
         .replace('#include <map_fragment>', '#include <map_fragment>\nfloat foam = smoothstep(0.72, 0.98, wv(vFlow * vec2(1.7, 0.8) + 3.0) * 0.5 + 0.5) * 0.22 + smoothstep(0.42, 0.5, abs(vFlow.x - 0.5)) * 0.12; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.46, 0.46), foam);')

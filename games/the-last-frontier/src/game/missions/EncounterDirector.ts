@@ -38,7 +38,7 @@ export class EncounterDirector {
   private join(saved?: SquadSave | null) {
     const c = this.d.combat, list: [string, CharacterId][] = [['squad', this.d.narrative.squad], ['fourth', this.d.narrative.fourth]];
     for (const [id, who] of list) {
-      const n = this.d.people.get(id), s = saved?.members.find((m) => m.id === id); if (!n || c.squad.get(id)) continue; const v = c.health.add(id, 100); if (s) v.health = Math.max(20, s.health * 100);
+      const n = this.d.people.get(id), s = saved?.members.find((m) => m.id === id); if (!n || n.apart || c.squad.get(id)) continue; const v = c.health.add(id, 100); if (s) v.health = Math.max(20, s.health * 100);
       const at = s ? { x: s.x, y: this.d.groundAt(s.x, s.z), z: s.z } : { x: n.x, y: n.y, z: n.z }, m = new SquadMember(id, who, displayName(getCharacter(who)), c.squad.world, v, at, n.yaw); c.squad.join(m); n.follow(m); m.walk.speed = 0;
     }
     c.setDifficulty(c.difficulty);
@@ -47,7 +47,7 @@ export class EncounterDirector {
   /** Runs after everything else in a step, so it sees this step's events. */
   update(dt: number) {
     const { combat: c, mission: m, player: p } = this.d, order = squadAfter(this.d.pkg); this.checkpoint = false;
-    if (!c.squad.active && (m.index > order || m.finished)) { this.join(); this.bark(c.squad.members[1].name, this.d.pkg.squad.bark); }
+    if (!c.squad.active && (m.index > order || m.finished)) { this.join(); const last = c.squad.members.at(-1); if (last) this.bark(last.name, this.d.pkg.squad.bark); }
     for (const e of this.all) {
       const state = m.optionalState(e.id); if (state === 'hidden') continue; this.place(e); if (state !== 'open') continue;
       if (Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < e.notice && !this.was(e, 'noticed')) { this.flags.add(`${e.id}_noticed`); this.checkpoint = true; const s = c.squad.members.find((x) => !x.down); if (s) this.bark(s.name, e.brief[s.who as CharacterId]); c.emit({ type: 'notice', kind: 'info', title: 'Your choice', text: e.hint }); }
@@ -83,7 +83,7 @@ export class EncounterDirector {
   private cutPower(e: EncounterDef) { if (this.was(e, 'power_off') && !e.power!.sound) return false; this.flags.add(`${e.id}_power_off`); const t = this.d.interaction.get(e.power!.object)!; this.d.combat.noise({ at: { x: t.x, y: t.y, z: t.z }, radius: e.power!.sound ? 150 : 60, kind: 'power', by: 'player' }); return true; }
   /** A companion carries out an errand. */
   delegated(target: string, by: string) {
-    const m = this.d.combat.squad.get(by)!; const lamp = this.all.find((e) => e.power?.object === target); if (lamp) { this.cutPower(lamp); return; }
+    const m = this.d.combat.squad.get(by)!; if (this.d.pkg.acts?.[target]) { this.onErrand(target); return; } const lamp = this.all.find((e) => e.power?.object === target); if (lamp) { this.cutPower(lamp); return; }
     if (this.d.combat.contact) { m.say('cannot'); return; } this.d.mission.handle({ type: 'inspect', object: target }); this.onErrand(target); const said = this.all.find((e) => e.errands[target])?.errands[target]; if (said) this.bark(m.name, said);
   }
   /** Turns a line of sight into an order. */
