@@ -69,6 +69,18 @@ After 2006 the door was rebuilt so that it can only be wound shut **from the wet
 
 The convoy times, plates and head counts came from a distribution list. Saral holds the transport contract, so every movement order is copied to its office. Whatever the task force reports through the normal channel, Saral reads by lunch.
 
+### What happened in Kuhasa
+
+| When | What |
+| --- | --- |
+| Four nights ago, 19:38 | Kestrel's last transmission, fifty-three seconds long. Sector files forty-one |
+| Same night, 21:40 | Capt Lepcha has the batteries taken out and leads his people north, by their own choice. Karan stays with the hut |
+| The night after | All four come back through the camp with somebody who carries a lamp, wash the cups and go up again |
+| Two nights ago | The captain is put into a lorry, unhurt, by men in our uniform. Dar gets away and reaches the health post |
+| Two mornings ago, 05:40 | Karan puts one battery back and calls Sector: Kestrel is alive |
+| Same morning, 06:10 | A search order for "two unwell men" is typed at Sector |
+| Day 2, 06:40 | The first shot on the headwall. 06:31 if Dar was reported by radio |
+
 ## Clue ledger
 
 Every clue already in Mission 01 keeps its text and gets an answer.
@@ -118,7 +130,10 @@ A player who misses optional clues still learns every fact needed to choose. Exp
 | **Nikhil Suri**, 39, Saral's site manager | Added a charge in Gallery One to "seal" it | Not cruel. 600 wages and his father's signature depend on the plug |
 | **Lt Meher Bhandari** and **Lt Arvind Sethi**, Kestrel | Rohan's course-mates. Stayed to measure | Meher labels everything. Arvind has stopped joking, which worries her |
 | **Capt Joseph Lepcha**, Kestrel lead | Held at Saral's depot in Devgarh | Has been writing his report on the back of delivery notes |
-| **Havildar Yusuf Dar**, Kestrel | Escaped with an infected wound | Will not let anybody switch on a radio |
+| **Havildar Yusuf Dar**, 50, Kestrel | Escaped with a hurt right arm. Watches the health post from the shepherds' lookout | Will not let anybody switch on a radio |
+| **Naik Karan Thapa**, signals | The fifth man. Lent for two weeks on a chit that never reached the operation order | Asked twice whether somebody would mind. Still counts the seconds between clicks |
+| **Pema Lhamo**, Kuhasa health worker | Hid Karan behind a lie she told to armed men | Counts minutes, linen and rifles, and is short with all three |
+| **Gonbo**, herder | Lit the lamp that guided Karan in | Speaks of the sheep first. Decides slowly whom he likes |
 | **Sepoy Bhuwan Joshi** | The Garuda sentry | Broken leg. Apologises for leaving his post |
 | **The young guard** from the M1 junction | Saral's hired man, first job | If he was treated in M1, he remembers whose hands did it |
 

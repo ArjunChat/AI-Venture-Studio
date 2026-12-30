@@ -1,6 +1,30 @@
 # Development status
 
-Campaign progression build, version 0.6.1. Mission 01 keeps its terrain, objectives, order, dialogue and ending. All four characters are playable, the game is first person only, and older saves still load. **Mission 01 is still the only mission.**
+Mission 02 build, version 0.7.0. **Two missions can be played: The Silent Valley and Ghost Signal.** Missions 03 to 06 do not exist. All four characters are playable in both, the game is first person only, and saves of every earlier version still load.
+
+## New in Stage 5, step 5.3: Mission 02, Ghost Signal
+
+What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/02-MISSIONS.md#mission-02-ghost-signal).
+
+### Fully implemented
+
+- **Kuhasa Meadow,** a second level with its own ground, trees, ravine, buildings, map, weather and light: road head, trail, abandoned camp, relay hut and mast, five houses with a health post, lookout, works shed. The light moves from blue half-dark to sunrise as the mission goes on.
+- **16 main and 4 optional objectives,** from the road head to the headwall, with more than 25 things to look at or use. Any four finds are enough in the camp.
+- **Two encounters** that can be left alone, tricked, talked through or fought, with six or seven opponents in all. They use the same senses and the same courage as those in Mission 01.
+- **Four new people:** Yusuf Dar, Karan Thapa, Pema Lhamo, Gonbo, with memory and opinions like everybody else.
+- **Both campaign decisions,** what Sector is told and who learns of the witness, and two smaller ones. They change what is said at once, the time of the morning shot, evidence, people's trust, the ending text and the campaign record. They are saved for Mission 03.
+- **Six short scenes** through the player's eyes, skippable, with the rules of step 5.2.
+- **From Mission 01 to 02,** with everything decided and found, from saves of 0.5.0 and later. Replay leaves the campaign alone.
+- **A fault in walking, fixed for both missions.** Somebody held up between a step and a door frame was treated as falling, and could lose nearly all health on stepping free.
+
+### Partially implemented
+
+- **Consequences for Mission 03** are recorded, not yet played: its different openings come with that mission.
+- **Lt Col Sanyal** is heard over the radio. She has no model yet.
+- **Performances** use the existing gestures and estimated lip movement. No voice is recorded; the recording in the hut is text and sound effects. The man in bed is a standing pose folded in code.
+- **New faces** come from the same MakeHuman pipeline as the others. They are good real-time models, not scans.
+- **The blast on the headwall** is a light, a cloud of dust, a sound and a shaken view. The mountain does not change shape.
+- **The stream** is a flat surface without waves or reflections of the surroundings.
 
 ## New in Stage 5, step 5.2: progression
 
@@ -106,15 +130,27 @@ Run on 30 December 2026 in a Linux container, Node 22, Chromium with software re
 
 | Check | Result |
 | --- | --- |
-| `npm run typecheck` | No errors |
-| `npm run lint` | No errors or warnings |
-| `npm run build` | Succeeds |
-| `npm test` | 187 of 187 pass: the 160 of version 0.5.0, unchanged, and 27 new ones. Includes walking the whole mission as each of the four characters, and loading 27 saves written by versions 0.1 to 0.5. |
-| `npm run test:e2e` | 31 of 31 pass: the 29 of version 0.5.0, unchanged, and 2 new ones, against the production build in a real browser with real key presses. |
+| `npm run typecheck`, `lint`, `build` | No errors or warnings |
+| `npm test` | 281 of 281 pass. New: Mission 02 walked from the road head to the headwall as each character, with every decision and every way past both encounters, from every old finished save, and reloaded before each objective; every conversation checked for every player. |
+| `npm run test:e2e` | 39 of 39 pass: the 35 before and 4 new ones for Mission 02, against the production build in a real browser with real key presses. |
+| Mission 01 against its recorded reference | Playthroughs and saves as all four characters are identical |
 
-The browser tests move the player between areas to save time; the unit playthroughs cover the walking. Earlier tests that switched the camera or read the third-person view were rewritten for first person, because that feature was removed on purpose. New tests in Stage 4 cover memory, trust, every way through every conversation, residents, squad judgement, enemy fairness, consequences, saves and the first-person rule. Two older tests were adapted: the elder now walks to shelter after a shot, so the aim follows him, and the test of walking routes covers all residents and indoor routes but checks a trunk's width (0.24 m) instead of 0.34 m, because routes now come from the shared path grid.
+The browser tests move the player between areas to save time; the unit playthroughs cover the walking. Two older tests were adapted because Mission 02 now exists: the campaign screen counts four missing missions instead of five, and the test of mission order expects Ghost Signal after the Silent Valley. The browser suite of version 0.6.0 had two failures, one a texture limit exceeded and one a test standing where a new scene leads the eyes; both were settled in 0.6.1 before Mission 02 was begun.
 
 ## Rendering cost
+
+**Mission 02, version 0.7.0,** seven places without a fight, beside Mission 01 measured the same way (three places):
+
+| Preset | Draw calls M2 | Draw calls M1 | Triangles M2 | Triangles M1 | Textures M2 / M1 |
+| --- | --- | --- | --- | --- | --- |
+| Low | 297 to 443 | 238 to 609 | 0.8 to 1.3 million | 0.7 to 1.5 million | 260 / 218 |
+| Medium | 385 to 570 | 317 to 784 | 1.2 to 1.7 million | 0.8 to 1.8 million | 297 / 247 |
+| High | 431 to 621 | 357 to 844 | 1.5 to 1.9 million | 0.9 to 2.0 million | 310 / 253 |
+| Ultra | 492 to 823 | 415 to 922 | 1.9 to 3.7 million | 1.2 to 2.3 million | 320 / 253 |
+
+Mission 02 needs fewer draw calls than the busiest place of Mission 01 on every preset, but about a fifth to a quarter more textures, and on Ultra more triangles in the health post. That is above the 10 percent aimed for. The rules take 0.32 ms per step in Kuhasa and 0.38 ms in the Silent Valley. Going back and forth between the two levels three times leaves geometries, textures and programs level (399, 205 and 122 in Kuhasa each time).
+
+**Earlier measurements, Mission 01:**
 
 Measured per frame, including shadows. These are workloads, not frame rates.
 

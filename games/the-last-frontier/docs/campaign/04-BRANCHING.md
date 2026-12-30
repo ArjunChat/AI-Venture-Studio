@@ -5,13 +5,13 @@
 ```mermaid
 flowchart TD
   M1["M1 The Silent Valley"] -->|"junction, wounded, elder, recording"| B2{"What to tell Sanyal"}
-  B2 -->|frankly| M2a["M2 One bearing given, six men waiting"]
-  B2 -->|guardedly| M2b["M2 Three bearings, four men"]
+  B2 -->|frankly| M2a["Sanyal shares the hidden line, Sector knows your proof"]
+  B2 -->|guardedly| M2b["Sanyal shares nothing, the proof is yours alone"]
   M2a --> D{"Yusuf Dar"}
   M2b --> D
   D -->|radio call| X["A charge fires early"]
   D -->|clinic| C1["Sanyal hears him"]
-  D -->|"Dhanraj, if his door is open"| C2["The witness stays yours"]
+  D -->|"Gonbo, if he trusts you"| C2["The witness stays yours"]
   X --> M3["M3 The Forgotten Station: invited, unnoticed or forced"]
   C1 --> M3
   C2 --> M3
@@ -49,9 +49,9 @@ flowchart TD
 
 | Id | Mission | Answers | At once | Later | Reconnects |
 | --- | --- | --- | --- | --- | --- |
-| `briefing` | 2 | open, guarded | Bearings to take, size of patrol, whether your route is on their sheet | Sanyal's willingness to turn. Proof of the distribution list | At the gauge hut |
-| `stanzin` | 2 | vouched, relieved | Who is on the set tonight | The old line in M5 | M2 start |
-| `dar` | 2 | called, clinic, sheltered | Lift or long carry. An early blast | A witness, two injured tunnellers, Sarita's greeting, Sanyal's conscience | Sunrise |
+| `briefing` | 2 | open, guarded | Whether Sanyal reads out the line that was kept from her, and whether Sector has a copy of your proof | Sanyal's willingness to turn. The opening of M3. Proof of the distribution list | At the lookout |
+| `stanzin` | 3 | vouched, relieved | Who is on the set tonight | The old line in M5 | M3 start |
+| `dar` | 2 | called, clinic, sheltered (only with Gonbo's trust) | A lorry on its way and an early shot, a bed at the health post, or a place among the herds | Who knows of the witness when M3 opens, whether he can still be asked, two injured tunnellers after `called`, Sanyal's conscience | Sunrise |
 | `station_entry` | 3 | invited, unnoticed, forced | A different first act | Pant's trust. First chance to find the shaft | Meeting Pant |
 | `pant` | 3 | working, held, arrested | He goes on, sits down or is led out | Release and the Cold Stair need him | The water |
 | `water` | 3 | door, archive | Which room you run to. The other is gone | The gauge gallery and holding the door, or originals | Surface |

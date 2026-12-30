@@ -47,6 +47,7 @@ keyboard, mouse -> InputManager -> MoveIntent
 ## Decisions worth knowing
 
 - **A mission is a package on a level.** `MissionPackage` holds everything one mission is made of, `LevelDef` everything one place is made of. The rules, the engine and the interface receive them and import neither. A test runs an invented mission on an invented level to keep it so.
+- **Mission 02 adds data and a few general rules, not a second engine.** Objectives may ask for any few of several objects, light may move on with the objectives (`hour`), an encounter may end by talk (`parley`, `withdraw`) or by somebody else sending the men home, objects may go away for good (`gone`), hostile people may stay near their post (`holds`), and half-light makes everybody harder to see. Mission 01 uses none of these; recorded playthroughs show it unchanged. `world/Moments.ts` shows the few things that happen far away.
 - **One layout, many readers.** `data/world/layout.ts`, through `data/levels/silentValley.ts`, places pads, roads, forests and locations. Terrain, physics, mission triggers and the map all read it, so the map always matches the ground.
 - **Imperative Three.js for the world, React Three Fiber for the character preview.** The valley has its own fixed-step loop and hundreds of pooled objects; React adds nothing there. The preview is a small declarative scene and suits R3F and drei.
 - **One canvas for menu and game.** The menu background is the live valley.

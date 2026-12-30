@@ -5,7 +5,7 @@ Who fills each role follows the rule already in the game: the player picks one o
 | | Setting | Time | Main activity | Combat |
 | --- | --- | --- | --- | --- |
 | M1 | Silent Valley | Day 1, evening | Survey | One optional encounter |
-| M2 | High meadow and rope bridge | Day 2, before dawn | Direction finding, rescue under pressure | Two encounters: the huts and the bridge |
+| M2 | High meadow, abandoned camp, health post | Day 2, before dawn | Reading a scene, two ways past armed men | Two encounters: the ravine and the health post |
 | M3 | Underground station | Day 2, afternoon | Investigation | None |
 | M4 | Devgarh, a river town | Day 3, rain | People, conflicting orders, a night raid | Two encounters, both away from people: the depot and the river road |
 | M5 | Snow, moraine, works camp | Day 3, night | Approach, infiltration, holding ground | Three encounters: the way up, the camp, the tunnel mouth |
@@ -17,7 +17,7 @@ There is no invading army, and that stays the central mystery. There **is** an a
 
 | | What the guards want | Why it can come to shots | Encounters | Meant share of play in tactical situations |
 | --- | --- | --- | --- | --- |
-| M2 | Yusuf Dar, before he talks | They reach the huts first and hold the only bridge | 2 | About half |
+| M2 | The wounded signaller and Yusuf Dar, before they talk | They hold the health post's door and the nearest ford | 2 | About half |
 | M3 | Nothing: they do not know the way in | It cannot, and the quiet is the point | 0, but one timed run through a flooding gallery | About a fifth |
 | M4 | Their papers and Lepcha out of town tonight | Loaded lorries, armed drivers, an order to let nobody through | 2 | About 40 percent |
 | M5 | The certificate burned and the plug "sealed" | It is their ground and their last night | 3 | About 60 percent |
@@ -59,28 +59,25 @@ The shares are targets for level design, to be measured when each mission is pla
 
 ## Mission 02: Ghost Signal
 
-1. **Summary.** Stanzin has heard the two clicks. Something above the forest transmits every few minutes, and the gaps are getting shorter. The team climbs in the dark to find it, and finds one of Kestrel.
-2. **Location.** *Kuhasa Meadow*: summer pasture at the tree line. Stone huts, a gauge hut with a mast, a ravine with a rope bridge, first snow in the hollows. Starts blue and nearly dark, ends at sunrise. Starts with a short scene in the outpost's briefing room.
-3. **Opening briefing.** Lt Col Sanyal has arrived. She knows everybody's name and has brought food. She asks, gently, what they found. Stanzin is to be relieved of his set because a log page is missing.
-4. **Main objectives.** Attend the briefing. Take bearings with the receiver. Find the transmitter. Get past the men at the huts. Find who is in the last one. Get Yusuf Dar across the bridge and off the meadow.
-5. **Optional.** Find what Kestrel left at the bridge. Find out what the patrol is looking for. Time the clicks (reveals that the gap measures water).
-6. **Characters.** Squad and fourth, duty officer, Stanzin, Sanyal, Dar.
-7. **Important dialogue.**
-   - Sanyal: "I am not here to take this away from you. I am here so that nobody has to carry it alone."
-   - Stanzin: "It clicked again. Two. I have not touched anything. I am sitting on my hands."
-   - Dar: "Take the battery out. Please. Then I will tell you my name."
-8. **Investigation.** The receiver is held in the hand. Turning finds the loudest direction, and the bearing is drawn on the map. The gauge log shows a number rising for months. The bridge planks show who crossed and who was carried. A rusted board says what "radios off" is for.
-9. **Stealth and combat.** Two encounters, on ground that is dark at first and light by the end.
-   - **The huts.** Four or six men search hut by hut and work towards the one Dar is in. *Unseen:* along the ravine while they are inside a hut, timed by their torches. *Trick:* the bridge bell, or the mast's own clicks played loud, draws two of them away. *Force:* from the walls of the summer pens, with a companion on the far flank. Wait too long and they find him first. Then he is held, not harmed, and has to be got back.
-   - **The bridge.** Dar cannot walk. One companion carries him, so the squad is one rifle short, and three men have reached the far end. The player decides who carries and who covers. *Unseen:* the frozen ford below, slow, with cold water that hurts Dar. *Talk:* they were told he is a thief; his own unit card says otherwise, and one of them knows the junction. *Force:* covering fire across the ravine while the carrier crosses in three stages, plank by plank.
-   - What was done at the M1 junction shows: men who lost friends there shoot sooner, men who were let go hesitate.
-10. **Major decisions.**
-    - **What to tell Sanyal.** *Frankly:* she gives one bearing at once and means it. She also files the plan, so six men are waiting, with the player's route typed on a sheet. *Guardedly:* three bearings to take, four men, no sheet.
-    - **Stanzin.** *Vouch for him* against her advice and he keeps his set. *Let him be relieved* and she trusts your judgement more.
-    - **Dar.** *Call by radio:* fast help, against his plea. A flash on the headwall a second later: a charge has gone off early and two tunnellers are hurt. *Carry him to the clinic,* where Sanyal hears him first. *Shelter him with Dhanraj,* if that door is open: slower recovery, and the testimony stays yours.
-11. **Consequences.** Which men guard later missions, whether Kestrel has a voice, whether Stanzin can help in M5, how Sarita greets you.
-12. **Completion.** Dar is off the meadow and the gauge has been read.
-13. **Transition.** At 06:40 the first shot lights the headwall, on the junction list's timetable. The cable from the gauge goes down, under the forest.
+**Built in 0.7.0.** This describes the mission as it can be played. It differs from the approved outline where the Stage 5.3 brief asked for something else; the differences are at the end.
+
+1. **Summary.** Kestrel spoke for the last time four nights ago from a relay camp in Kuhasa Meadow. Sector says the camp was struck and all four accounted for. Since last night something up there has sent two clicks every nine minutes on their frequency. The team goes up in the dark, finds a camp that was not left by people in a hurry to flee, a hut that listens to water, a wounded signaller nobody had missed, and a second man who asks them not to use the radio.
+2. **Location.** *Kuhasa Meadow*, 3,250 m. Road head in the last trees, trail with cairns, abandoned relay camp, ravine with a cut footbridge and three fords, relay hut with a mast, five stone houses with a health post, shepherds' lookout, old works shed. Starts blue and nearly dark. The light moves on with the objectives and ends at sunrise.
+3. **Main objectives, 16.** Officer at the road head, trail, two signs on the trail, camp, any four things in the camp, the radio that was set aside, what the squad makes of it, the mast, the source of the clicks, the recording, the settlement, the wounded man, the report, the lookout, the witness, the headwall at 06:40.
+4. **Optional, 4.** Who is searching the ravine. What is being measured. The men at the health post. The works shed.
+5. **People.** Squad, fourth and duty officer as in Mission 01; Naik Karan Thapa (signaller, head wound), Havildar Yusuf Dar (Kestrel), Pema Lhamo (health worker), Gonbo (herder), Lt Col Sanyal on the radio only.
+6. **Investigation.** Everything lies there for a reason and answers something: dried batteries and a coiled aerial (switched off on purpose), washed cups (they came back once more), a label counting five packs (the briefing names four), a survey stone older than the pass, a recording twelve seconds longer than Sector's copy, a drum that has climbed for seven months beside a stream that has fallen, a search order typed thirty minutes after the only call for help, waybills for cement going up to where nothing is built.
+7. **Two encounters.** Both can be left alone, talked through, avoided or fought. Before dawn everybody is harder to see.
+   - **The ravine.** Three hired men rest above the eastern ford with a search sheet. *Unseen:* the middle or western ford, or behind their backs. *Trick:* the herders' bell draws one of them away. *Talk:* the hut's field telephone reaches their post; the right name, found in the hut's log, sends them home, and a wrong one wakes them. *Force:* boulders on both banks give cover.
+   - **The health post.** Three men, four if the recording was sent at once, wait at the only door they know. *Unseen:* the goat track behind the pens to the back door. *Trick:* the generator feeds their lamp. *Talk:* from the low wall; they go if you can show what they are really guarding, and refuse a bare claim. *Force:* possible, and paid for in what people think of you.
+   - They notice only what they see and hear, tell each other, look for you, use cover, do not stray far from their post for a noise, and can be made to give up.
+8. **Decisions.** What to do with the recording (`sent`), what the camp says (`camp_view`), and the two that carry the campaign:
+   - **`briefing`, what Sector is told.** *Open:* Sanyal answers in kind and reads out the one line that was kept from her; the search sheet is known to be in your hands. *Guarded:* she notices, says so, and shares nothing. The sheet stays proof that only you hold.
+   - **`dar`, who learns of the witness.** *Called:* a lorry is sent, and the morning shot comes nine minutes early. *Clinic:* he lies two beds from the other man on the same list. *Sheltered:* with Gonbo's herders, offered only if Gonbo has been spoken to and has reason to trust you. Six people know.
+9. **What Mission 03 receives.** Both decisions, `sent`, `camp_view`, both encounter outcomes, five pieces of evidence with whether Sector has a copy, the status of Dar and Karan, what each person remembers, and every find. Mission 03 itself is not built, so its different openings are not either.
+10. **End.** A light on the headwall, dust, and the ground moves. The team knows somebody is blasting, that Kestrel went by itself, and that a call for help was answered with a search order. Why is left open.
+
+**Different from the approved outline.** Sanyal is heard, not met. The bearings by hand-held receiver, the rope-bridge crossing with a carried man and the relief of Stanzin are not in the mission; the brief for 5.3 replaced them with the camp, the relay hut and the witness on his feet. The question of Stanzin's set (`stanzin`) moves to the opening of Mission 03, before anything depends on it.
 
 ---
 

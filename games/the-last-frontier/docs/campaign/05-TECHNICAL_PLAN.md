@@ -153,7 +153,7 @@ Every step ends with all checks passing, a playable build, updated documents and
 | --- | --- | --- | --- |
 | **5.1 Foundation** (built) | `LevelDef`, `MissionPackage`, encounters as data, save version 2 | Large | Mission 01 is byte-identical in terrain and paths. All 189 existing tests pass unchanged |
 | **5.2 Progression** (built) | Level change, mission starts, campaign screen, record, scenes, Mission 01's three clues | Large | Finish M1, continue into an empty M2 level, reload, replay |
-| **5.3 Mission 02** | Meadow, receiver, Sanyal, Dar, patrol | Large | All branches played through headless as all four characters |
+| **5.3 Mission 02** (built) | Kuhasa Meadow, two encounters, four new people, both decisions, evidence | Large | Played through headless as all four characters, with every decision, from every old save |
 | **5.4 Mission 03** | Underground building parts, station, water, five people | Very large | As above, plus no route needs combat |
 | **5.5 Mission 04** | Town, crowd, depot | Very large | As above, plus crowd within the performance budget |
 | **5.6 Mission 05** | Snow level, camp, three ways up | Large | As above |

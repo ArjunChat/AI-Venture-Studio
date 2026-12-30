@@ -7,7 +7,7 @@
 | **3. Combat, enemy awareness and squad** | A tactical encounter with a peaceful way out | Done, within the limits in DEVELOPMENT_STATUS.md. |
 | **First-person migration** | One point of view, done well | Done, within the limits in DEVELOPMENT_STATUS.md. Still open: own legs when looking down, captured hand motion |
 | **4. Characters who think, and a living world** | People with memory, opinions and routines | Done, within the limits in DEVELOPMENT_STATUS.md |
-| **5. Branching campaign and endings** | Six connected missions, three endings | **Design approved:** [docs/campaign](docs/campaign/README.md) (spoilers). Steps 5.1, the foundation, and 5.2, progression, replay, scenes and clues, are built (this build). Next: 5.3, Mission 02. No mission after the first exists yet |
+| **5. Branching campaign and endings** | Six connected missions, three endings | **Design approved:** [docs/campaign](docs/campaign/README.md) (spoilers). Steps 5.1, the foundation, 5.2, progression, and 5.3, Mission 02, are built (this build). Next: 5.4, Mission 03. No mission after the second exists yet |
 | **6. Gameplay systems and detailed world** | Meaningful risk in a valley worth searching | Interiors, props, river and bridge, wildlife, streaming for a larger area. Character attributes that change play, inventory, equipment choices, lasting injuries, more encounters |
 | **7. Graphics and animation** | Close the visual gap | Sculpted hero faces and motion capture, volumetric light, cascaded shadows, time of day and weather |
 | **8. Multiple endings** | Choices that matter | Moved into Stage 5 |
