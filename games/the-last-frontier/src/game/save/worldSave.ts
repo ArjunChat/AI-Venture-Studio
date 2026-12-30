@@ -5,7 +5,9 @@ import { DECISIONS, PLACES, type WorldSave } from '../story/WorldState';
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or);
-const words = (v: unknown, ok: (s: string) => boolean = () => true, max = 200) => (Array.isArray(v) ? [...new Set(v.filter((s): s is string => typeof s === 'string' && s.length < 64 && ok(s)))].slice(0, max) : []);
+const words = (v: unknown, ok: (s: string) => boolean = () => true) => (Array.isArray(v) ? [...new Set(v.filter((s): s is string => typeof s === 'string' && s.length < 64 && ok(s)))].slice(0, MOST) : []);
+/** Far more than six missions can say. It only keeps a broken file from growing without end. */
+const MOST = 4000;
 const EVENTS = new Set<string>(STORY_EVENTS);
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const choices = (v: unknown, table: Record<string, readonly string[]>) => (obj(v) ? Object.fromEntries(Object.entries(v).filter((x): x is [string, string] => own(table, x[0]) && table[x[0]].includes(x[1] as string))) : {});

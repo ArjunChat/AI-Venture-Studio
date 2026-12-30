@@ -65,8 +65,8 @@ export class GameEngine {
     await this.world.load(this.sm.renderer, this.sm.scene, report);
     if (this.disposed) return;
     report(0.9, 'Compiling materials'); this.sm.resize(); this.menuCamera(0); await this.sm.renderer.compileAsync(this.sm.scene, this.sm.camera);
-    const save = await saveManager.loadGame(); if (this.disposed) return;
-    this.loop.start(); report(1, 'Ready'); useGame.setState({ phase: 'menu', screen: 'main', save, characterId: save?.characterId ?? useGame.getState().characterId });
+    const { save, trouble } = await saveManager.recover(); if (this.disposed) return;
+    this.loop.start(); report(1, 'Ready'); useGame.setState({ phase: 'menu', screen: 'main', save, trouble, characterId: save?.characterId ?? useGame.getState().characterId });
   }
 
   async start(characterId: CharacterId, save?: SaveGame) {
@@ -107,7 +107,7 @@ export class GameEngine {
   async quitToMenu() { await this.save(); this.overlay(null); this.endSession(); this.input.enabled = false; this.input.unlock(); useGame.setState({ phase: 'menu', screen: 'main', save: await saveManager.loadGame(), dialogue: null, toasts: [] }); }
   async save() {
     const s = this.session; if (!s || !s.sim.canSave) return false; // a fight or a defeat is never written down
-    const g = s.sim.serialize(), ok = await saveManager.saveGame(g); useGame.setState({ save: g, savedAt: Date.now() }); s.saveIn = 30; return ok;
+    const g = s.sim.serialize(), ok = await saveManager.saveGame(g); useGame.setState({ save: g, trouble: null, savedAt: Date.now() }); s.saveIn = 30; return ok;
   }
   /** Keeps a restart point as soon as it is quiet. */
   private async checkpoint() { const s = this.session!; s.wantCheckpoint = false; await saveManager.saveCheckpoint(s.sim.serialize()); await this.save(); }

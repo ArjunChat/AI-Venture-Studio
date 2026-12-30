@@ -7,6 +7,7 @@ import { SILENT_VALLEY } from '../../data/levels/silentValley';
 import type { LocationId, WorldLocation } from '../../data/world/layout';
 import { CombatSystem } from '../combat/CombatSystem';
 import type { Body } from '../combat/Ballistics';
+import { CampaignState } from '../campaign/CampaignState';
 import { displayName, getCharacter, type CharacterId } from '../characters/CharacterData';
 import { DEFAULT_OUTFITS, sanitizeOutfit, type Customization } from '../characters/Customization';
 import { Doors } from '../interaction/Doors';
@@ -45,6 +46,7 @@ export class Simulation {
   readonly narrative: NarrativeManager;
   readonly interaction = new InteractionManager();
   readonly doors: Doors; readonly combat: CombatSystem; readonly encounter: EncounterDirector; readonly story: StoryDirector;
+  /** What lasts beyond this mission. */ readonly campaign: CampaignState;
   /** Where everyone in the valley is right now. */
   readonly people = new Map<string, NPCMotion>();
   location: WorldLocation | null = null;
@@ -60,7 +62,7 @@ export class Simulation {
     const c = new CollisionManager(physics);
     c.addTerrain(this.terrain); c.addStatic(this.layout.colliders); c.addBounds(this.level.def.world.limit); this.doors = new Doors(this.layout.builder.doors, physics, c.surfaces); for (const d of this.doors.list) this.interaction.add(d.target);
     this.doorways = this.layout.builder.doors.map((d) => ({ x: d.x, z: d.z })); this.narrative = new NarrativeManager(characterId, pkg.script);
-    this.mission = new MissionManager(pkg.def, { onObjectiveComplete: (a, b) => this.events.onObjectiveComplete?.(a, b), onMissionComplete: (m) => this.events.onMissionComplete?.(m), onOptional: (o, st) => this.events.onOptional?.(o, st) });
+    this.campaign = new CampaignState(pkg.def.id); this.mission = new MissionManager(pkg.def, { onObjectiveComplete: (a, b) => this.events.onObjectiveComplete?.(a, b), onMissionComplete: (m) => { this.campaign.finish(m.id, this.playSeconds); this.events.onMissionComplete?.(m); }, onOptional: (o, st) => this.events.onOptional?.(o, st) });
     physics.step(); for (const n of pkg.cast) {
       const y = this.floorAt(n.x, n.z), collider = c.addCharacter(n.x, y, n.z), target: InteractTarget = { id: n.id, kind: 'npc', label: n.role ? displayName(getCharacter(this.narrative[n.role])) : n.label, verb: 'Speak with', x: n.x, y, z: n.z, height: 1.55 };
       this.interaction.add(target); this.bodies.add(collider.handle); this.people.set(n.id, new NPCMotion(n, pkg.routines[n.id], target, collider, this.level.nav, this.surfaceAt));
@@ -139,7 +141,7 @@ export class Simulation {
     return {
       version: SAVE_VERSION, savedAt: Date.now(), playSeconds: this.playSeconds, characterId: this.characterId, customization: { ...this.outfit },
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.move.stamina },
-      mission: this.mission.serialize(), discovered: [...this.mission.discovered], flags: [...this.narrative.flags], doors: this.doors.serialize(), combat: this.encounter.serialize(), world: this.story.serialize(),
+      mission: this.mission.serialize(), discovered: [...this.mission.discovered], flags: [...this.narrative.flags], doors: this.doors.serialize(), combat: this.encounter.serialize(), world: this.story.serialize(), campaign: this.campaign.serialize(),
     };
   }
   private restore(s: SaveGame) {
@@ -147,7 +149,7 @@ export class Simulation {
     const p = this.player;
     p.teleport(s.player.x, s.player.z, Math.max(s.player.y, this.terrain.heightAt(s.player.x, s.player.z)) + 0.03);
     p.yaw = p.bodyYaw = s.player.yaw; p.pitch = s.player.pitch; p.health = s.player.health; p.move.stamina = s.player.stamina;
-    this.mission.restore(s.mission, s.discovered); s.flags.forEach((f) => this.narrative.flags.add(f)); this.playSeconds = s.playSeconds; this.encounter.restore(s.combat); this.doors.restore(s.doors, p.pos); this.story.restore(s.world);
+    this.mission.restore(s.mission, s.discovered); s.flags.forEach((f) => this.narrative.flags.add(f)); this.playSeconds = s.playSeconds; this.encounter.restore(s.combat); this.doors.restore(s.doors, p.pos); this.story.restore(s.world); this.campaign.restore(s.campaign);
   }
   dispose() { this.physics.dispose(); }
 }
