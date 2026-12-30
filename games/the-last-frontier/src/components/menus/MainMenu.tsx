@@ -18,13 +18,14 @@ export function MainMenu() {
       </header>
       <nav aria-label="Main menu" className="enter my-8 max-w-md" style={{ animationDelay: '.12s' }}>
         {confirm ? <>
-          <p className="mb-4 max-w-sm text-lg leading-snug">Starting a new game replaces the saved game for {getCharacter(save!.characterId).name}.</p>
+          <p className="mb-4 max-w-sm text-lg leading-snug">Starting a new game replaces the saved game for {getCharacter(save!.characterId).name}, with its campaign and replays.</p>
           <MenuButton autoFocus onClick={() => go('characters', true)}>Replace save and start</MenuButton><MenuButton back onClick={() => setConfirm(false)}>Keep my save</MenuButton>
         </> : <>
           {trouble && <p role="status" className="mb-4 max-w-sm leading-snug text-brass">{trouble === 'newer' ? 'Your saved game was made by a newer version of this game. Reload the page to get that version. A copy of the save is kept.' : save ? 'Your last save could not be read. Continue goes back to the last checkpoint.' : 'Your last save could not be read, and there is no checkpoint. A copy of it is kept.'}</p>}
           {save && <MenuButton autoFocus onClick={() => void engine().start(save.characterId, save)} note={`${getCharacter(save.characterId).shortRank} ${getCharacter(save.characterId).name}, ${save.mission.finished ? 'mission complete' : missionOf(save.mission.missionId).def.objectives[save.mission.index].title.toLowerCase()}`}>Continue</MenuButton>}
           <MenuButton autoFocus={!save} onClick={() => (save ? setConfirm(true) : go('characters', true))}>New Game</MenuButton>
           {!save && <MenuButton disabled onClick={() => {}} note="No saved game yet">Continue</MenuButton>}
+          <MenuButton onClick={() => go('campaign')} note={save ? missionOf(save.mission.missionId).def.title : undefined}>Campaign</MenuButton>
           <MenuButton onClick={() => go('characters')} note={`${current.shortRank} ${current.name}`}>Character Selection</MenuButton>
           <MenuButton onClick={() => go('settings')}>Settings</MenuButton><MenuButton onClick={() => go('credits')}>Credits</MenuButton><MenuButton back onClick={() => go('exit')}>Exit</MenuButton>
         </>}

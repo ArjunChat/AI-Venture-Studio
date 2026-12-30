@@ -31,7 +31,7 @@ export class InputManager {
     el.addEventListener('contextmenu', (e) => e.preventDefault(), s);
     el.addEventListener('wheel', (e) => { if (this.enabled && this.locked && Math.abs(e.deltaY) > 3) this.onAction('weapon'); }, { ...s, passive: true });
     addEventListener('mousemove', (e) => { if (this.enabled && (this.locked || this.dragging) && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) { this.dx += e.movementX; this.dy += e.movementY; } }, s);
-    document.addEventListener('pointerlockchange', () => { if (!this.locked) this.onUnlock(); }, s);
+    document.addEventListener('pointerlockchange', () => { if (!this.locked) this.onUnlock(); else if (!this.wanted) document.exitPointerLock(); }, s);
   }
   bind(b: Bindings) { this.codes = b; this.controls = new Map(Object.entries(b).map(([id, code]) => [code, id as Control])); }
   /** Returns whether the press meant something. */
@@ -47,8 +47,9 @@ export class InputManager {
   private held(...c: Control[]) { return c.some((x) => this.down.has(this.codes[x])); }
   get locked() { return document.pointerLockElement === this.el; }
   /** Fails quietly: Chrome refuses for about a second after ESC, and drag-look keeps working. */
-  lock() { if (this.locked) return; try { void Promise.resolve(this.el.requestPointerLock()).catch(() => {}); } catch { /* unsupported */ } }
-  unlock() { if (this.locked) document.exitPointerLock(); }
+  /** The browser grants the mouse a moment after it was asked. If a menu has opened by then, it is given back at once. */ private wanted = false;
+  lock() { this.wanted = true; if (this.locked) return; try { void Promise.resolve(this.el.requestPointerLock()).catch(() => {}); } catch { /* unsupported */ } }
+  unlock() { this.wanted = false; if (this.locked) document.exitPointerLock(); }
   clear() { this.down.clear(); this.jumpQueued = this.reloadQueued = this.inspectQueued = this.aimToggled = false; this.selectQueued = null; this.dragging = false; this.dx = this.dy = 0; }
   takeLook(): [number, number] { const r: [number, number] = [this.dx, this.dy]; this.dx = this.dy = 0; return r; }
   private axis(p: string[], n: string[]) { return (p.some((k) => this.down.has(k)) ? 1 : 0) - (n.some((k) => this.down.has(k)) ? 1 : 0); }

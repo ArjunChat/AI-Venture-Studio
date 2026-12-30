@@ -7,6 +7,7 @@ import { LoadoutScreen } from '../components/hud/LoadoutScreen';
 import { Hud } from '../components/hud/Hud';
 import { MapScreen } from '../components/hud/MapScreen';
 import { MissionIntro } from '../components/hud/MissionIntro';
+import { CampaignScreen } from '../components/menus/CampaignScreen';
 import { Credits } from '../components/menus/Credits';
 import { ExitScreen } from '../components/menus/ExitScreen';
 import { LoadingScreen } from '../components/menus/LoadingScreen';
@@ -31,6 +32,7 @@ export function App() {
     <main className="relative h-full w-full overflow-hidden bg-ink">
       {built && <Game key={built} />}
       {phase === 'menu' && screen === 'main' && <MainMenu />}
+      {phase === 'menu' && screen === 'campaign' && <CampaignScreen />}
       {phase === 'menu' && screen === 'characters' && <CharacterSelect />}
       {phase === 'menu' && screen === 'settings' && <SettingsScreen onBack={menu} />}
       {phase === 'menu' && screen === 'credits' && <Credits />}

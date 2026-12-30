@@ -130,7 +130,7 @@ export class GameEngine {
   resume() { audio.ui('click'); this.overlay(null); }
   async quitToMenu(screen: MenuScreen = 'main') {
     await this.save(); const r = this.session?.sim; if (r?.replay && r.mission.finished) await saveManager.dropReplay(); // its result is kept, and there is nothing left to go on with
-    this.overlay(null); this.endSession(); this.input.enabled = false; this.input.unlock(); useGame.setState({ phase: 'menu', screen, replaying: false, save: await saveManager.loadGame(), replay: await saveManager.loadReplay(), dialogue: null, toasts: [] });
+    this.endSession(); this.overlay(null); useGame.setState({ phase: 'menu', screen, replaying: false, save: await saveManager.loadGame(), replay: await saveManager.loadReplay(), dialogue: null, toasts: [] });
   }
   async save() {
     const s = this.session; if (!s || !s.sim.canSave) return false; // a fight or a defeat is never written down
@@ -143,7 +143,8 @@ export class GameEngine {
   /** Back to the last checkpoint, or to the start of the mission. */
   async restart(from: 'checkpoint' | 'mission') {
     const s = this.session; if (!s) return; const { characterId: id, replay, pkg } = s.sim, c = from === 'checkpoint' ? await saveManager.loadCheckpoint(replay) : null; if (c?.characterId === id) { await this.play(id, { save: c }); return; }
-    const first = pkg === FIRST_MISSION ? null : await saveManager.loadStart(pkg.def.id); await this.play(id, { save: first ?? undefined, replay, opening: true });
+    const first = pkg === FIRST_MISSION ? undefined : await saveManager.loadStart(pkg.def.id); if (first === null || (s.sim.mission.finished && !replay)) { await this.quitToMenu(); return; } // never a new campaign in place of a later mission, or over a finished one
+    await this.play(id, { save: first, replay, opening: true });
   }
   equip(id: WeaponId) { const s = this.session; if (!s) return; s.sim.combat.arsenal.equip(id); audio.interact(); s.combat.hands.gesture('take'); if (!s.sim.combat.arsenal.active) this.input.selectWeapon('primary'); this.overlay(null); this.input.selectWeapon('primary'); s.wantCheckpoint = true; }
   private menu(open: boolean) { this.input.menuOpen = open; if (useCombat.getState().menu !== open) useCombat.setState({ menu: open }); }
