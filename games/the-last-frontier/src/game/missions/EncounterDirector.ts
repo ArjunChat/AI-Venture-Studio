@@ -63,7 +63,7 @@ export class EncounterDirector {
   private crewOf(id: string) { const e = this.all.find((x) => x.id === id); return e ? e.crew.flatMap((d) => this.d.combat.enemies.get(d.id) ?? []) : []; }
   /** The people of an encounter have been talked into going home, or have been sent away by somebody else. */
   settle(id: string, talked: boolean) { const e = this.all.find((x) => x.id === id); if (!e || this.d.mission.optionalState(id) !== 'open') return; if (talked) this.flags.add(`${id}_talked`); for (const c of this.crewOf(id)) c.withdraw(); this.d.mission.finishOptional(id); }
-  /** Those who have not noticed anything go home when their time is up. */ dismiss(id: string) { for (const c of this.crewOf(id)) if (c.active) c.withdraw(); }
+  /** Those who have not noticed anything go home when their time is up. */ dismiss(id: string, only?: readonly string[]) { for (const c of this.crewOf(id)) if (c.active && (!only || only.includes(c.id))) c.withdraw(); }
   /** They stop and listen while the player speaks to them. */
   parley(id: string, on: boolean) { const p = this.d.player.pos; for (const c of this.crewOf(id)) c.parley(on, p); }
   raise(id: string, by: string | null = null) { if (this.d.combat.health.revive(id, by ? 0.45 : 0.3, by)) this.d.combat.squad.get(id)?.say('up'); }
@@ -84,8 +84,9 @@ export class EncounterDirector {
   private cutPower(e: EncounterDef) { if (this.was(e, 'power_off') && !e.power!.sound) return false; this.flags.add(`${e.id}_power_off`); const t = this.d.interaction.get(e.power!.object)!; this.d.combat.noise({ at: { x: t.x, y: t.y, z: t.z }, radius: e.power!.sound ? 150 : 60, kind: 'power', by: 'player' }); return true; }
   /** A companion carries out an errand. */
   delegated(target: string, by: string) {
-    const m = this.d.combat.squad.get(by)!; if (this.d.pkg.acts?.[target]) { this.onErrand(target); return; } const lamp = this.all.find((e) => e.power?.object === target); if (lamp) { this.cutPower(lamp); return; }
-    if (this.d.combat.contact) { m.say('cannot'); return; } this.d.mission.handle({ type: 'inspect', object: target }); this.onErrand(target); const said = this.all.find((e) => e.errands[target])?.errands[target]; if (said) this.bark(m.name, said);
+    const m = this.d.combat.squad.get(by)!, told = () => { const said = this.all.find((e) => e.errands[target])?.errands[target]; if (said) this.bark(m.name, said); };
+    const a = this.d.pkg.acts?.[target]; if (a) { if (a.noise) { const t = this.d.interaction.get(target)!; this.d.combat.noise({ at: { x: t.x, y: t.y, z: t.z }, radius: a.noise, kind: 'power', by: 'player' }); } this.onErrand(target); told(); return; } const lamp = this.all.find((e) => e.power?.object === target); if (lamp) { this.cutPower(lamp); return; }
+    if (this.d.combat.contact) { m.say('cannot'); return; } this.d.mission.handle({ type: 'inspect', object: target }); this.onErrand(target); told();
   }
   /** Turns a line of sight into an order. */
   order(id: OrderId, from: Vec3, d: Vec3): boolean {

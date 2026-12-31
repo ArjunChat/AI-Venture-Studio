@@ -4,21 +4,12 @@ import { LINES_OF_TRUST } from '../../src/data/missions/mission04Package';
 import { REST } from '../../src/data/missions/mission04Story';
 import { parseSave, type SaveGame } from '../../src/game/save/SaveManager';
 import { HONEST, playDevgarh, startDevgarh } from './devgarhRun';
-import { DT, run } from './helpers';
-import type { MissionRun } from './missionRun';
+import { run } from './helpers';
+import { fightOver, type MissionRun } from './missionRun';
 
 let r: MissionRun | null = null; afterEach(() => { r?.s.dispose(); r = null; });
 const SAVES = JSON.parse(readFileSync(new URL('../fixtures/lines-of-trust-0.9.0.json', import.meta.url), 'utf8')) as Record<string, SaveGame>, load = async (n: string) => (r = await startDevgarh('rohan', undefined, parseSave(JSON.parse(JSON.stringify(SAVES[n])))!));
-/** Fights the way a player does: aims at whoever can be seen and fires, until it is over or time is up. */
-function fight(m: MissionRun, id: 'depot' | 'river_road', seconds: number) {
-  const { s } = m, mine = LINES_OF_TRUST.encounters.find((e) => e.id === id)!.crew.map((c) => c.id); s.combat.health.get('player')!.health = 100; run(s, DT, { select: 'primary' } as never); run(s, 1);
-  for (let t = 0; t < seconds && !s.story.decided(id); t++) {
-    const p = s.player, eye = () => ({ x: p.pos.x, y: p.pos.y + p.eye, z: p.pos.z }), foes = s.combat.enemies.list.filter((e) => mine.includes(e.id) && e.active).sort((a, b) => Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) - Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z)), foe = foes.find((e) => s.combat.shots.clear(eye(), { x: e.pos.x, y: e.pos.y + 1.2, z: e.pos.z })) ?? foes[0]; if (!foe) { run(s, 1); continue; }
-    s.combat.health.get('player')!.health = Math.max(60, s.combat.health.get('player')!.health);
-    run(s, 0.5, { aim: true }, () => aim()); run(s, 0.5, { aim: true, fire: t % 2 === 0 }, () => aim());
-    function aim() { const e = eye(); p.yaw = Math.atan2(e.x - foe!.pos.x, e.z - foe!.pos.z); p.pitch = Math.atan2(foe!.pos.y + 1.15 - e.y, Math.hypot(foe!.pos.x - e.x, foe!.pos.z - e.z)); }
-  }
-}
+const fight = (m: MissionRun, id: 'depot' | 'river_road', seconds: number) => fightOver(m, LINES_OF_TRUST, id, seconds);
 describe('Mission 04 the hard way', () => {
   it('lets both places be fought over, and the town remembers it', async () => {
     await load('m4_depot'); const { s } = r!, st = s.story; r!.go(20, 101); r!.go(29.5, 101.6); fight(r!, 'depot', 150); expect(st.decided('depot')).toBe('fought'); expect(st.did('depot_fought')).toBe(true);

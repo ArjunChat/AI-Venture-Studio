@@ -30,7 +30,7 @@ export interface LevelDef {
   /** Height of the untouched landscape, valid far beyond the playable square. */ natural(x: number, z: number): number;
   build(t: TerrainData): WorldLayout; dressing: LevelDressing; /** The height at which the chart starts to grow paler, and over how many metres. */ relief?: [low: number, over: number];
   /** The hours it is seen in: the light moves from the first to the second as the mission goes on. `picture` is the photographed sky that lights everything softly, turned by `turn`. */ light?: { from: Air; to?: Air; picture?: string; turn?: number; /** Night falls while the mission goes on, so it is the end that is dark, not the beginning. */ dusk?: boolean; /** It is night from beginning to end. */ night?: boolean };
-  /** Rooms cut into the hill: the ground grid holds their floors, and over these rectangles the untouched hillside is laid on top as a second surface. */ cover?: Rect[];
+  /** Rooms cut into the hill: the ground grid holds their floors, and over these rectangles the untouched hillside is laid on top as a second surface. */ cover?: Rect[]; /** Where a way leads in under that second surface: its lower edge is lifted there, this many metres. */ lips?: readonly { x0: number; x1: number; z: number; h: number }[];
   /** How far inside the hill a point is, 0 to 1, and the light there. */ under?: { at(x: number, z: number): number; light: Air; floor?: 'concrete' | 'gravel' | 'earth' };
   ground?: GroundLook; /** Loose stone from 0 to 1, as in a river bed. */ gravel?(x: number, z: number): number; plants?: PlantLook; /** What the loading screen says while building and planting. */ loading?: [string, string];
 }

@@ -29,6 +29,14 @@ export const DECIDED: Record<DecisionId, { mission: string; about: string; answe
   lepcha: { mission: 'm04_lines_of_trust', about: 'Captain Joseph Lepcha', answers: { freed: 'You opened the cold store', left: 'He is still in their hands' } },
   river_road: { mission: 'm04_lines_of_trust', about: 'The lorry in the cut', answers: { unseen: 'You took forty-one people round it in the dark', talked: 'The drivers moved it for you', seen: 'They saw you, and nobody fired', fought: 'Taken in a fight', passed: 'Left alone' } },
   guard: { mission: 'm04_lines_of_trust', about: 'Who stays with the forty-one', answers: { aditya: 'Captain Aditya Menon', rohan: 'Lieutenant Rohan Deshmukh', vikram: 'Subedar Vikram Rawat', nobody: 'Nobody could be spared' } },
+  drawing: { mission: 'm05_point_of_no_return', about: 'The true drawing, and Ishwar Pant', answers: { shown: 'You showed him that he was wrong', withheld: 'You kept it from him' } },
+  way_up: { mission: 'm05_point_of_no_return', about: 'The way up to the works', answers: { gallery: 'Through the hill, by the gauge gallery', stair: 'Up the Cold Stair, behind Sarita Negi', road: 'By the works road' } },
+  chain: { mission: 'm05_point_of_no_return', about: 'The chain on the works road', answers: { unseen: 'You went round it', talked: 'They let the chain down for you', seen: 'They saw you, and nobody fired', fought: 'Taken in a fight', passed: 'Left alone' } },
+  lookout: { mission: 'm05_point_of_no_return', about: 'The two men at the old lookout', answers: { unseen: 'They went on looking at the road', seen: 'They saw you, and nobody fired', fought: 'Taken in a fight', passed: 'Left alone' } },
+  camp: { mission: 'm05_point_of_no_return', about: 'The works, under the lamps', answers: { unseen: 'In among them, and nobody knew', talked: 'You talked them off their posts', seen: 'Noticed, and settled without a fight', fought: 'Taken in a fight', passed: 'Left alone' } },
+  mouth: { mission: 'm05_point_of_no_return', about: 'The tunnel mouth', answers: { unseen: 'They looked in and saw nobody', talked: 'You told them what the plan said', seen: 'You held it, and nobody fired', fought: 'Held in a fight', passed: 'Nobody came' } },
+  warning: { mission: 'm05_point_of_no_return', about: 'The warning to Devgarh', answers: { silent: 'You kept silent, and the load was made safe', opened: 'You opened the relay, and the load went off', line: 'Stanzin took it down over the old line' } },
+  works: { mission: 'm05_point_of_no_return', about: 'The slide and the fire', answers: { certificate: 'You went into the office for the certificate', crew: 'You dug out the night shift' } },
 };
 /** Things that can be shown to somebody who does not believe you. */
 export const EVIDENCE: Record<string, { title: string; text: string }> = {
@@ -45,6 +53,7 @@ export const EVIDENCE: Record<string, { title: string; text: string }> = {
   measurements: { title: 'Lt Bhandari\'s measurements', text: 'The lower gallery, taken with a tape. It is eleven metres longer than the plan on the wall.' },
   written_order: { title: 'The order, in writing', text: 'What Lt Col Sanyal was told to do with the people of Sonapani, with her name under it and the day on it.' },
   office_copy: { title: 'The distribution list', text: 'Who gets a copy of the army\'s movement orders. The fourth is the lorry contractor. It hung on a wall for fifteen years.' },
+  certificate: { title: 'The certificate of 2011', text: 'Saral Headworks certifies the plug in Gallery One, inspected on site. On the day of the inspection the man who signed it was opening an office in another city. The invitation is pinned to the back.' },
   lepcha_report: { title: 'Captain Lepcha\'s report', text: 'Eleven delivery notes of Saral Headworks, written on from the back.' },
 };
 export const EVIDENCE_WORDS: Record<CampaignSave['evidence'][string], string> = { held: 'You have it', copied: 'You have a copy', given: 'Handed over', lost: 'Lost' };

@@ -13,7 +13,7 @@ export interface Beat {
   /** Where the player's eyes are led, if they let themselves be led: a person, or x, height above the ground, z. It holds until the next one. */ look?: string | readonly [number, number, number];
   /** Where people walk. They go back to their own business when the scene is over. */ go?: Record<string, Mark>;
 }
-export interface SceneState extends LivingState { objective: string | null; /** The companions walk with the player. */ joined: boolean; seconds: number; spokenWith(npc: string): boolean }
+export interface SceneState extends LivingState { objective: string | null; /** The companions walk with the player. */ joined: boolean; seconds: number; spokenWith(npc: string): boolean; /** Who fills which place. */ cast: StoryDirector['cast'] }
 /**
  * A short passage in the world, seen through the player's own eyes. It asks for nothing: the player can walk off, look elsewhere, talk to somebody or skip it, and nothing is missed that the mission needs.
  * Each plays once in a campaign.
@@ -42,7 +42,7 @@ export class SceneDirector {
     if (!def || (this.waited += dt) < (def.delay ?? 0)) return;
     const n = this.d.story.cast; this.d.story.world.topics.add(`scene_${def.id}`); this.d.story.hush = true; this.next = null; this.current = def; this.beats = [...def.beats(n)]; this.advance();
   }
-  private get state(): SceneState { const s = this.d.story; return { has: s.has, did: s.did, decided: s.decided, objective: s.mission.current?.id ?? null, joined: this.d.combat.squad.active, seconds: this.d.now(), spokenWith: (n) => !!s.world.talks.get(n) }; }
+  private get state(): SceneState { const s = this.d.story; return { has: s.has, did: s.did, decided: s.decided, objective: s.mission.current?.id ?? null, joined: this.d.combat.squad.active, seconds: this.d.now(), spokenWith: (n) => !!s.world.talks.get(n), cast: s.cast }; }
   private advance() {
     const b = this.beats.shift(); this.line = null; if (!b) { this.end(); return; } if (b.look !== undefined) this.look = b.look;
     for (const [id, m] of Object.entries(b.go ?? {})) { const n = this.d.people.get(id); if (n && !n.following) { n.mark = m; this.moved.add(id); } }

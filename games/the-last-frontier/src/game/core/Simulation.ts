@@ -42,6 +42,8 @@ export interface SimulationEvents {
 export const getLayout = (def = SILENT_VALLEY) => levelOf(def).layout;
 export const getNav = (def = SILENT_VALLEY) => levelOf(def).nav;
 
+/** Deep night hides almost twice as much as the grey before dawn: away from the lamps somebody who crouches is noticed at ten metres, not at twenty-five. */
+const NIGHT = 1.9;
 /** Complete game rules with no rendering, audio or DOM. GameEngine presents it; tests play it directly. */
 export class Simulation {
   readonly level; readonly terrain; readonly layout;
@@ -136,7 +138,7 @@ export class Simulation {
 
   /** Objects that can be taken or lose their use. */ private get leaving() { return (this.passing ??= this.pkg.objects.filter((o) => o.gone)); } private passing?: MissionPackage['objects'];
   fixedUpdate(intent: MoveIntent, dt: number) {
-    this.playSeconds += dt; this.combat.events.length = 0; this.rise(dt); if ((this.arrangeIn -= dt) < 0) { this.arrangeIn = 0.4; this.arrange(); } this.combat.dark = this.pkg.level.light?.night ? 1 : this.pkg.level.light?.dusk ? this.mission.hour : this.pkg.def.objectives[0].hour === undefined ? 0 : 1 - this.mission.hour;
+    this.playSeconds += dt; this.combat.events.length = 0; this.rise(dt); if ((this.arrangeIn -= dt) < 0) { this.arrangeIn = 0.4; this.arrange(); } this.combat.dark = this.pkg.level.light?.night ? NIGHT : this.pkg.level.light?.dusk ? this.mission.hour : this.pkg.def.objectives[0].hour === undefined ? 0 : 1 - this.mission.hour;
     const goal = this.mission.current?.goal, { x, z } = this.player.pos;
     const move = this.combat.control(intent, dt), near: { x: number; z: number; radius: number }[] = [];
     const briefed = this.combat.squad.active, all = [...this.people.values()]; if ((this.social -= dt) < 0) { this.social = 0.5; gather(all); }

@@ -8,12 +8,13 @@ export const DECISIONS = {
   camp_view: ['willing', 'taken', 'open'], sent: ['now', 'held'], searchers: ['unseen', 'talked', 'seen', 'fought', 'passed'], yard: ['unseen', 'talked', 'seen', 'fought', 'passed'], briefing: ['open', 'guarded'], dar: ['called', 'clinic', 'sheltered'],
   stanzin: ['vouched', 'relieved'], station_entry: ['invited', 'unnoticed', 'forced'], pant: ['working', 'held', 'arrested'], water: ['door', 'archive'],
   order: ['obeyed', 'refused', 'in_writing'], shelter: ['home', 'school', 'ridge'], truth: ['told', 'calmed'], lepcha: ['freed', 'left'], guard: ['aditya', 'rohan', 'vikram', 'nobody'], depot: ['unseen', 'talked', 'seen', 'fought', 'passed'], river_road: ['unseen', 'talked', 'seen', 'fought', 'passed'],
+  drawing: ['shown', 'withheld'], way_up: ['gallery', 'stair', 'road'], chain: ['unseen', 'talked', 'seen', 'fought', 'passed'], lookout: ['unseen', 'seen', 'fought', 'passed'], camp: ['unseen', 'talked', 'seen', 'fought', 'passed'], mouth: ['unseen', 'talked', 'seen', 'fought', 'passed'], warning: ['silent', 'opened', 'line'], works: ['certificate', 'crew'],
 } as const;
 export type DecisionId = keyof typeof DECISIONS;
 export type Decision<K extends DecisionId> = (typeof DECISIONS)[K][number];
 
 /** Lasting changes to places. */
-export const PLACES = { junction: ['unknown', 'guarded', 'alerted', 'taken'], generator: ['running', 'off'], relay: ['silent', 'reached'], sonapani: ['hidden', 'found', 'reassured', 'frightened'], ravine: ['unknown', 'guarded', 'alerted', 'taken'], health_post: ['unknown', 'guarded', 'alerted', 'taken'], depot: ['unknown', 'guarded', 'alerted', 'taken'], depot_power: ['running', 'off'], river_road: ['unknown', 'guarded', 'alerted', 'taken'] } as const;
+export const PLACES = { junction: ['unknown', 'guarded', 'alerted', 'taken'], generator: ['running', 'off'], relay: ['silent', 'reached'], sonapani: ['hidden', 'found', 'reassured', 'frightened'], ravine: ['unknown', 'guarded', 'alerted', 'taken'], health_post: ['unknown', 'guarded', 'alerted', 'taken'], depot: ['unknown', 'guarded', 'alerted', 'taken'], depot_power: ['running', 'off'], river_road: ['unknown', 'guarded', 'alerted', 'taken'], works: ['unknown', 'guarded', 'alerted', 'taken'] } as const;
 export type PlaceId = keyof typeof PLACES;
 export type PlaceState<K extends PlaceId> = (typeof PLACES)[K][number];
 export type PersonStatus = 'well' | 'hurt' | 'sheltering';

@@ -99,7 +99,7 @@ export class StoryDirector implements LivingState {
   notice(object: string, lines: DialogueLine[]) { return this.rules.notice?.(this, object, lines) ?? lines; }
   /** Where the player is, by the name of the place. */ get here() { return this.place; } /** Somebody is fighting. */ get contact() { return this.d.combat.contact; }
   /** The people of an encounter are sent home by somebody other than the player. */ sendAway(encounter: string) { this.d.encounter.settle(encounter, false); }
-  /** Whoever is still standing about there has been told to go. */ dismiss(encounter: string) { this.d.encounter.dismiss(encounter); }
+  /** Whoever is still standing about there has been told to go. */ dismiss(encounter: string, only?: readonly string[]) { this.d.encounter.dismiss(encounter, only); }
   /** Counts the visit. */ met(npc: string) { this.world.talks.set(npc, (this.world.talks.get(npc) ?? 0) + 1); }
 
   /** People who are waited for at their post although the mission does not name them. */

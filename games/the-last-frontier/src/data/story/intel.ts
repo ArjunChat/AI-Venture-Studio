@@ -11,7 +11,8 @@ export type IntelId =
   | 'one_walker' | 'left_hand' | 'kept_line' | 'watch_kept' | 'kestrel_beds' | 'answered_calls' | 'typed_here' | 'relay_author' | 'joshi_post' | 'the_lake' | 'pants_plan' | 'first_warning' | 'second_warning' | 'initials' | 'no_spy'
   | 'seven_names' | 'wet_side' | 'eleven_metres' | 'wall_plan' | 'missing_metres' | 'cold_draught' | 'lamp_lean' | 'shaft' | 'register_note' | 'gallery_two' | 'saral_gate' | 'light_boxes' | 'old_line' | 'home_order'
   // Mission 04
-  | 'survey_date' | 'bread_sixty' | 'grey_cough' | 'pier_marks' | 'dry_river' | 'paid_friday' | 'three_flashes' | 'their_carbon' | 'added_load' | 'apples' | 'kestrel_report' | 'river_drop' | 'road_cut';
+  | 'survey_date' | 'bread_sixty' | 'grey_cough' | 'pier_marks' | 'dry_river' | 'paid_friday' | 'three_flashes' | 'their_carbon' | 'added_load' | 'apples' | 'kestrel_report' | 'river_drop' | 'road_cut'
+  | 'firing_plan' | 'other_city' | 'wet_cores' | 'air_book' | 'warm_hole' | 'shaft_late' | 'second_load' | 'one_switch' | 'door_sprung' | 'lake_seen' | 'no_gap';
 export interface Intel { title: string; text: string; /** Where or from whom, for the field notes. */ source: string; place?: LocationId | 'junction' | 'halt'; /** Worked out from other finds rather than found. */ deduced?: boolean }
 
 /** Everything that can be known. Later missions can ask for any of these by name. */
@@ -115,6 +116,17 @@ export const INTEL: Record<IntelId, Intel> = {
   kestrel_report: { title: 'Report, on eleven delivery notes', text: 'Captain Lepcha has written down everything Kestrel did, saw and decided, with times, on the backs of the company\'s own delivery notes.', source: 'Capt Joseph Lepcha' },
   river_drop: { title: 'A hand\'s width in an hour', text: 'It is raining as hard as it was this morning, and the river is falling. Something up there is holding it back.', source: 'Footbridge', place: 'bridge', deduced: true },
   road_cut: { title: 'The road is gone', text: 'Forty metres of the valley road went into the river below the works track. Nobody comes up to Devgarh now, and nobody goes down.', source: 'Devgarh' },
+  firing_plan: { title: 'The time has been changed', text: 'The load in Gallery One was to go off at six in the morning, with everybody out. Somebody has crossed out the six and written four. The night shift has not been told.', source: 'Suri\'s office', place: 'office_five' },
+  other_city: { title: 'Signed by somebody who was not there', text: 'The certificate of 2011 hangs in a frame on the office wall. Next to it hangs a photograph with the same date: Suri\'s father, cutting a ribbon in a city a thousand kilometres away.', source: 'Suri\'s office', place: 'office_five' },
+  wet_cores: { title: 'It has been wet since 2011', text: 'The core samples from the plug are numbered by year. The first one has a dark ring in it. So has every one after that, and every year the ring is wider.', source: 'Core shed', place: 'core_shed' },
+  air_book: { title: 'Warmer than it should be', text: 'Lt Bhandari has measured the air in the camp every four hours for two weeks. In one place, north of the core shed, the snow gives off warm air. It smells of wet concrete.', source: 'Core shed', place: 'core_shed' },
+  warm_hole: { title: 'A round hole in the snow', text: 'In the middle of a snowfield there is a round hole with a wet rim. Warm air comes up out of it, and there is an iron rung in the wall.', source: 'Snowfield below the headwall' },
+  shaft_late: { title: 'Another way out', text: 'The hole in the snow is the head of a shaft. By Lt Bhandari\'s readings it belongs to the wet side of Door Four. Whoever winds that door shut can climb out.', source: 'Lt Meher Bhandari', deduced: true },
+  second_load: { title: 'What the second load is for', text: 'Saral has put a load of its own against the plug in Gallery One. It is not meant to drain the lake. It is meant to bring the gallery down, so that nobody can ever go in and look.', source: 'Gallery One', place: 'gallery_one' },
+  one_switch: { title: 'One wire, one switch', text: 'The wire from the load runs to the relay hut and ends at the set. The mast and the load hang on the same circuit. Whoever switches on the relay fires the load.', source: 'Lt Meher Bhandari', place: 'relay_hut' },
+  door_sprung: { title: 'The plug has cracked', text: 'The load went off with nobody near it. The plug in Gallery One has a crack from top to bottom, and somewhere behind it a steel door has jumped out of its frame.', source: 'Lt Meher Bhandari', place: 'gallery_one' },
+  lake_seen: { title: 'Chhaya Tal', text: 'It is black, and it is higher than the works. Between the two there is a bank of stones and old ice with a line of wet along its foot.', source: 'Moraine crest', place: 'crest' },
+  no_gap: { title: 'Without a gap', text: 'The gauge clicks once for every centimetre. It used to be possible to drink tea between two clicks. Now it does not stop.', source: 'Core shed', place: 'core_shed' },
 };
 /** What looking at a thing tells the player. */
 export const FOUND_AT: Record<string, IntelId[]> = {
@@ -122,4 +134,5 @@ export const FOUND_AT: Record<string, IntelId[]> = {
   sign_prints: ['one_walker'], sign_splice: ['left_hand'], sign_pole: ['kept_line'], bunk_calendars: ['watch_kept'], bunk_beds: ['kestrel_beds'], listen_chart: ['answered_calls'], type_machine: ['typed_here'], type_manual: ['relay_author'], file_one: ['first_warning'], file_two: ['second_warning'], file_three: ['initials'],
   door_names: ['seven_names'], door_sign: ['wet_side'], tape_marks: ['eleven_metres'], wall_plan: ['wall_plan'], gallery_leaves: ['cold_draught'], gallery_lamp: ['lamp_lean'], shaft_foot: ['shaft'], shaft_head: ['shaft'], draw_register: ['register_note'], saral_bars: ['saral_gate'],
   sector_note: ['survey_date'], shop_ledger: ['bread_sixty'], clinic_register: ['grey_cough'], office_list: ['their_carbon'], depot_book: ['added_load'], cold_sign: ['apples'],
+  firing_plan: ['firing_plan'], cert_frame: ['other_city'], core_boxes: ['wet_cores'], air_log: ['air_book'], snow_hole: ['warm_hole'], added_charge: ['second_load'],
 };

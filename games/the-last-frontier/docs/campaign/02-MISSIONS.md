@@ -168,6 +168,22 @@ The shares are targets for level design, to be measured when each mission is pla
 
 ## Mission 05: Point of No Return
 
+**Built in 0.10.0.** This describes the mission as it can be played. The approved outline follows below it.
+
+1. **Summary.** Cut off, past midnight, in snow. The road ends at a lorry shed, and above it lies the works with two loads in it, one of which nobody asked for.
+2. **Location.** *Thandi Seedhi*, 3,220 to 3,280 m: the lorry shed, the works road with its chain, a shelf with old pipes in the east, a frozen fall with rungs in the west, the lookout of 1966, the moraine crest above Chhaya Tal, the works yard with three lamp masts, core shed, bunk hut, mess, Suri's office and relay hut, and in the headwall Gallery One and the end of the gauge gallery. Night; it snows harder towards four.
+3. **Main objectives, 9.** The table in the shed, the way up, the two lieutenants, the load in Gallery One, time for Lt Bhandari, what Devgarh hears, the night shift or the office, Nikhil Suri, the gauge.
+4. **Optional, 7.** Pant and the true drawing, the young guard, the escape shaft (a place where snow does not stay), and the four encounters.
+5. **Ways up.** *The gauge gallery*, if Door Four was closed. *The Cold Stair*, if Dhanraj's door is open and Pant was not arrested; it comes out behind the lookout and passes the crest. *The road*, always: past the chain with the three flashes or a true word, round it by the pipes, or through it. Whoever is on a way that is not taken stays where they are.
+6. **The works.** Each mast has a switch where its light ends. A guard goes to see why it is dark, and leaves his place for it. The core shed has a loose board at the back. The men at the gate can be talked to by somebody with something true to say. People off shift are unarmed and raise no alarm.
+7. **The tunnel mouth.** Lt Bhandari needs a little over a minute, and less if nobody at the works has noticed anything. Stay in the dark, tell them what the firing plan says about the shift in the refuge, or hold the door.
+8. **Decisions.**
+   - **`drawing`.** Shown to Pant or kept back. If he is not asked, it was kept back.
+   - **`warning`.** *Opened*: Devgarh hears the siren, the added load goes, and the door is sprung. *Silent*: the load is made safe, and nobody below knows. *Old line*: both, if Stanzin kept his set and the junction was looked at.
+   - **`works`.** The night crew under the snow, or the certificate in the burning office. If the player goes for the certificate, all eleven are still brought out, but late, by Lt Sethi and by their own hands.
+9. **What Mission 06 receives.** All three, the escape shaft if it was found, the state of the door, who is on the mountain, and up to one piece of evidence: the certificate.
+10. **End.** The gauge clicks without a gap.
+
 1. **Summary.** Cut off, at night, in snow, the team climbs to the works below the pass. Pant has one charge. Saral has quietly added another.
 2. **Location.** *Thandi Seedhi*, the Cold Stair: cut steps, iced moraine, floodlit works camp, spoil heaps, a tunnel mouth, the edge of Chhaya Tal. Night, wind, drifting snow, work lights.
 3. **Opening briefing.** In a lorry shed at the end of the road, with a lamp and a map. **Who is in the room, and what is on the table, is entirely the result of earlier missions.**

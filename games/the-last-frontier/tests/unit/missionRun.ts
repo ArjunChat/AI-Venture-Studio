@@ -6,7 +6,7 @@ import { Simulation } from '../../src/game/core/Simulation';
 import type { MissionPackage } from '../../src/game/missions/MissionPackage';
 import type { SaveGame } from '../../src/game/save/SaveManager';
 import { levelOf } from '../../src/game/world/Level';
-import { face, run, walkTo } from './helpers';
+import { DT, face, run, walkTo } from './helpers';
 
 const grids = new Map<MissionPackage, NavGrid>();
 /** The ground of a mission as somebody sees it who has not yet met a locked door. */
@@ -73,5 +73,15 @@ export class MissionRun {
       for (let w = 0; w < 10; w++) { const n = near(); if (Math.hypot(n.pos.x - p.x, n.pos.z - p.z) > 1.9) walkTo(s, n.pos.x, n.pos.z, 1.7, 1); if (this.sees(n.id)) return this.press(n.id, ...choices); } // stands still until somebody has come to rest
     }
     expect.fail(`nobody to talk to at ${p.x.toFixed(1)},${p.z.toFixed(1)}: ${s.combat.squad.members.map((m) => `${m.id} ${m.pos.x.toFixed(1)},${m.pos.z.toFixed(1)} ${s.people.get(m.id)!.target.disabled}`)} sees ${s.interaction.current?.id}`);
+  }
+}
+/** Fights the way a player does: aims at whoever can be seen and fires, until it is over or time is up. */
+export function fightOver(m: MissionRun, pkg: MissionPackage, id: string, seconds: number) {
+  const { s } = m, mine = pkg.encounters.find((e) => e.id === id)!.crew.map((c) => c.id); s.combat.health.get('player')!.health = 100; run(s, DT, { select: 'primary' } as never); run(s, 1);
+  for (let t = 0; t < seconds && !s.story.decided(id as never); t++) {
+    const p = s.player, eye = () => ({ x: p.pos.x, y: p.pos.y + p.eye, z: p.pos.z }), foes = s.combat.enemies.list.filter((e) => mine.includes(e.id) && e.active).sort((a, b) => Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) - Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z)), foe = foes.find((e) => s.combat.shots.clear(eye(), { x: e.pos.x, y: e.pos.y + 1.2, z: e.pos.z })) ?? foes[0]; if (!foe) { run(s, 1); continue; }
+    s.combat.health.get('player')!.health = Math.max(60, s.combat.health.get('player')!.health);
+    run(s, 0.5, { aim: true }, () => aim()); run(s, 0.5, { aim: true, fire: t % 2 === 0 }, () => aim());
+    function aim() { const e = eye(); p.yaw = Math.atan2(e.x - foe!.pos.x, e.z - foe!.pos.z); p.pitch = Math.atan2(foe!.pos.y + 1.15 - e.y, Math.hypot(foe!.pos.x - e.x, foe!.pos.z - e.z)); }
   }
 }

@@ -14,7 +14,7 @@ function paths(lines: DialogueLine[], so: Way = { lines: [], choices: [] }): Way
 export async function checkWords(pkg: MissionPackage, player: CharacterId) {
   const s = await Simulation.create(player, {}, undefined, undefined, 'regular', pkg); run(s, 0.2);
   try {
-    const w = s.story.world, problems = new Set<string>(), names = new Set(['Observation', 'Radio']); for (const p of PEOPLE) names.add(s.story.name(p)); for (const e of pkg.encounters) for (const c of e.crew) names.add(c.name); let ways = 0;
+    const w = s.story.world, problems = new Set<string>(), names = new Set(['Observation', 'Radio']); for (const p of PEOPLE) names.add(s.story.name(p)); for (const n of pkg.cast) if (n.label) names.add(n.label); for (const e of pkg.encounters) for (const c of e.crew) names.add(c.name); let ways = 0;
     const check = (id: string, lines: DialogueLine[]) => { const seen = new Set<DialogueLine>(); for (const r of paths(lines)) { ways++; for (const l of r.lines) { if (seen.has(l)) continue; seen.add(l); if (!l.text.trim() || /undefined|null|\[object|NaN/.test(l.text + l.speaker)) problems.add(`${id}: "${l.speaker}: ${l.text}"`); if (l.text.length > 330) problems.add(`${id}: too long for the screen, ${l.text.length}`); if (/[—–]/.test(l.text)) problems.add(`${id}: dash`); if (!names.has(l.speaker) && !/on the line|Sanyal|Voice|Lepcha|Guard|Driver|Man |Woman |Child|Girl|Boy/i.test(l.speaker)) problems.add(`${id}: who is ${l.speaker}?`); }
       for (const c of r.choices) for (const [k, v] of Object.entries(c.effect?.decide ?? {})) if (!(DECISIONS[k as DecisionId] as readonly string[]).includes(v!)) problems.add(`${id}: ${k}=${v}`); } };
     const most = Math.max(...Object.values(DECISIONS).map((v) => v.length)), S = pkg.story;

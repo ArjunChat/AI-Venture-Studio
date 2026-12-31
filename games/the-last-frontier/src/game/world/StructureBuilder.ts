@@ -3,10 +3,10 @@ import * as THREE from 'three';
 export type MatName =
   | 'concrete' | 'plaster' | 'floor' | 'olive' | 'steel' | 'corrugated' | 'stone' | 'planks' | 'slate' | 'canvas' | 'hesco'
   | 'sandbag' | 'bark' | 'rubber' | 'glass' | 'dark' | 'lamp' | 'redlamp' | 'white' | 'screen' | 'cloth_red' | 'cloth_blue' | 'cloth_yellow' | 'cloth_white' | 'cloth_green' | 'rope' | 'mapboard'
-  | 'net' | 'whitewash' | 'limewash' | 'fieldgreen' | 'solar' | 'hay' | 'clay' | 'painted_wood' | 'weatherboard' | 'water' | 'puddle' | 'flood' | 'ice' | 'snow';
+  | 'net' | 'whitewash' | 'limewash' | 'fieldgreen' | 'solar' | 'hay' | 'clay' | 'painted_wood' | 'weatherboard' | 'water' | 'puddle' | 'rock' | 'flood' | 'ice' | 'snow';
 
 /** Metres covered by one texture tile. */
-const TILE: Partial<Record<MatName, number>> = { concrete: 3, plaster: 2.6, floor: 3, olive: 2.2, steel: 1.4, corrugated: 2, stone: 2, planks: 1.8, slate: 2.2, canvas: 0.9, hesco: 0.7, sandbag: 0.35, bark: 1.2, net: 3.4, limewash: 2.6, fieldgreen: 2.6, painted_wood: 1.5, weatherboard: 1.6 };
+const TILE: Partial<Record<MatName, number>> = { concrete: 3, plaster: 2.6, floor: 3, olive: 2.2, steel: 1.4, corrugated: 2, stone: 2, rock: 1.7, planks: 1.8, slate: 2.2, canvas: 0.9, hesco: 0.7, sandbag: 0.35, bark: 1.2, net: 3.4, limewash: 2.6, fieldgreen: 2.6, painted_wood: 1.5, weatherboard: 1.6 };
 
 export interface ColliderDef { half: [number, number, number]; pos: [number, number, number]; quat: [number, number, number, number]; tag?: string; mat?: MatName; /** Part of something that comes and goes, by the name after the @ of its group. */ of?: string }
 export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' | 'stone' | 'enamel' | 'tag' | 'register' | 'gauge' }

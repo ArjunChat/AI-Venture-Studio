@@ -4,7 +4,7 @@
 
 A browser-based 3D military thriller set in 2026 on a fictional Himalayan frontier. An Indian task force enters the Silent Valley to find out why a settlement was evacuated, why a relay station went quiet and where a four-person reconnaissance team has gone.
 
-The whole game is played in **first person**: walking, fighting, reading, opening doors and talking to people. Four complete missions are playable, the Silent Valley, Ghost Signal in Kuhasa Meadow, the Forgotten Station under the hill and Lines of Trust in the river town of Devgarh, with weapons, hostile people who see and hear, a squad that takes orders, and people who remember what you did and say so. Every fight can be avoided. A campaign screen records what you decided and can prove, and a finished mission can be played again without changing any of it. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what is finished, approximate or missing.
+The whole game is played in **first person**: walking, fighting, reading, opening doors and talking to people. Five complete missions are playable, the Silent Valley, Ghost Signal in Kuhasa Meadow, the Forgotten Station under the hill, Lines of Trust in the river town of Devgarh and Point of No Return below the headwall, with weapons, hostile people who see and hear, a squad that takes orders, and people who remember what you did and say so. Every fight can be avoided. A campaign screen records what you decided and can prove, and a finished mission can be played again without changing any of it. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what is finished, approximate or missing.
 
 All people, units, places and events are invented. The game depicts no real operation, border position or serving soldier.
 

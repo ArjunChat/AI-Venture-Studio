@@ -1,6 +1,27 @@
 # Development status
 
-Mission 04 build, version 0.9.0. **Four missions can be played: The Silent Valley, Ghost Signal, The Forgotten Station and Lines of Trust.** Missions 05 and 06 do not exist. All four characters are playable in each, the game is first person only, and saves of every earlier version still load.
+Mission 05 build, version 0.10.0. **Five missions can be played: The Silent Valley, Ghost Signal, The Forgotten Station, Lines of Trust and Point of No Return.** Mission 06 does not exist. All four characters are playable in each, the game is first person only, and saves of every earlier version still load.
+
+## New in Stage 5, step 5.6: Mission 05, Point of No Return
+
+What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/02-MISSIONS.md#mission-05-point-of-no-return).
+
+### Fully implemented
+
+- **Thandi Seedhi,** the works below the headwall at night, in snow: a lorry shed, a chain across the road, a frozen fall with old rungs in it, a lookout, a moraine crest above a black lake, a lit yard with spoil heaps and huts, a relay hut, and two tunnels.
+- **Three ways up:** through the gauge gallery, by the Cold Stair, or by the road, which can also be left. Which of them are open follows from Missions 02 to 04.
+- **9 main and 7 optional objectives,** and the decisions about the drawing, the warning for Devgarh, and the night shift or the certificate. The warning can be given over the relay, over the old line, or not at all.
+- **Four encounters,** each with a way past, a way to talk, and a fight. At the works, three masts with lamps can be switched off; in the dark, everybody sees less far, and somebody comes to look.
+- **The companion who stayed with the people of Sonapani is missing,** in the squad, in scenes and in what is said.
+- **Guards see less far at night,** in this mission only.
+
+### Partially implemented
+
+- **The snow slide** is a sound, a shaken view and a scene. The snow lies there afterwards; it is not seen moving.
+- **The fire in the office** is light, smoke and a scene. The hut does not burn down.
+- **The lake** is a flat dark surface with floes. It does not move.
+- **The lorry to the gauge gallery** is a cut, not a drive.
+- **Snow mounds and spoil** have simple surfaces up close.
 
 ## New in Stage 5, step 5.5: Mission 04, Lines of Trust
 
