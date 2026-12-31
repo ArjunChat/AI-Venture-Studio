@@ -169,7 +169,7 @@ export class StructureBuilder {
 
   /** Bake one mesh per cluster/material. */
   geometries() {
-    const out: { cluster: string; mat: MatName; geometry: THREE.BufferGeometry }[] = [];
+    const out: { cluster: string; mat: MatName; geometry: THREE.BufferGeometry; /** Of the largest thing in it, where several were joined. */ size?: number }[] = [];
     for (const [cluster, mats] of this.buckets) for (const [mat, b] of mats) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));

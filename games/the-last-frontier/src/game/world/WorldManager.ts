@@ -7,6 +7,7 @@ import { Lighting } from './Lighting';
 import { QUALITY, type QualityProfile } from './quality';
 import type { MissionPackage } from '../missions/MissionPackage';
 import { createStructureMaterials, signTexture } from './materials';
+import { neighbours } from './neighbours';
 import { StructureBuilder, type DoorDef } from './StructureBuilder';
 import { createTerrainMaterial, createTerrainMeshes } from './Terrain';
 import type { Level, Rect } from './Level';
@@ -43,8 +44,8 @@ export class WorldManager {
   private async buildStructures() {
     const mats = (this.mats = await createStructureMaterials()), map = new THREE.CanvasTexture(renderMapCanvas(this.level, 768)); map.colorSpace = THREE.SRGBColorSpace; mats.mapboard.map = map;
     const own = new StructureBuilder(); this.dress?.(own, this.terrain);
-    for (const { cluster, mat, geometry } of [...this.layout.builder.geometries(), ...own.geometries()]) {
-      const m = new THREE.Mesh(geometry, mats[mat]); m.name = `${cluster}:${mat}`; m.receiveShadow = true; m.castShadow = mat !== 'glass' && mat !== 'lamp' && mat !== 'rope' && mat !== 'solar'; m.matrixAutoUpdate = false; this.group.add(m); const s = geometry.boundingSphere!; this.cull(m, s.center, s.radius, Math.max(2, s.radius), cluster.split('@')[1]);
+    for (const { cluster, mat, geometry, size } of neighbours([...this.layout.builder.geometries(), ...own.geometries()], (m) => (mats[m] as THREE.Material).transparent)) {
+      const m = new THREE.Mesh(geometry, mats[mat]); m.name = `${cluster}:${mat}`; m.receiveShadow = true; m.castShadow = mat !== 'glass' && mat !== 'lamp' && mat !== 'rope' && mat !== 'solar'; m.matrixAutoUpdate = false; this.group.add(m); const s = geometry.boundingSphere!; this.cull(m, s.center, s.radius, Math.max(2, size ?? s.radius), cluster.split('@')[1]);
     }
     for (const d of this.layout.builder.doors) this.hang(d, mats);
     await document.fonts?.ready;

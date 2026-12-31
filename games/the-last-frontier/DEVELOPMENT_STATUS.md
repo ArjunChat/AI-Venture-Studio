@@ -19,6 +19,7 @@ What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/
 - **A lost player character** is followed by somebody else, and the campaign can still be finished.
 - **The rules that decide the endings** are checked against the approved design for all 3,087,360 combinations of decisions.
 - **A fault fixed for every mission.** A door or gate opened by a story event was still shut on the map companions walk by for up to 0.4 seconds.
+- **Fewer draw calls in every level.** Small things that stand near each other are drawn together.
 
 ### Partially implemented
 
@@ -208,29 +209,13 @@ What was removed and why is in [docs/FPS_MIGRATION.md](docs/FPS_MIGRATION.md).
 
 ## Tests
 
-Run on 30 December 2026 in a Linux container, Node 22, Chromium with software rendering.
+The results for this version are in [docs/STAGE5_REPORT.md](docs/STAGE5_REPORT.md#tests).
 
-| Check | Result |
-| --- | --- |
-| `npm run typecheck`, `lint`, `build` | No errors or warnings |
-| `npm test` | 281 of 281 pass. New: Mission 02 walked from the road head to the headwall as each character, with every decision and every way past both encounters, from every old finished save, and reloaded before each objective; every conversation checked for every player. |
-| `npm run test:e2e` | 39 of 39 pass: the 35 before and 4 new ones for Mission 02, against the production build in a real browser with real key presses. |
-| Mission 01 against its recorded reference | Playthroughs and saves as all four characters are identical |
-
-The browser tests move the player between areas to save time; the unit playthroughs cover the walking. Two older tests were adapted because Mission 02 now exists: the campaign screen counts four missing missions instead of five, and the test of mission order expects Ghost Signal after the Silent Valley. The browser suite of version 0.6.0 had two failures, one a texture limit exceeded and one a test standing where a new scene leads the eyes; both were settled in 0.6.1 before Mission 02 was begun.
+The browser tests move the player between places to save time; the unit playthroughs do the walking.
 
 ## Rendering cost
 
-**Mission 02, version 0.7.0,** seven places without a fight, beside Mission 01 measured the same way (three places):
-
-| Preset | Draw calls M2 | Draw calls M1 | Triangles M2 | Triangles M1 | Textures M2 / M1 |
-| --- | --- | --- | --- | --- | --- |
-| Low | 297 to 443 | 238 to 609 | 0.8 to 1.3 million | 0.7 to 1.5 million | 260 / 218 |
-| Medium | 385 to 570 | 317 to 784 | 1.2 to 1.7 million | 0.8 to 1.8 million | 297 / 247 |
-| High | 431 to 621 | 357 to 844 | 1.5 to 1.9 million | 0.9 to 2.0 million | 310 / 253 |
-| Ultra | 492 to 823 | 415 to 922 | 1.9 to 3.7 million | 1.2 to 2.3 million | 320 / 253 |
-
-Mission 02 needs fewer draw calls than the busiest place of Mission 01 on every preset, but about a fifth to a quarter more textures, and on Ultra more triangles in the health post. That is above the 10 percent aimed for. The rules take 0.32 ms per step in Kuhasa and 0.38 ms in the Silent Valley. Going back and forth between the two levels three times leaves geometries, textures and programs level (399, 205 and 122 in Kuhasa each time).
+All levels, measured for this version: [docs/STAGE5_REPORT.md](docs/STAGE5_REPORT.md#performance).
 
 **Earlier measurements, Mission 01:**
 
