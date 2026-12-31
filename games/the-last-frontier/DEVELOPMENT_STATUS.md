@@ -1,6 +1,31 @@
 # Development status
 
-Mission 05 build, version 0.10.0. **Five missions can be played: The Silent Valley, Ghost Signal, The Forgotten Station, Lines of Trust and Point of No Return.** Mission 06 does not exist. All four characters are playable in each, the game is first person only, and saves of every earlier version still load.
+Campaign build, version 0.11.0. **The whole campaign can be played: six connected missions, three endings and an epilogue,** as any of the four characters, in first person only. Saves of every earlier version still load. Stage 6 has not begun.
+
+The Stage 5 report, with tests, performance, save format and limits in one place: [docs/STAGE5_REPORT.md](docs/STAGE5_REPORT.md).
+
+## New in Stage 5, step 5.7: Mission 06, the endings and the epilogue
+
+What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/02-MISSIONS.md#mission-06-the-last-frontier). What leads to which ending: [docs/campaign/04-BRANCHING.md](docs/campaign/04-BRANCHING.md#conditions-as-the-game-tests-them).
+
+### Fully implemented
+
+- **Chhaya Tal,** the lake and the headwall at night and in the first light: crest, headworks, valve chamber, the wet side of Door Four, Gallery Two and the way out of the shaft.
+- **7 main and 4 optional objectives,** no fight, and no countdown on the screen.
+- **Four last actions,** of which two or three are open in any one campaign. Everything that follows from them is said aloud before the choice, and every answer can be taken back until it is carried out.
+- **One person can be lost here,** nobody anywhere else, and only by winding Door Four without a known way out, after Lt Bhandari has said so.
+- **Three endings that look different:** a slow release down the gorge, a night in which nothing visible happens, a door wound shut from the wrong side, or brown water that takes the lights of Devgarh part by part.
+- **The epilogue, Eleven Days Later,** through the valley of Mission 01, in two forms: as it was, or under silt. It closes with plain facts about the people, the evidence, what is known, the army and the valley.
+- **A lost player character** is followed by somebody else, and the campaign can still be finished.
+- **The rules that decide the endings** are checked against the approved design for all 3,087,360 combinations of decisions.
+- **A fault fixed for every mission.** A door or gate opened by a story event was still shut on the map companions walk by for up to 0.4 seconds.
+
+### Partially implemented
+
+- **The flood** is a moving surface with foam and mist that grows in stretches. It is not a simulation of water: it does not break against houses or carry them off. The lights and roofs it reaches disappear.
+- **Winding the door and climbing out** happen in black, with sound, as in Mission 03.
+- **The lake** does not visibly sink during a release. It has gone in the epilogue.
+- **The epilogue** has about ten people in it. The others are spoken of.
 
 ## New in Stage 5, step 5.6: Mission 05, Point of No Return
 
@@ -56,7 +81,7 @@ What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/
 - **Three campaign decisions:** Stanzin's place, what happens to Ishwar Pant, and Door Four or the archive. Four pieces of evidence, two of which can be lost for good.
 - **Water that rises,** room by room, slows whoever walks in it, is heard, and is saved.
 - **New rules for all later missions:** doors that the story opens and shuts, shafts and long climbs, people who are somewhere else afterwards, work that takes time and ends from black.
-- **Three new people here:** Ishwar Pant, Sarita Negi and Sapper Joshi. Nine more are built for later missions.
+- **Three new people here:** Ishwar Pant, Sarita Negi and Sapper Joshi. Nine more came with the later missions.
 
 ### Partially implemented
 
@@ -81,8 +106,6 @@ What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/
 
 ### Partially implemented
 
-- **Consequences for Mission 03** are recorded, not yet played: its different openings come with that mission.
-- **Lt Col Sanyal** is heard over the radio. She has no model yet.
 - **Performances** use the existing gestures and estimated lip movement. No voice is recorded; the recording in the hut is text and sound effects. The man in bed is a standing pose folded in code.
 - **New faces** come from the same MakeHuman pipeline as the others. They are good real-time models, not scans.
 - **The blast on the headwall** is a light, a cloud of dust, a sound and a shaken view. The mountain does not change shape.
@@ -92,8 +115,8 @@ What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/
 
 ### Fully implemented
 
-- **Going from one mission to the next.** Decisions, evidence, finds, conversations and relationships are carried over; position, doors and enemies are not. The old level leaves the graphics card before the new one is built. Since Mission 02 does not exist, this is proven with a bare test field that is only fetched with `?debug&crossing`.
-- **Campaign screen** with six missions, what was decided, what can be proven and who is where. Missions that do not exist are named as such.
+- **Going from one mission to the next.** Decisions, evidence, finds, conversations and relationships are carried over; position, doors and enemies are not. The old level leaves the graphics card before the new one is built. A bare test field for this can still be reached with `?debug&crossing`.
+- **Campaign screen** with six missions, what was decided, what can be proven and who is where. The epilogue appears once it has been reached.
 - **Replay beside the campaign.** A replay has its own save slot and is marked in every save. Nothing in it can reach the campaign. The HUD, pause menu and result screen say that it is a replay, and the result is compared with what counts.
 - **Four short scenes** in Mission 01, seen through the player's eyes: the lower road, the barrier, the squad falling in, the relay room. The view is led, never taken: walking or looking ends that at once, E skips, talking to somebody or a fight ends the scene. Leading can be switched off in Settings, and it is off for people who ask their system for less motion.
 - **Three clues:** the gate register, an enamel sign in the relay bunker, a tag on the junction generator. They are saved with the finds. No objective, hint or person mentions them.
@@ -103,11 +126,10 @@ What happens in it, with spoilers: [docs/campaign/02-MISSIONS.md](docs/campaign/
 
 - **Scene performances** use the existing gestures and estimated lip movement. No voice is recorded, and there is no motion capture made for these scenes.
 - **Scenes show, speak and move people.** Choices inside a scene, objects changing hands and lights that change come with the first mission that needs them.
-- **Objectives that depend on earlier facts** (`when` and `next` in the plan) are not built. Mission 01 has no use for them; they come with Mission 02.
 
 ## From step 5.1: the foundation
 
-The approved campaign design is in [docs/campaign](docs/campaign/README.md) (spoilers). **Only Mission 01 can be played.**
+The approved campaign design is in [docs/campaign](docs/campaign/README.md) (spoilers).
 
 ### Fully implemented
 
@@ -117,9 +139,8 @@ The approved campaign design is in [docs/campaign](docs/campaign/README.md) (spo
 - **Damaged saves** are set aside instead of overwritten. The last checkpoint is offered and the menu says so.
 - **Long campaigns are remembered.** The save used to drop conversations beyond 200 without a word.
 
-### Prepared, not used yet
+### Known limit
 
-- **Evidence, whereabouts of people, villagers and ending** are saved with their starting values. Nothing changes them before Mission 02.
 - **An old game cannot open a new save.** Version 0.5.0 treats a version 2 file as missing. That cannot be fixed in released code.
 
 ## New in Stage 4
@@ -142,7 +163,6 @@ The audit, plan and risks are in [docs/STAGE4_PLAN.md](docs/STAGE4_PLAN.md).
 - **Kneeling, first aid and sheltering** reuse the captured crouch. There is no captured first-aid motion.
 - **Resident reactions** are to shots, to being aimed at, and to each other. Weather and vehicles do not matter to them.
 - **Lighting** follows the reference pictures in mood: overcast, cool, misty. It is not a match in quality; see the table below.
-- **The world state is recorded, not yet branched on.** One mission exists, so consequences reach dialogue, hints and optional work, not a different campaign.
 
 ## From the first-person build
 
@@ -259,14 +279,14 @@ The rules alone (people, squad, enemies, story, physics) take about 0.22 ms per 
 - No voices are recorded. Mouth movement is estimated from the text.
 - There is no captured jump or crouch-walk clip. Those poses are made in code from the standing, crouching and walking motion.
 - Path finding uses a grid over walkable ground. Characters cannot climb or vault. Companions and villagers push doors open on their way; opponents have none in their area.
-- There is one encounter, with four opponents. They do not search buildings or use vehicles.
+- The campaign has nine encounters: one in Mission 01, two each in Missions 02 and 04, four in Mission 05. Opponents do not search buildings or use vehicles.
 - Characters choose from written lines. Nothing is generated while playing, and they do not understand free text.
 - If a companion is following, far behind and has no route at all, they are placed behind the player. This is the only teleport.
 - Large vehicles, tents and buildings are still geometry generated in code with scanned surfaces.
 - Attributes shown on the character screen and outfits do not affect play. Each character's trait does.
 - No inventory beyond the two weapon slots.
 - Saving is refused during a fight. The last checkpoint is kept.
-- Changing Quality takes effect at the main menu, because the valley is rebuilt.
+- Changing Quality takes effect at the main menu, because the level is rebuilt.
 - After Esc, Chrome refuses to recapture the mouse for about a second. Click the game if the hint appears; dragging also looks around.
 - Browsers usually block a page from closing itself, so Exit explains that it is safe to close the tab.
 - Desktop only: no gamepad or touch. Tested in Chromium only.

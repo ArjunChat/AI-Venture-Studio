@@ -1,7 +1,7 @@
 export const GAME = {
   title: 'THE LAST FRONTIER',
   subtitle: 'SOME BORDERS ARE DRAWN ON MAPS. OTHERS ARE TESTED BY PEOPLE.',
-  version: '0.10.0',
+  version: '0.11.0',
   stage: 'MISSION 03 BUILD',
 };
 

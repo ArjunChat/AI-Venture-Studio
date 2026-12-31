@@ -155,9 +155,9 @@ Every step ends with all checks passing, a playable build, updated documents and
 | **5.2 Progression** (built) | Level change, mission starts, campaign screen, record, scenes, Mission 01's three clues | Large | Finish M1, continue into an empty M2 level, reload, replay |
 | **5.3 Mission 02** (built) | Kuhasa Meadow, two encounters, four new people, both decisions, evidence | Large | Played through headless as all four characters, with every decision, from every old save |
 | **5.4 Mission 03** | Underground building parts, station, water, five people | Very large | As above, plus no route needs combat |
-| **5.5 Mission 04** | Town, crowd, depot | Very large | As above, plus crowd within the performance budget |
-| **5.6 Mission 05** | Snow level, camp, three ways up | Large | As above |
-| **5.7 Mission 06** | Headwall, finale, endings, epilogue | Large | Every ending state in the model reached by a real playthrough |
+| **5.5 Mission 04** (built) | Town, crowd, depot | Very large | As above, plus crowd within the performance budget |
+| **5.6 Mission 05** (built) | Snow level, camp, three ways up | Large | As above |
+| **5.7 Mission 06** (built) | Headwall, finale, endings, epilogue | Large | Every ending state in the model reached by a real playthrough |
 | **5.8 Validation** | Balance, text pass, performance, full campaigns | Medium | See below |
 
 The order follows your list, except that the basic campaign screen comes with 5.2, because progression cannot be tested without it. Its final form still comes after the endings.

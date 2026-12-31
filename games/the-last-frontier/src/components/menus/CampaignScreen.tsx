@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { engine } from '../../app/engineRef';
 import { CAMPAIGN, CAMPAIGN_LENGTH } from '../../data/campaign/missions';
+import { CODA } from '../../data/missions/coda';
 import { factsOf, nextMission } from '../../game/campaign/progress';
 import { recordOf, type CampaignRecord } from '../../game/campaign/record';
 import { displayName, getCharacter } from '../../game/characters/CharacterData';
@@ -15,7 +16,8 @@ import { ReplayComparison } from './ReplayComparison';
 /** Where the campaign stands, what it holds, and the way back into finished missions. The campaign and a replay never share a heading. */
 export function CampaignScreen() {
   const { save: stored, replay } = useGame(), [read, setRead] = useState<{ from: SaveGame; save: SaveGame } | null>(null), [results, setResults] = useState<Record<string, SaveGame>>({}), save = read && read.from === stored ? read.save : stored;
-  const [picked, setPicked] = useState(() => Math.max(0, CAMPAIGN.findIndex((m) => m.def.id === stored?.mission.missionId))), [tab, setTab] = useState<'mission' | 'record'>('mission'), pkg = CAMPAIGN[picked];
+  const coda = CODA.find((m) => save?.mission.missionId === m.def.id || save?.campaign.completed.some((c) => c.id === m.def.id)), chapters = coda ? [...CAMPAIGN, coda] : CAMPAIGN;
+  const [picked, setPicked] = useState(() => Math.max(0, chapters.findIndex((m) => m.def.id === stored?.mission.missionId))), [tab, setTab] = useState<'mission' | 'record'>('mission'), pkg = chapters[picked] ?? CAMPAIGN[0];
   useEffect(() => { let on = true; void saveManager.loadReplays().then((r) => on && setResults(r)); return () => { on = false; }; }, []);
   // Saves from before the story was recorded say what they know once they have been read through.
   useEffect(() => { let on = true; if (stored && !stored.world) void finishedSave(stored).then((s) => on && setRead({ from: stored, save: s })); return () => { on = false; }; }, [stored]);
@@ -27,8 +29,8 @@ export function CampaignScreen() {
         <div className="enter">
           <h1 className="font-display text-6xl font-semibold leading-none">Campaign</h1>
           <p className="mt-3 text-ash">{save ? `${displayName(getCharacter(save.characterId))}, ${duration(save.playSeconds)} played` : 'No campaign has been started.'}</p>
-          <ol className="my-7" aria-label="Missions">{Array.from({ length: Math.max(CAMPAIGN_LENGTH, CAMPAIGN.length) }, (_, i) => { const m = CAMPAIGN[i], on = i === picked && !!m; return <li key={i}><button disabled={!m} aria-pressed={on} onClick={() => { setPicked(i); setTab('mission'); }} className={`flex w-full items-baseline gap-4 border-l-2 py-2 pl-4 text-left disabled:cursor-default ${on ? 'border-brass' : 'border-bone/12'} ${m ? 'hover:border-bone/60' : ''}`}>
-            <span className={`font-display text-2xl font-medium tabular-nums ${m ? 'text-bone' : 'text-bone/40'}`}>{i + 1}</span><span><span className={`block font-display text-xl font-medium leading-tight ${m ? '' : 'text-bone/40'}`}>{m ? m.def.title : `Mission ${String(i + 1).padStart(2, '0')}`}</span><span className={`text-sm ${m && now(m.def.id) ? 'text-brass' : m ? 'text-ash' : 'text-ash/70'}`}>{m ? word(m) : 'Not in this version yet'}</span></span></button></li>; })}</ol>
+          <ol className="my-7" aria-label="Missions">{Array.from({ length: Math.max(CAMPAIGN_LENGTH, chapters.length) }, (_, i) => { const m = chapters[i], on = i === picked && !!m; return <li key={i}><button disabled={!m} aria-pressed={on} onClick={() => { setPicked(i); setTab('mission'); }} className={`flex w-full items-baseline gap-4 border-l-2 py-2 pl-4 text-left disabled:cursor-default ${on ? 'border-brass' : 'border-bone/12'} ${m ? 'hover:border-bone/60' : ''}`}>
+            <span className={`font-display text-2xl font-medium tabular-nums ${m ? 'text-bone' : 'text-bone/40'}`}>{m?.coda ? <span aria-hidden>&middot;</span> : i + 1}</span><span><span className={`block font-display text-xl font-medium leading-tight ${m ? '' : 'text-bone/40'}`}>{m ? m.def.title : `Mission ${String(i + 1).padStart(2, '0')}`}</span><span className={`text-sm ${m && now(m.def.id) ? 'text-brass' : m ? 'text-ash' : 'text-ash/70'}`}>{m ? word(m) : 'Not in this version yet'}</span></span></button></li>; })}</ol>
           <MenuButton back onClick={() => useGame.setState({ screen: 'main' })}>Return to menu</MenuButton>
         </div>
         <div className="enter" style={{ animationDelay: '.08s' }}>
@@ -41,7 +43,7 @@ export function CampaignScreen() {
 }
 
 function Mission({ pkg, save, at, replay, other, result }: { pkg: MissionPackage; save: SaveGame | null; at?: number; replay: SaveGame | null; /** A replay of another mission is waiting. */ other: boolean; result?: SaveGame }) {
-  const { def } = pkg, [sure, setSure] = useState(false), here = save?.mission.missionId === def.id, finished = at !== undefined, following = here && save.mission.finished ? nextMission(def.id) : null, made = save && finished ? recordOf(save).decisions.filter((d) => d.mission === def.id) : [];
+  const { def } = pkg, [sure, setSure] = useState(false), here = save?.mission.missionId === def.id, finished = at !== undefined, following = here && save.mission.finished ? nextMission(def.id, save.world) : null, made = save && finished ? recordOf(save).decisions.filter((d) => d.mission === def.id) : [];
   const again = () => void engine().replay(def.id);
   return <div>
     <h2 className="font-display text-4xl font-semibold leading-none">{def.title}</h2>
@@ -50,9 +52,8 @@ function Mission({ pkg, save, at, replay, other, result }: { pkg: MissionPackage
     <div className="mt-6 max-w-md">
       {!save && <MenuButton autoFocus onClick={() => useGame.setState({ screen: 'characters', startAfterSelect: true })}>Begin the campaign</MenuButton>}
       {save && here && <MenuButton autoFocus={!following} onClick={() => void engine().start(save.characterId, save)} note={finished ? 'Explore freely' : undefined}>Continue campaign</MenuButton>}
-      {following && <MenuButton autoFocus onClick={() => void engine().advance()} note={following.def.title}>Go on to the next mission</MenuButton>}
+      {following && <MenuButton autoFocus onClick={() => void engine().advance()} note={following.coda ? 'Epilogue' : following.def.title}>{following.coda ? 'Eleven days later' : 'Go on to the next mission'}</MenuButton>}
     </div>
-    {finished && !following && here && <p className="mt-2 max-w-xl text-ash">The next mission is not in this version yet. Everything you decided and found is kept for it.</p>}
     {finished && <section aria-label="Replay" data-testid="replay" className="mt-9 border border-dashed border-bone/25 p-5">
       <h3 className="font-display text-2xl font-medium text-brass">Replay</h3><p className="mt-1 max-w-xl leading-snug text-ash">Play this mission again from its beginning and decide differently. A replay has its own save. Your campaign keeps what you decided the first time.</p>
       <div className="mt-3 max-w-md">{sure ? <><p className="mb-2">{other ? 'A replay of another mission is not finished. It would be lost.' : 'You have a replay that is not finished. It would be lost.'}</p><MenuButton autoFocus onClick={again}>Start a new replay</MenuButton><MenuButton back onClick={() => setSure(false)}>Keep the old one</MenuButton></> : <>

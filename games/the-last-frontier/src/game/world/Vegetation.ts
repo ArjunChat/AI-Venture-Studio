@@ -75,7 +75,7 @@ export class Vegetation {
     for (let i = 0; i < 90000 && n < Q.outerTrees; i++) {
       const a = rnd() * Math.PI * 2, r = t.half + 5 + rnd() ** 1.35 * 560, x = Math.cos(a) * r, z = Math.sin(a) * r, s = rnd(), d = rnd(); if (Math.abs(x) < t.half - 2 && Math.abs(z) < t.half - 2) continue;
       const y = t.natural(x, z), e = 4, sl = Math.hypot(t.natural(x + e, z) - y, t.natural(x, z + e) - y) / e, stand = 0.5 + 0.5 * Math.sin(x * 0.021 + 1 + Math.sin(z * 0.013) * 1.7) * Math.cos(z * 0.019 + Math.sin(x * 0.009) * 2);
-      if (y > look.treeline[1] || sl > 1.25 || d > (0.12 + stand * 1.1) * (1 - Math.max(0, (y - (look.treeline[0] - 125)) / 125)) * (1.25 - sl * 0.75)) continue;
+      if (y > look.treeline[1] || sl > 1.25 || look.open?.(x, z) || d > (0.12 + stand * 1.1) * (1 - Math.max(0, (y - (look.treeline[0] - 125)) / 125)) * (1.25 - sl * 0.75)) continue;
       const k = `${Math.floor(x / 190)},${Math.floor(z / 190)}`; (outer.get(k) ?? outer.set(k, []).get(k)!).push({ x, y: y - 0.4, z, s: 0.8 + s * 0.75, yaw: a * 40, kind: Math.floor(d * 97) % 4 }); n++;
     }
     for (const l of outer.values()) farMesh(l);

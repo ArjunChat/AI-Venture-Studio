@@ -60,7 +60,8 @@ export interface FloodDef { id: string; area: Rect; base: Point; /** Where it st
 /** One mission of the campaign, complete: the rules of the game know nothing about any particular mission beyond this. */
 export interface MissionPackage {
   def: MissionDef; level: LevelDef; cast: NPCDef[]; routines: Record<string, Routine>; objects: InteractableDef[]; /** Things the mission puts into the level, to be looked at. They are never solid. */ dress?(b: StructureBuilder, t: TerrainData): void; script: Record<string, (c: DialogueContext) => DialogueLine[]>;
-  /** The companions fall in once this objective is done, or from the first step without one. */ squad: { after: string | null; bark: string };
+  /** The companions fall in once this objective is done, from the first step without one, or not at all: everybody has their own morning. */ squad: { after: string | null; bark: string; never?: boolean };
+  /** What comes after the last mission. It is played like one, but is not counted among them. */ coda?: boolean;
   encounters: EncounterDef[]; range?: RangeDef; /** Weapons stay on safe in here, apart from the range. */ safe?: Safe | Safe[]; /** Where weapons can be changed, and the ones that lie there: weapon, x, height above the ground, z. */ armoury?: string; spares?: readonly (readonly [WeaponId, number, number, number])[];
   /** What the player's hands do with each thing. */ hands: Record<string, Gesture | Held>; /** A radio the player speaks into. */ radio?: string;
   /** What a pair of binoculars is turned to, line by line: x, height above the ground, z. */ views: Record<string, readonly (readonly [number, number, number])[]>;
@@ -79,6 +80,6 @@ export interface MissionPackage {
   /** What this mission writes down for those after it. Asked at every save, so it must follow from facts alone. */ leave?(f: Facts): Consequence; /** What the end of the mission says about what was decided, after the words every ending has. */ epilogue?(f: Facts): string[];
 }
 /** Position in the main line of the last objective before the companions join; -1 when they are there from the start. */
-export const squadAfter = (p: MissionPackage) => p.def.objectives.findIndex((o) => o.id === p.squad.after);
+export const squadAfter = (p: MissionPackage) => p.squad.never ? Infinity : p.def.objectives.findIndex((o) => o.id === p.squad.after);
 type Safe = Point & { hx: number; hz: number };
 export function weaponsSafe({ safe, range }: MissionPackage, x: number, z: number) { if (!safe || ![safe].flat().some((s) => Math.abs(x - s.x) < s.hx && Math.abs(z - s.z) < s.hz)) return false; const b = range?.box; return !(b && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1); }

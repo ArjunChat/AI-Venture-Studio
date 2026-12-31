@@ -47,7 +47,7 @@ export class EncounterDirector {
   /** Runs after everything else in a step, so it sees this step's events. */
   update(dt: number) {
     const { combat: c, mission: m, player: p } = this.d, order = squadAfter(this.d.pkg); this.checkpoint = false;
-    if (!c.squad.active && (m.index > order || m.finished)) { this.join(); const last = c.squad.members.at(-1); if (last) this.bark(last.name, this.d.pkg.squad.bark); }
+    if (!c.squad.active && !this.d.pkg.squad.never && (m.index > order || m.finished)) { this.join(); const last = c.squad.members.at(-1); if (last) this.bark(last.name, this.d.pkg.squad.bark); }
     for (const e of this.all) {
       const state = m.optionalState(e.id); if (state === 'hidden') continue; this.place(e); if (state !== 'open') continue;
       if (Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < e.notice && !this.was(e, 'noticed')) { this.flags.add(`${e.id}_noticed`); this.checkpoint = true; const s = c.squad.members.find((x) => !x.down); if (s) this.bark(s.name, e.brief[s.who as CharacterId]); c.emit({ type: 'notice', kind: 'info', title: 'Your choice', text: e.hint }); }

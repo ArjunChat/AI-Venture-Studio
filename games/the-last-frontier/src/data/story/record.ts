@@ -37,6 +37,9 @@ export const DECIDED: Record<DecisionId, { mission: string; about: string; answe
   mouth: { mission: 'm05_point_of_no_return', about: 'The tunnel mouth', answers: { unseen: 'They looked in and saw nobody', talked: 'You told them what the plan said', seen: 'You held it, and nobody fired', fought: 'Held in a fight', passed: 'Nobody came' } },
   warning: { mission: 'm05_point_of_no_return', about: 'The warning to Devgarh', answers: { silent: 'You kept silent, and the load was made safe', opened: 'You opened the relay, and the load went off', line: 'Stanzin took it down over the old line' } },
   works: { mission: 'm05_point_of_no_return', about: 'The slide and the fire', answers: { certificate: 'You went into the office for the certificate', crew: 'You dug out the night shift' } },
+  finale: { mission: 'm06_the_last_frontier', about: 'The lake', answers: { release: 'You let it out', hold: 'You kept the door shut, and took the weight off it', close: 'You had Door Four wound shut', leave: 'You got everybody out, and left the lake to itself' } },
+  door_by: { mission: 'm06_the_last_frontier', about: 'Who wound the door', answers: { aditya: 'Captain Menon', nandita: 'Major Rao', rohan: 'Lieutenant Deshmukh', vikram: 'Subedar Rawat' } },
+  lamp: { mission: 'm06_the_last_frontier', about: 'Mohan Negi\'s lamp', answers: { taken: 'You brought it out to his wife', left: 'You left it with the other six' } },
 };
 /** Things that can be shown to somebody who does not believe you. */
 export const EVIDENCE: Record<string, { title: string; text: string }> = {

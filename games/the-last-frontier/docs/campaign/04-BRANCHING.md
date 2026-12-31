@@ -142,6 +142,40 @@ If people had been sent home before a release, the last hour is spent getting th
 
 The same walk every time, through Mission 01's valley, with different things in it: a register, a set of lamps, a village with smoke or without, a chair, seven names or eight. Each main character has one short exchange that reflects their arc.
 
+### Conditions, as the game tests them
+
+`src/data/campaign/rules.ts` is the only place that decides about endings. There are no points in it.
+
+| Fact | Condition |
+| --- | --- |
+| Sanyal is an ally | The order was asked for in writing, **and** either the archive was saved, or she was told frankly and met Dar at the health post |
+| Pant is there | Not arrested, **or** Sanyal is an ally |
+| `release` is offered | Pant is there |
+| The release is slow (A) | The true drawing was found **and** shown to him |
+| `hold` is offered (B) | Door Four was shut in Mission 03 **and** the relay was not opened in Mission 05 |
+| `close` is offered (C) | In every other case, instead of `hold` |
+| `leave` is offered (C) | Always |
+| Way out for the last person | Shaft found in Mission 03: walks out. Found in Mission 05, or told by Pant: injured. Neither: lost, and said beforehand |
+| People, if it floods | On the ridge: safe. Told and warned: leave in time. Told, or warned, or one of us beside them: late, with injuries. None of these: lives are lost |
+| What becomes known | Something written **and** a voice: public. One of them: disputed. Neither: sealed |
+
+### Where this is saved
+
+| In the save | Holds |
+| --- | --- |
+| `world.decisions` | Every answer in the decision map, once given |
+| `world.events` | What has happened, for example `four_shut`, `dam_gone`, `lake_lost`, `met_rohan` |
+| `world.intel` | What is known, for example `shaft`, `shaft_late`, `gallery_two`, `old_line` |
+| `world.topics`, `minds`, `bonds` | Conversations and scenes that are over, each person's trust, mood and memories, and what the four think of each other |
+| `world.outcomes`, `status` | How fights ended, and who was hurt in them |
+| `campaign.completed` | Missions finished, in order, with the play time |
+| `campaign.evidence` | Each piece: held by us, held with a copy at Sector, given away, or lost |
+| `campaign.people` | Each of the four: with us, elsewhere, hurt, held or lost |
+| `campaign.villagers` | Where the people of Sonapani are: Devgarh, home, school or ridge |
+| `campaign.ending` | A, B or C, once the last mission is finished |
+
+The save format is still version 2, as in 0.5.1. Files of version 1 are upgraded when they are read, and the last one is kept. Nothing had to be converted for Missions 02 to 06 or the epilogue: new facts are new entries, and an old file simply does not have them yet. A replay has a slot of its own and never writes any of this.
+
 ## Proof that the map works
 
 [branching-model.mjs](branching-model.mjs) holds these rules in runnable form and tries every combination.
@@ -157,5 +191,7 @@ The same walk every time, through Mission 01's valley, with different things in 
 | Final situations in which every choice costs a life | 1,600 of 1,087,488 (0.15 percent). Pant arrested, Sanyal not won over, the door left open, both chances for the shaft missed, people below neither told, warned nor accompanied |
 | Contradictions between ending, survival, civilians, valley, evidence and public record | 0. The script stops at the first one |
 | Endings open when M5 begins | Always C. A or B or both in 90 percent of combinations. In the other 10 percent only the two forms of C remain |
+
+`tests/unit/model.test.ts` walks the same 3,087,360 combinations through the game's own rules and compares the options, the ways up, the state of the door, the way out, the ending, the people below and the public record with this model. There is no difference. `tests/unit/wholeCampaign.test.ts` then plays four of them for real, one save from Mission 01 to the last word of the epilogue.
 
 That last share is a deliberate consequence: arresting Pant, letting Door Four go and not winning Sanyal leaves nobody to release the lake and nothing to hold it. The M5 briefing says so plainly. The percentages count combinations, not likely players.

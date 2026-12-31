@@ -8,6 +8,8 @@ const UP = new Set(['spine', 'listening', 'bunks', 'orderly', 'sickroom', 'machi
 /** Seconds since something began, counted while the game runs. Two ticks a second. */
 const clock = new WeakMap<StoryDirector, Map<string, number>>();
 export function since(s: StoryDirector, what: string) { let m = clock.get(s); if (!m) clock.set(s, (m = new Map())); const n = (m.get(what) ?? 0) + 0.5; m.set(what, n); return n; }
+/** The same, without counting on. */
+export const passed = (s: object, what: string) => clock.get(s as StoryDirector)?.get(what) ?? 0;
 
 /** Everything about the story that is only true in Mission 03. */
 export const STORY_03: StoryRules = {

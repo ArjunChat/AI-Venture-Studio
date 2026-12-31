@@ -3,13 +3,13 @@ import * as THREE from 'three';
 export type MatName =
   | 'concrete' | 'plaster' | 'floor' | 'olive' | 'steel' | 'corrugated' | 'stone' | 'planks' | 'slate' | 'canvas' | 'hesco'
   | 'sandbag' | 'bark' | 'rubber' | 'glass' | 'dark' | 'lamp' | 'redlamp' | 'white' | 'screen' | 'cloth_red' | 'cloth_blue' | 'cloth_yellow' | 'cloth_white' | 'cloth_green' | 'rope' | 'mapboard'
-  | 'net' | 'whitewash' | 'limewash' | 'fieldgreen' | 'solar' | 'hay' | 'clay' | 'painted_wood' | 'weatherboard' | 'water' | 'puddle' | 'rock' | 'flood' | 'ice' | 'snow';
+  | 'net' | 'whitewash' | 'limewash' | 'fieldgreen' | 'solar' | 'hay' | 'clay' | 'painted_wood' | 'weatherboard' | 'water' | 'puddle' | 'rock' | 'flood' | 'ice' | 'snow' | 'torrent' | 'spill';
 
 /** Metres covered by one texture tile. */
 const TILE: Partial<Record<MatName, number>> = { concrete: 3, plaster: 2.6, floor: 3, olive: 2.2, steel: 1.4, corrugated: 2, stone: 2, rock: 1.7, planks: 1.8, slate: 2.2, canvas: 0.9, hesco: 0.7, sandbag: 0.35, bark: 1.2, net: 3.4, limewash: 2.6, fieldgreen: 2.6, painted_wood: 1.5, weatherboard: 1.6 };
 
 export interface ColliderDef { half: [number, number, number]; pos: [number, number, number]; quat: [number, number, number, number]; tag?: string; mat?: MatName; /** Part of something that comes and goes, by the name after the @ of its group. */ of?: string }
-export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' | 'stone' | 'enamel' | 'tag' | 'register' | 'gauge' }
+export interface SignDef { text: string[]; w: number; h: number; matrix: THREE.Matrix4; style: 'board' | 'stencil' | 'terminal' | 'stone' | 'enamel' | 'tag' | 'register' | 'gauge' | 'burnt'; /** Only there while this holds, like the group it belongs to. */ of?: string }
 export interface Opening { x: number; w: number; y?: number; h: number; kind: 'door' | 'window' | 'open'; /** Hangs a working leaf in the doorway. */ leaf?: { id: string; label: string; open: boolean; mat: 'planks' | 'steel'; swing?: number } }
 /** A leaf in a doorway. `yaw` is the direction of the closed leaf, away from the hinge. */
 export interface DoorDef { id: string; label: string; open: boolean; mat: 'planks' | 'steel'; w: number; h: number; hinge: [number, number, number]; yaw: number; /** Middle of the doorway. */ x: number; z: number; /** Direction it stands open in at the start. */ side: 1 | -1; /** How far it opens, in radians, where that is not a little more than a right angle. */ swing?: number }
@@ -88,11 +88,11 @@ export class StructureBuilder {
     this.colliders.push({ half: [size[0] / 2, size[1] / 2, size[2] / 2], pos: [pos.x, pos.y, pos.z], quat: [q.x, q.y, q.z, q.w], tag, mat, ...(this.cluster.includes('+') ? { of: this.cluster.split('@')[1] } : {}) });
   }
   sign(text: string[], w: number, h: number, p: V3, yaw: number, style: SignDef['style'] = 'board') {
-    this.signs.push({ text, w, h, style, matrix: this.top.clone().multiply(new THREE.Matrix4().makeRotationY(yaw).setPosition(...p)) });
+    this.signs.push({ text, w, h, style, of: this.cluster.split('@')[1], matrix: this.top.clone().multiply(new THREE.Matrix4().makeRotationY(yaw).setPosition(...p)) });
   }
 
   /** A page or plate lying down: turned around the vertical first, then tipped back by `tilt`. */
-  flat(text: string[], w: number, h: number, p: V3, yaw: number, tilt: number, style: SignDef['style']) { this.signs.push({ text, w, h, style, matrix: this.top.clone().multiply(new THREE.Matrix4().makeRotationY(yaw).setPosition(...p)).multiply(new THREE.Matrix4().makeRotationX(tilt)) }); }
+  flat(text: string[], w: number, h: number, p: V3, yaw: number, tilt: number, style: SignDef['style']) { this.signs.push({ text, w, h, style, of: this.cluster.split('@')[1], matrix: this.top.clone().multiply(new THREE.Matrix4().makeRotationY(yaw).setPosition(...p)).multiply(new THREE.Matrix4().makeRotationX(tilt)) }); }
 
   /** Wall along local X, centred on the origin, with real openings. */
   wall(mat: MatName, len: number, h: number, t: number, openings: Opening[] = [], frame: MatName = 'planks') {

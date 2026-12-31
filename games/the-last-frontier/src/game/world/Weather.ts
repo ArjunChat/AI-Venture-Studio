@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../utils/math';
-import { blownDust, debris, fire, footDust, motes, smoke, sparks } from '../effects/presets';
-import { ParticleSystem } from '../effects/ParticleSystem';
+import { blownDust, debris, fire, footDust, motes, smoke, sparks, spray } from '../effects/presets';
+import { type Emitter, ParticleSystem } from '../effects/ParticleSystem';
 import { SHARED } from './atmosphere';
 import type { Level } from './Level';
 import { Precipitation } from './Precipitation';
@@ -14,7 +14,7 @@ export class Weather {
   readonly brazier: THREE.Vector3 | null;
   private readonly focus = new THREE.Vector3();
   private mist: { s: THREE.Sprite; x: number; v: number; o: number }[] = [];
-  private arc = 0;
+  private arc = 0; private readonly ofThings: { e: Emitter; of: string }[] = [];
   private readonly arcPos: THREE.Vector3 | null; readonly falling: Precipitation | null = null;
 
   constructor(level: Level, density: number) {
@@ -23,7 +23,7 @@ export class Weather {
     const at = ([x, up, z]: readonly [number, number, number]) => new THREE.Vector3(x, t.heightAt(x, z) + up, z);
     const f = (this.brazier = d.brazier ? at(d.brazier) : null);
     if (f) { this.glow.addEmitter(f, 38, fire(f), 80); this.glow.addEmitter(f, 5, sparks(f, 0.7), 50); this.soft.addEmitter(f, 5 * density, smoke(f, 0.7, 0.12), 170); }
-    for (const s of d.smoke) { const p = at(s.at); this.soft.addEmitter(p, s.rate * density, smoke(p, s.size, s.alpha), s.range); }
+    for (const s of d.smoke) { const [x, up, z] = s.at, p = s.of ? new THREE.Vector3(x, (Math.max(Math.abs(x), Math.abs(z)) < 190 ? t.heightAt(x, z) : t.natural(x, z)) + up, z) : at(s.at), e = this.soft.addEmitter(p, s.rate * density, s.of ? spray(p, s.size, s.alpha) : smoke(p, s.size, s.alpha), s.range); if (s.of) this.ofThings.push({ e, of: s.of }); }
     this.arcPos = d.arc ? at(d.arc) : null; if (d.falling) this.group.add((this.falling = new Precipitation(d.falling, t, density)).mesh);
     this.glow.addEmitter(this.focus, 26 * density, motes(this.focus), 0); this.soft.addEmitter(this.focus, 3.2 * density, debris(this.focus), 0); this.soft.addEmitter(this.focus, 4 * density, blownDust(this.focus, t.heightAt), 0);
     if (density > 0.3) this.buildMist(level);
@@ -37,7 +37,8 @@ export class Weather {
     for (const [x, z] of def.dressing.mist) put(x, t.heightAt(x, z) + 9, z, 110, 0.13);
   }
   footstep(x: number, y: number, z: number, power: number) { this.soft.emit(footDust(x, y, z, power), Math.round(3 * power)); }
-  update(dt: number, cam: THREE.Vector3, focus: THREE.Vector3) {
+  update(dt: number, cam: THREE.Vector3, focus: THREE.Vector3, gone?: ReadonlySet<string>) {
+    if (gone) for (const { e, of } of this.ofThings) e.active = !gone.has(of);
     SHARED.time.value += dt; const T = SHARED.time.value; this.focus.copy(focus);
     const gust = 1 + 0.5 * Math.sin(T * 0.31) + 0.3 * Math.sin(T * 0.83 + 1); this.wind.set(1.5 * gust, 0.05, 0.6 * gust); SHARED.wind.value = gust;
     this.arc -= dt; if (this.arc < 0) { this.arc = 0.5 + Math.random() * 3; if (this.arcPos && cam.distanceToSquared(this.arcPos) < 3600) this.glow.emit(sparks(this.arcPos, 1.3), 14); }

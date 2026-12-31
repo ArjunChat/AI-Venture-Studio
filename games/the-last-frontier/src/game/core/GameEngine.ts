@@ -4,7 +4,7 @@ import type { DialogueChoice, DialogueLine } from '../../data/dialogue/mission01
 import type { Vec2 } from '../../data/world/layout';
 import { VOICE } from '../../data/dialogue/voice';
 import { missionOf } from '../../app/mission';
-import { FIRST_MISSION, missionById } from '../../data/campaign/missions';
+import { CAMPAIGN, FIRST_MISSION, missionById } from '../../data/campaign/missions';
 import { useGame, type MenuScreen, type Overlay } from '../../store/gameStore';
 import { useWardrobe } from '../../store/wardrobeStore';
 import { usePlayer } from '../../store/playerStore';
@@ -85,14 +85,14 @@ export class GameEngine {
   start(characterId: CharacterId, save?: SaveGame) { return this.play(characterId, { save }); }
   /** Goes on to the mission after the finished one. Nothing is written before the new place stands, so if it cannot be loaded the finished save is still there. */
   async advance() {
-    const s = this.session; if (s?.sim.replay) return false; if (s) await this.save(); const from = s ? s.sim.serialize() : useGame.getState().save; if (!from?.mission.finished) return false; const next = nextMission(from.mission.missionId); if (!next) return false;
-    const done = await finishedSave(from); await this.play(done.characterId, { save: advance(done, next), from: done }); return true;
+    const s = this.session; if (s?.sim.replay) return false; if (s) await this.save(); const from = s ? s.sim.serialize() : useGame.getState().save; if (!from?.mission.finished) return false; const next = nextMission(from.mission.missionId, from.world); if (!next) return false;
+    const done = await finishedSave(from); const save = advance(done, next); await this.play(save.characterId, { save, from: done }); return true;
   }
   /** Plays a finished mission again as it was when it began, on the side. The campaign is only read. */
   async replay(mission: string) {
     if (this.session && !this.session.sim.replay) await this.save(); const campaign = await saveManager.loadGame(), pkg = missionById(mission); if (!campaign || !pkg || !campaign.campaign.completed.some((c) => c.id === mission)) return false;
     const begin = pkg === FIRST_MISSION ? undefined : await saveManager.loadStart(mission); if (begin === null) return false;
-    await this.play(campaign.characterId, { save: begin, replay: true, opening: true }); return true;
+    const first = begin ?? (await saveManager.loadStart(CAMPAIGN[1].def.id)) ?? campaign; await this.play(first.characterId, { save: begin, replay: true, opening: true }); return true; // the epilogue may have been somebody else's
   }
   /** Goes on with a replay that was left. */
   async resumeReplay() { const r = await saveManager.loadReplay(); if (r) await this.play(r.characterId, { save: r }); }
@@ -262,7 +262,7 @@ export class GameEngine {
     } else if (g.phase !== 'loading') { this.menuCamera(dt); const [x, z] = this.world.level.def.dressing.menu.focus; this.focus.set(x, this.world.level.terrain.heightAt(x, z), z); } else return;
     cam.updateMatrixWorld(); this.world.weather.soft.scale.value = this.world.weather.glow.scale.value = this.sm.pointScale; this.world.update(wdt, cam.position, this.focus); if (this.session) this.world.setDoors(this.session.sim.doors.list);
     const c = cam.position, from = this.world.level.def.dressing.sounds, d = (at?: Vec2) => (at ? Math.hypot(c.x - at[0], c.z - at[1]) : 1e4);
-    audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(from.generator), relay: d(from.relay), fire: d(from.fire), stream: this.world.level.def.dressing.streamAt?.(c.x, c.z), rain: this.world.weather.falling?.loud, open: this.world.weather.falling?.open }, true);
+    audio.update(dt, this.world.weather.wind.x / 1.5, { generator: d(from.generator), relay: d(from.relay), fire: d(from.fire), stream: this.world.level.def.dressing.streamAt?.(c.x, c.z, (n) => !this.world.gone.has(n)), rain: this.world.weather.falling?.loud, open: this.world.weather.falling?.open }, true);
     if (!(g.phase === 'menu' && g.screen === 'characters')) { this.sm.adapt(dt, set.adaptive); this.sm.render(dt); } // the character preview covers the scene
   }
   /** Turns the player's eyes to what they are dealing with: the other person's face, or the thing in front of them. */

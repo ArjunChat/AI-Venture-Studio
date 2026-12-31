@@ -12,7 +12,8 @@ export type IntelId =
   | 'seven_names' | 'wet_side' | 'eleven_metres' | 'wall_plan' | 'missing_metres' | 'cold_draught' | 'lamp_lean' | 'shaft' | 'register_note' | 'gallery_two' | 'saral_gate' | 'light_boxes' | 'old_line' | 'home_order'
   // Mission 04
   | 'survey_date' | 'bread_sixty' | 'grey_cough' | 'pier_marks' | 'dry_river' | 'paid_friday' | 'three_flashes' | 'their_carbon' | 'added_load' | 'apples' | 'kestrel_report' | 'river_drop' | 'road_cut'
-  | 'firing_plan' | 'other_city' | 'wet_cores' | 'air_book' | 'warm_hole' | 'shaft_late' | 'second_load' | 'one_switch' | 'door_sprung' | 'lake_seen' | 'no_gap';
+  | 'firing_plan' | 'other_city' | 'wet_cores' | 'air_book' | 'warm_hole' | 'shaft_late' | 'second_load' | 'one_switch' | 'door_sprung' | 'lake_seen' | 'no_gap'
+  | 'lake_low' | 'which_way' | 'half_a_turn' | 'last_shift' | 'gallery_runs';
 export interface Intel { title: string; text: string; /** Where or from whom, for the field notes. */ source: string; place?: LocationId | 'junction' | 'halt'; /** Worked out from other finds rather than found. */ deduced?: boolean }
 
 /** Everything that can be known. Later missions can ask for any of these by name. */
@@ -127,6 +128,11 @@ export const INTEL: Record<IntelId, Intel> = {
   door_sprung: { title: 'The plug has cracked', text: 'The load went off with nobody near it. The plug in Gallery One has a crack from top to bottom, and somewhere behind it a steel door has jumped out of its frame.', source: 'Lt Meher Bhandari', place: 'gallery_one' },
   lake_seen: { title: 'Chhaya Tal', text: 'It is black, and it is higher than the works. Between the two there is a bank of stones and old ice with a line of wet along its foot.', source: 'Moraine crest', place: 'crest' },
   no_gap: { title: 'Without a gap', text: 'The gauge clicks once for every centimetre. It used to be possible to drink tea between two clicks. Now it does not stop.', source: 'Core shed', place: 'core_shed' },
+  lake_low: { title: 'The lake has gone down', text: 'The ice at the edge hangs in the air, three metres above the water. The lake is lower than it was yesterday. Nobody has opened anything, so the water has already found a way of its own.', source: 'Measuring staff', place: 'staff' },
+  which_way: { title: 'Which way it counts', text: 'The gauge clicks once for every centimetre. It does not say in which direction. Everybody thought that the lake was rising. It is running out, underneath, into the old galleries.', source: 'Lt Meher Bhandari', place: 'valves' },
+  half_a_turn: { title: 'Half a turn, then listen', text: 'Three old valves lead from the galleries to the Kharak gorge, where nobody lives. The last keeper has left instructions. They were written by a patient man.', source: 'Keeper\'s hut', place: 'headworks' },
+  last_shift: { title: 'Seven cups', text: 'Behind the valves is the room where the shift of October 2006 ate. Seven hooks, seven cups, and a calendar on which somebody has marked the day of the ration lorry. It came two days too late.', source: 'Crew room', place: 'valves' },
+  gallery_runs: { title: 'Gallery Two is running', text: 'Water comes out between the stones where Gallery Two fell in. It is clear and very cold, and it was in the lake an hour ago. It all collects in front of Door Four.', source: 'Door Four, wet side', place: 'wet_side' },
 };
 /** What looking at a thing tells the player. */
 export const FOUND_AT: Record<string, IntelId[]> = {
@@ -135,4 +141,5 @@ export const FOUND_AT: Record<string, IntelId[]> = {
   door_names: ['seven_names'], door_sign: ['wet_side'], tape_marks: ['eleven_metres'], wall_plan: ['wall_plan'], gallery_leaves: ['cold_draught'], gallery_lamp: ['lamp_lean'], shaft_foot: ['shaft'], shaft_head: ['shaft'], draw_register: ['register_note'], saral_bars: ['saral_gate'],
   sector_note: ['survey_date'], shop_ledger: ['bread_sixty'], clinic_register: ['grey_cough'], office_list: ['their_carbon'], depot_book: ['added_load'], cold_sign: ['apples'],
   firing_plan: ['firing_plan'], cert_frame: ['other_city'], core_boxes: ['wet_cores'], air_log: ['air_book'], snow_hole: ['warm_hole'], added_charge: ['second_load'],
+  lake_mark: ['lake_low'], keeper_rules: ['half_a_turn'], crew_hooks: ['last_shift'], gallery_two: ['gallery_runs'],
 };

@@ -211,6 +211,25 @@ The shares are targets for level design, to be measured when each mission is pla
 
 ## Mission 06: The Last Frontier
 
+**Built in 0.11.0.** This describes the mission as it can be played. The approved outline follows below it.
+
+1. **Summary.** The lake is coming down the mountain one way or another. What is left to decide is how, when, and who is standing where.
+2. **Location.** *Chhaya Tal*, 3,260 to 3,280 m: the moraine crest with its cairns and a school bench, the lake with old ice hanging where the surface used to be, the low place where Pant wants to open it, the old headworks with the keeper's hut, the valve chamber of 1979 behind a gate with a new padlock, the wet side of Door Four, Gallery Two, and an iron hood on the slope below. Devgarh's lamps can be seen far down. It is night when it begins and morning when it ends.
+3. **Main objectives, 7.** The lake, the gate, Door Four, what is still possible, what is to be done, doing it, the crest at dawn.
+4. **Optional, 4.** Ringing the valley, the seven hooks, Mohan Negi's lamp, and saying goodbye.
+5. **No fight and no countdown.** Water stands higher every time one looks at it, people get quieter, and Lt Bhandari reads the gauge aloud.
+6. **The decision.** Before it, Lt Bhandari says who is still below, whether they have been warned, and whether there is a way out for whoever winds the door. Every answer can be talked through first and taken back. At least two are always there, never all four:
+   - **Release**, if Pant is there. With the true drawing in his head the lake runs out slowly. Without it, his charge takes the bank along.
+   - **Hold**, if Door Four was shut in Mission 03 and has not been sprung. Three valves, half a turn each, and listening in between.
+   - **Close**, if it is open or sprung. Fifty-two turns from the wet side, in rising water. The player goes, or lets one of the two companions go who offers. With the shaft cleared one walks out; if it is only known, one is injured; if nobody knows of it, Lt Bhandari says so before anybody leaves.
+   - **Leave.** Ring everybody by name, go up to the crest, and see what happens.
+7. **What is seen.** A slow release runs down Kharak gorge. If the bank goes, brown water with ice and whole trees comes down the gorge, spreads over the valley floor, and the lights of Devgarh go out part by part. The upper town keeps its lights.
+8. **End.** Everybody who is there stands at the crest while it gets light, and each has something to say or to leave unsaid.
+
+**The epilogue, Eleven Days Later,** is a chapter of its own: a walk through the Silent Valley of Mission 01, past the gate, what Sector has written, Sonapani, a board of apple wood with seven names, and Himshikhar. Each of the four is somewhere in the valley with one short conversation. After a flood it is the same valley under silt: the outpost stands in it up to its roofs, and the gate has moved up to the ridge. If the player's character was lost, somebody else walks through, and there is an eighth name. The last words are Stanzin's. A page of plain facts closes the campaign: the lake, the people, the four, the evidence, what is known, the army, the valley.
+
+**Differences from the outline.** The names are rung from the valve chamber before the decision, not after it. The walk down is not played; the epilogue begins in the valley. Dhanraj and Sodhi answer the telephone by where people sleep and who is with them.
+
 1. **Summary.** The lake is coming. How, when and onto whom is still open.
 2. **Location.** *The headwall*: valve chamber, wet side of Door Four, the moraine crest above a black lake, one lamp. Then the **Silent Valley from Mission 01**, changed by what was decided.
 3. **Opening briefing.** None. Meher reads the gauge aloud while people decide.

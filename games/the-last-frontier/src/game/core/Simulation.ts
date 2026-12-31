@@ -132,8 +132,8 @@ export class Simulation {
   /** Something done with the hands. */
   act(target: string): 'loadout' | 'done' | 'moved' | null {
     if (this.combat.contact && !target.startsWith('revive_') && (this.pkg.passages?.[target] || this.pkg.acts?.[target])) return null;
-    const way = this.pkg.passages?.[target]; if (way) { this.relocate(way.to); if (way.event) this.story.apply({ event: way.event }); this.story.inspected(target); return 'moved'; }
-    const a = this.pkg.acts?.[target]; if (a) { a.run(this.story); if (a.noise) { const t = this.interaction.get(target)!; this.combat.noise({ at: { x: t.x, y: t.y, z: t.z }, radius: a.noise, kind: 'power', by: 'player' }); } this.story.inspected(target); this.mission.handle({ type: 'inspect', object: target }); return 'done'; } return this.encounter.act(target);
+    const way = this.pkg.passages?.[target]; if (way) { this.relocate(way.to); if (way.event) this.story.apply({ event: way.event }); this.story.inspected(target); this.arrange(true); return 'moved'; }
+    const a = this.pkg.acts?.[target]; if (a) { a.run(this.story); if (a.noise) { const t = this.interaction.get(target)!; this.combat.noise({ at: { x: t.x, y: t.y, z: t.z }, radius: a.noise, kind: 'power', by: 'player' }); } this.story.inspected(target); this.mission.handle({ type: 'inspect', object: target }); this.arrangeIn = 0; return 'done'; } return this.encounter.act(target);
   }
 
   /** Objects that can be taken or lose their use. */ private get leaving() { return (this.passing ??= this.pkg.objects.filter((o) => o.gone)); } private passing?: MissionPackage['objects'];

@@ -48,7 +48,7 @@ export class WorldManager {
     }
     for (const d of this.layout.builder.doors) this.hang(d, mats);
     await document.fonts?.ready;
-    for (const s of [...this.layout.builder.signs, ...own.signs]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), s.style === 'terminal' ? new THREE.MeshBasicMaterial({ map: signTexture(s.text, s.style, s.w, s.h) }) : new THREE.MeshStandardMaterial({ map: signTexture(s.text, s.style, s.w, s.h), roughness: 0.85 })); m.applyMatrix4(s.matrix); m.receiveShadow = true; this.group.add(m); }
+    for (const s of [...this.layout.builder.signs, ...own.signs]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), s.style === 'terminal' ? new THREE.MeshBasicMaterial({ map: signTexture(s.text, s.style, s.w, s.h) }) : new THREE.MeshStandardMaterial({ map: signTexture(s.text, s.style, s.w, s.h), roughness: 0.85 })); m.applyMatrix4(s.matrix); m.receiveShadow = true; this.group.add(m); if (s.of) this.cull(m, m.position, Math.max(s.w, s.h), 2, s.of); }
     const pts: number[] = []; // cables, fence strands and guy lines
     for (const w of this.layout.wires) { const n = Math.max(2, Math.min(14, Math.ceil(w.a.distanceTo(w.b) / 3))); let p = w.a; for (let i = 1; i <= n; i++) { const f = i / n, q = w.a.clone().lerp(w.b, f); q.y -= Math.sin(f * Math.PI) * w.sag; pts.push(p.x, p.y, p.z, q.x, q.y, q.z); p = q; } }
     this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color: 0x23211f })));
@@ -75,7 +75,7 @@ export class WorldManager {
   private mats: Awaited<ReturnType<typeof createStructureMaterials>> | null = null; private readonly pools: THREE.Mesh[] = [];
   /** Standing water that rises and falls. */
   setWater(list: readonly { area: Rect; y: number; deep: number }[]) {
-    list.forEach((w, i) => { let m = this.pools[i]; if (!m && this.mats) { const { x0, z0, x1, z1 } = w.area, g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), uv = g.getAttribute('uv'); for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (x1 - x0) * 0.35, uv.getY(k) * (z1 - z0) * 0.35); m = this.pools[i] = new THREE.Mesh(g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2), this.mats.flood); m.receiveShadow = true; m.name = 'flood'; this.group.add(m); } if (m) { m.visible = w.deep > 0.01; m.position.y = w.y; } });
+    list.forEach((w, i) => { let m = this.pools[i]; if (!m && this.mats) { const { x0, z0, x1, z1 } = w.area, fine = x1 - x0 > 60 ? 0.07 : 0.35 /* long swell on a lake, ripples in a room */, g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), uv = g.getAttribute('uv'); for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (x1 - x0) * fine, uv.getY(k) * (z1 - z0) * fine); m = this.pools[i] = new THREE.Mesh(g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2), this.mats.flood); m.receiveShadow = true; m.name = 'flood'; this.group.add(m); } if (m) { m.visible = w.deep > 0.01; m.position.y = w.y; } });
   }
   setDoors(list: readonly { def: { id: string }; yaw: number }[]) { for (const d of list) { const g = this.leaves.get(d.def.id); if (g) g.rotation.y = d.yaw; } }
   private buildFlag(fx: number, gy: number, fz: number) { // original task-force pennant
@@ -102,7 +102,7 @@ export class WorldManager {
     const u = this.level.def.under; if (u) { const k = u.at(cam.x, cam.z); if (k !== this.deep) { this.deep = k; this.light(); } }
     if (this.hour !== this.towards) { const step = dt / 420; this.hour += Math.max(-step, Math.min(step, this.towards - this.hour)); this.light(); }
     if ((this.cullIn -= dt) <= 0) { this.cullIn = 0.25; for (const c of this.culled) c.o.visible = !(c.of && this.gone.has(c.of)) && Math.hypot(c.x - cam.x, c.z - cam.z) < c.range; }
-    this.weather.group.visible = this.deep < 0.6; this.weather.update(dt, cam, cam); this.vegetation.update(cam, dt); this.lighting.update(focus, cam, this.gone, dt);
+    this.weather.group.visible = this.deep < 0.6; this.weather.update(dt, cam, cam, this.gone); this.vegetation.update(cam, dt); this.lighting.update(focus, cam, this.gone, dt);
     const T = performance.now() / 1000; if (this.brazier) this.brazier.intensity = 12 + Math.sin(T * 11) * 2 + Math.sin(T * 23.7) * 2;
     if (this.flag) { const p = this.flag.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.6 - T * 5) * 0.13 * x); } p.needsUpdate = true; this.flag.geometry.computeVertexNormals(); this.flag.rotation.y = -0.35 + Math.sin(T * 0.3) * 0.15; }
   }

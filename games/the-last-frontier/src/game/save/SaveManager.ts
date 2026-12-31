@@ -1,6 +1,7 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import type { LocationId } from '../../data/world/layout';
 import { CAMPAIGN, missionById } from '../../data/campaign/missions';
+import { CODA } from '../../data/missions/coda';
 import { parseCampaign, type CampaignSave } from '../campaign/CampaignState';
 import { isCharacterId, type CharacterId } from '../characters/CharacterData';
 import { sanitizeOutfit, type Customization } from '../characters/Customization';
@@ -106,7 +107,7 @@ export class SaveManager {
     await this.put('unreadable', raw); return isNewer(raw) ? { save: null, trouble: 'newer' } : { save: (await this.loadCheckpoint()) ?? (await this.latestStart()), trouble: 'damaged' };
   }
   /** The last resort: the beginning of the latest mission reached. */
-  private async latestStart() { const all = await Promise.all(CAMPAIGN.map((m) => this.loadStart(m.def.id))); return all.reverse().find((s) => s) ?? null; }
+  private async latestStart() { const all = await Promise.all([...CAMPAIGN, ...CODA].map((m) => this.loadStart(m.def.id))); return all.reverse().find((s) => s) ?? null; }
   async clearGame() { this.memory.delete('save'); const db = await this.db; try { await db?.delete('kv', 'save'); } catch { /* nothing stored */ } }
   saveSettings(s: unknown) { return this.put('settings', s); }
   loadSettings() { return this.get('settings'); }

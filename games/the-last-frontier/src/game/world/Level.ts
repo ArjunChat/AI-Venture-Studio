@@ -11,16 +11,16 @@ export const inside = (r: Rect, x: number, z: number, by = 0) => x > r.x0 - by &
 /** What a level looks and sounds like beyond its ground and buildings. Heights are above the ground. Everything is optional: a level without a flag has no flag. */
 export interface LevelDressing {
   lamps: { at: P3; /** Goes dark while this name is among the things that are gone. */ of?: string; /** Measured from the ground at this point instead of the lamp's own. */ base?: Vec2; color: number; power: number; reach: number }[];
-  /** An open fire in a drum, with its light. */ brazier?: P3; /** Smoke that rises steadily. */ smoke: { at: P3; rate: number; size: number; alpha: number; range: number }[];
+  /** An open fire in a drum, with its light. */ brazier?: P3; /** Smoke that rises steadily. */ smoke: { at: P3; rate: number; size: number; alpha: number; range: number; /** Only while this is there. Rises as spray and dust, not as smoke. */ of?: string }[];
   /** A broken cable that spits now and then. */ arc?: P3; mist: Vec2[]; flag?: Vec2; /** Rain or snow. */ falling?: Falling;
   sounds: Partial<Record<'generator' | 'relay' | 'fire', Vec2>>;
-  /** The view behind the main menu. */ /** How far running water is. */ streamAt?(x: number, z: number): number; menu: { eye: P3; eyeBase: Vec2; look: P3; lookBase: Vec2; focus: Vec2 };
+  /** How far running water is. `on` says whether something that comes and goes is there. */ streamAt?(x: number, z: number, on: (flag: string) => boolean): number; /** The view behind the main menu. */ menu: { eye: P3; eyeBase: Vec2; look: P3; lookBase: Vec2; focus: Vec2 };
   /** A walled compound drawn on the chart. */ compound?: { x: number; z: number; w: number; d: number };
 }
 /** How the ground is coloured: heights in metres. Left out, a level looks like the Silent Valley. */
 export interface GroundLook { /** Snow begins and is closed. */ snow: Vec2; /** Snow left in hollows: from, everywhere from, how much. */ hollows: [number, number, number]; /** Bare rock begins and is closed. */ rock: Vec2; /** Tint of grass and forest floor. */ grass: [number, number, number]; /** Distant forest thins out and ends. */ canopy: Vec2 }
 /** Where things grow. */
-export interface PlantLook { /** No tree above this height outside the playable square, and where they begin to thin out. */ treeline: Vec2; /** Colour of bushes and grass. */ tint?: [number, number, number]; /** 1 is the density of the Silent Valley. */ bushes?: number; grass?: number; /** Added to the share of dry grass. */ dry?: number; /** Where nothing grows, such as floors. */ bare?(x: number, z: number): boolean }
+export interface PlantLook { /** No tree above this height outside the playable square, and where they begin to thin out. */ treeline: Vec2; /** Fields and river plains outside the playable square, where no wood stands. */ open?: (x: number, z: number) => boolean; /** Colour of bushes and grass. */ tint?: [number, number, number]; /** 1 is the density of the Silent Valley. */ bushes?: number; grass?: number; /** Added to the share of dry grass. */ dry?: number; /** Where nothing grows, such as floors. */ bare?(x: number, z: number): boolean }
 /** Everything that makes one place in the campaign. Data only; nothing in the game imports a particular level except the mission that uses it. */
 export interface LevelDef {
   id: string; name: string;

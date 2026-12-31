@@ -1,6 +1,6 @@
 # Stage 5: campaign design
 
-**Status: approved, with refinements, which are now part of these documents.** Contains spoilers.
+**Status: approved, with refinements, and built: all six missions, the endings and the epilogue exist as of 0.11.0.** Contains spoilers.
 
 | Refinement asked for | Where it is answered |
 | --- | --- |

@@ -9,6 +9,7 @@ export const DECISIONS = {
   stanzin: ['vouched', 'relieved'], station_entry: ['invited', 'unnoticed', 'forced'], pant: ['working', 'held', 'arrested'], water: ['door', 'archive'],
   order: ['obeyed', 'refused', 'in_writing'], shelter: ['home', 'school', 'ridge'], truth: ['told', 'calmed'], lepcha: ['freed', 'left'], guard: ['aditya', 'rohan', 'vikram', 'nobody'], depot: ['unseen', 'talked', 'seen', 'fought', 'passed'], river_road: ['unseen', 'talked', 'seen', 'fought', 'passed'],
   drawing: ['shown', 'withheld'], way_up: ['gallery', 'stair', 'road'], chain: ['unseen', 'talked', 'seen', 'fought', 'passed'], lookout: ['unseen', 'seen', 'fought', 'passed'], camp: ['unseen', 'talked', 'seen', 'fought', 'passed'], mouth: ['unseen', 'talked', 'seen', 'fought', 'passed'], warning: ['silent', 'opened', 'line'], works: ['certificate', 'crew'],
+  finale: ['release', 'hold', 'close', 'leave'], door_by: ['aditya', 'nandita', 'rohan', 'vikram'], lamp: ['taken', 'left'],
 } as const;
 export type DecisionId = keyof typeof DECISIONS;
 export type Decision<K extends DecisionId> = (typeof DECISIONS)[K][number];
