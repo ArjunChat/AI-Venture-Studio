@@ -192,6 +192,6 @@ The save format is still version 2, as in 0.5.1. Files of version 1 are upgraded
 | Contradictions between ending, survival, civilians, valley, evidence and public record | 0. The script stops at the first one |
 | Endings open when M5 begins | Always C. A or B or both in 90 percent of combinations. In the other 10 percent only the two forms of C remain |
 
-`tests/unit/model.test.ts` walks the same 3,087,360 combinations through the game's own rules and compares the options, the ways up, the state of the door, the way out, the ending, the people below and the public record with this model. There is no difference. `tests/unit/wholeCampaign.test.ts` then plays four of them for real, one save from Mission 01 to the last word of the epilogue.
+`tests/unit/model.test.ts` walks the same 3,087,360 combinations through the game's own rules and compares the options, the ways up, the state of the door, the way out, the ending, the people below and the public record with this model. There is no difference. `tests/unit/wholeCampaign.test.ts` then plays four of them for real, one save each from a finished Mission 01 to the last word of the epilogue.
 
 That last share is a deliberate consequence: arresting Pant, letting Door Four go and not winning Sanyal leaves nobody to release the lake and nothing to hold it. The M5 briefing says so plainly. The percentages count combinations, not likely players.

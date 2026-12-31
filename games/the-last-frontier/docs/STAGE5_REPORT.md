@@ -48,7 +48,24 @@ Only in Mission 6, only by winding Door Four shut from the wet side, only if the
 
 ## Tests
 
-@@TESTS@@
+Run on 31 December 2026 in a Linux container, Node 22, Chromium with software rendering.
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck`, `lint`, `build` | No errors |
+| `npm test` | 430 of 430 pass |
+| `npm run test:e2e` | 56 of 57 passed in the full run. The one that failed was the new memory test, which counted before everything had been drawn. It was changed to draw everything once before counting, with the same limits, and then passed on its own. The game's code was not changed after the full run |
+
+What the unit tests cover, with the real rules and without a picture:
+
+- **Whole campaigns.** Four saves are played from a finished Mission 1 (three of them real files of 0.5.0) through Missions 2 to 6 to the last word of the epilogue, one as each character, one to each kind of ending: slow release, held door, a door closed from the wrong side with a loss, and an emptied valley.
+- **The rules of the endings,** compared with the approved design for all 3,087,360 combinations of decisions. No difference.
+- **Every mission** walked to its end as all four characters, with its decisions and every way past its encounters, and reloaded before each main objective.
+- **Saves** from 0.5.0 on continue. Saves in the older formats are read and finish Mission 1.
+- **Every conversation** for every player: known speakers, valid gestures, length, no lines used twice in small talk.
+- **Mission 1** is still identical to its recorded reference as all four characters.
+
+The browser tests use the production build with real key presses. They go from each mission into the next, play the decisions that matter most, reload, replay, reach the endings and walk the epilogue. They move the player between places to save time. **No single test plays all six missions in a row by hand and in the browser:** Mission 1 is played on its own, and the unit tests above carry one save through the rest.
 
 ## Performance
 
@@ -114,6 +131,7 @@ Triangles per frame in millions, and textures in memory:
 | `70bf7b1` | The Last Frontier 0.9.0: Mission 04, Lines of Trust |
 | `5921ed1` | The Last Frontier 0.10.0: Mission 05, Point of No Return |
 | `18a77ed` | Stage 5.7: Mission 06, three endings and the epilogue (0.11.0) |
+| `5c4ffba` | Fewer draw calls in every level, rain puddles, Stage 5 report |
 
 The commits before these are the earlier stages and step 5.1.
 

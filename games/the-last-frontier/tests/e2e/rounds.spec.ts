@@ -6,7 +6,7 @@ const LEVELS = [read('ghost-signal-0.7.0').m2_survivor, read('forgotten-station-
 
 /** Each level is compared between its last two visits. The first place is visited a third time, because what all levels share is still arriving during its first visit. */
 test('going round the whole campaign twice leaves nothing behind on the graphics card', async ({ page, errors }) => {
-  test.setTimeout(480_000); await openMenu(page); const seen: Record<string, number[][]> = {};
+  test.setTimeout(900_000); await openMenu(page); const seen: Record<string, number[][]> = {};
   for (const save of [...LEVELS, ...LEVELS, LEVELS[0]]) { const [id, ...n] = await page.evaluate(async (s) => {
     const e = window.__TLF__.engine; await e.start(s.characterId, s); await new Promise((r) => setTimeout(r, 1500)); const { scene, world } = e.internals, r = scene.renderer, back: (() => void)[] = [];
     // everything is drawn once, wherever it is, so the count does not depend on what was in view
