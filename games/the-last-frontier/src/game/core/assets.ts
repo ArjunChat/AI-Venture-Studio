@@ -32,9 +32,18 @@ export async function loadLayerStrip(path: string, layers: number, size: number,
   t.needsUpdate = true; return t;
 }
 
+/** Half-size copies for the Low preset, one for each picture however many people share it. */
+const halves = new Map<THREE.Texture, THREE.Texture>();
+export function halved(t: THREE.Texture) {
+  let h = halves.get(t); if (h) return h; const i = t.image as ImageBitmap | HTMLImageElement | undefined; if (!i?.width || i.width < 2048) return t;
+  const c = document.createElement('canvas'); c.width = i.width / 2; c.height = i.height / 2; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height);
+  h = t.clone(); h.source = new THREE.Source(c); h.needsUpdate = true; halves.set(t, h); return h;
+}
+
 /** Frees the graphics memory of every model and picture kept for sharing. They stay ready in main memory, and go back to the graphics card when they are next drawn. */
 export async function releaseShared() {
   const models = await Promise.allSettled(gltfs.values()), pictures = await Promise.allSettled(textures.values());
   for (const g of models) if (g.status === 'fulfilled') g.value.scene.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); for (const m of [o.material].flat() as THREE.Material[]) for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose(); });
+  for (const t of halves.values()) t.dispose();
   for (const t of pictures) if (t.status === 'fulfilled') t.value.dispose();
 }

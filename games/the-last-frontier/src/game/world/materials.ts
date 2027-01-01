@@ -62,8 +62,8 @@ export async function createStructureMaterials(): Promise<Record<MatName, THREE.
     if (name === 'water' || name === 'flood') { m.envMapIntensity = 0.55; m.onBeforeCompile = (x) => { // small standing and running waves; there is no refraction, only a dark bed
       x.uniforms.uTime = SHARED.time; x.vertexShader = x.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = uv;');
       x.fragmentShader = x.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow; uniform float uTime; float wv(vec2 p){ return sin(p.x * 9.0 + p.y * 3.1 + sin(p.y * 7.3 + uTime * 1.3) * 1.4) * 0.4 + sin(p.y * 23.0 - uTime * 5.0 + sin(p.x * 11.0 + p.y * 1.7) * 2.3) * 0.35 + sin(p.y * 51.0 - uTime * 8.0 + p.x * 17.0) * 0.25; }')
-        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat foam = smoothstep(0.72, 0.98, wv(vFlow * vec2(1.7, 0.8) + 3.0) * 0.5 + 0.5) * 0.22 + smoothstep(0.42, 0.5, abs(vFlow.x - 0.5)) * 0.12; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.46, 0.46), foam);')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float e = 0.02, a = wv(vFlow), bx = wv(vFlow + vec2(e, 0.0)) - a, by = wv(vFlow + vec2(0.0, e)) - a; normal = normalize(normal + (viewMatrix * vec4(bx, 0.0, by, 0.0)).xyz * 0.16); }');
+        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat calm = 1.0 - smoothstep(0.012, 0.07, length(fwidth(vFlow))); /* waves smaller than a pixel are not drawn: far water would shimmer in stripes */ float foam = mix(0.02, smoothstep(0.72, 0.98, wv(vFlow * vec2(1.7, 0.8) + 3.0) * 0.5 + 0.5) * 0.22, calm) + smoothstep(0.42, 0.5, abs(vFlow.x - 0.5)) * 0.12; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.46, 0.46), foam);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float e = 0.02, a = wv(vFlow), bx = wv(vFlow + vec2(e, 0.0)) - a, by = wv(vFlow + vec2(0.0, e)) - a; normal = normalize(normal + (viewMatrix * vec4(bx, 0.0, by, 0.0)).xyz * 0.16 * calm); }');
     }; }
     if (s.grime || s.flutter) weather(m, s.grime ?? 0.15, !!s.flutter);
     out[name] = m;
@@ -102,9 +102,9 @@ function foundTexture(lines: string[], style: 'enamel' | 'tag' | 'register' | 'g
     const script = (x: number, y: number, wide: number, seed: number, ink: string) => { g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); for (let i = 1; i < 16; i++) g.lineTo(x + (wide * i) / 16, y + Math.sin(i * (1.7 + seed)) * 9 * Math.cos(i * seed)); g.stroke(); };
     for (let i = 0; i < 12; i++) { const y = 82 + i * ((H - 100) / 12); g.fillStyle = 'rgba(70,90,120,.35)'; g.fillRect(20, y + 18, W - 40, 1.5); for (const [k, x] of [[0, 0.04], [1, 0.54]]) { const car = k === 1 && i === 7, lorry = !car && (i + k) % 3 === 1, ink = car ? '#1b2a5a' : '#33312c'; script(W * x, y, 90, 0.4 + i * 0.13, ink); script(W * x + 125, y, 45, 0.9, ink); script(W * x + 205, y, 45, 0.9, ink); if (lorry) { g.save(); g.translate(W * x + 345, y); g.rotate(-0.06 + r() * 0.12); g.strokeStyle = '#7d2f2a'; g.lineWidth = 3; g.strokeRect(-55, -14, 110, 28); g.fillStyle = '#7d2f2a'; g.fillRect(-42, -5, 84, 3); g.fillRect(-42, 4, 60, 3); g.restore(); } else for (const s of car ? [0, 70] : [0]) script(W * x + 295 + s, y, car ? 60 : 110, car ? 0.77 : 0.3 + r(), ink); } }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  return c;
 }
-export function signTexture(lines: string[], style: SignDef['style'], w: number, h: number) {
+export function signCanvas(lines: string[], style: SignDef['style'], w: number, h: number): HTMLCanvasElement {
   if (style === 'enamel' || style === 'tag' || style === 'register' || style === 'gauge') return foundTexture(lines, style, w, h);
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round((1024 * h) / w);
   const g = c.getContext('2d')!; g.fillStyle = style === 'board' ? '#38422d' : style === 'terminal' ? '#04150f' : style === 'stone' ? '#ece6d4' : style === 'burnt' ? '#a07a55' : '#20241f'; g.fillRect(0, 0, c.width, c.height);
@@ -113,5 +113,5 @@ export function signTexture(lines: string[], style: SignDef['style'], w: number,
   const lh = c.height / (lines.length + 0.9); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = style === 'terminal' ? '#7dffc9' : style === 'stone' ? '#1d1c1a' : style === 'burnt' ? '#1a0f08' : '#ddd4b2';
   lines.forEach((t, i) => { const size = lh * (style === 'burnt' ? 0.62 : i === 0 ? 0.72 : 0.46); g.font = `600 ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`; const k = Math.min(1, (c.width * 0.88) / g.measureText(t).width); g.font = `600 ${size * k}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.fillText(t, c.width / 2, lh * (i + 0.95)); });
   g.globalCompositeOperation = 'multiply'; if (style !== 'terminal') for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${60 + Math.random() * 60},${50 + Math.random() * 40},40,${Math.random() * 0.22})`; g.fillRect(Math.random() * c.width, Math.random() * c.height, Math.random() * 26, 1 + Math.random() * 4); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  return c;
 }

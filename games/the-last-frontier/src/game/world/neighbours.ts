@@ -2,10 +2,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { StructureBuilder } from './StructureBuilder';
 
 type Part = ReturnType<StructureBuilder['geometries']>[number];
-/** Side of a square whose small things are drawn in one go, in metres. */ const PLOT = 48;
-/** Bigger things keep to themselves: they are seen from afar and often stand half out of view. */ const LARGE = 12;
+/** Side of a square whose things are drawn in one go, in metres. Buildings are many materials and few triangles, so a wide square costs little even where half of it is out of view. */ const PLOT = 180;
+/** Bigger things keep to themselves. */ const LARGE = 60;
 
-/** Joins small things of one material that stand near each other, so a fence, a bench and a lamp post cost one draw call and not three. Whatever the story can take away stays by itself, and so does what is seen through. */
+/** Joins things of one material that stand near each other, so a fence, a bench and a lamp post cost one draw call and not three. Whatever the story can take away stays by itself, and so does what is seen through. */
 export function neighbours(parts: Part[], clear: (mat: Part['mat']) => boolean): Part[] {
   const out: Part[] = [], plots = new Map<string, Part[]>();
   for (const p of parts) {

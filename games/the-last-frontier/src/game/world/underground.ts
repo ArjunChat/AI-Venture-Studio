@@ -9,7 +9,7 @@ export interface Gap { side: Side; at: number; w: number; h?: number; y?: number
 export interface Chamber extends Rect {
   id: string; /** Clear height, measured from the lowest floor. */ h: number; gaps?: Gap[]; wall?: MatName; dado?: MatName | null; floor?: MatName; roof?: MatName;
   /** The floor follows the ground instead of lying flat. */ ramp?: boolean; /** Sides that have no wall of their own. */ open?: Side[];
-  /** Bare rock instead of dressed walls. */ rough?: boolean;
+  /** Bare rock instead of dressed walls. */ rough?: boolean; /** A bare wall something hangs on: no loose lumps come through it there. */ hung?: 'n' | 's';
 }
 
 const THICK = 0.15;
@@ -33,7 +33,7 @@ export function chamber(b: StructureBuilder, t: TerrainData, c: Chamber) {
     const nx = Math.max(1, Math.round(W / 2)), nz = c.ramp ? Math.round(D / 0.8) : 1; if (c.ramp) b.at(cx, 0, cz, 0, () => b.sheet(c.floor ?? 'floor', W + 0.02, D + 0.02, (u, v) => t.heightAt(cx + (u - 0.5) * W * 0.9, c.z0 + v * D) - base + 0.025, nx, nz)); else b.box(c.floor ?? 'floor', [W + 0.02, 0.05, D + 0.02], [cx, -0.025, cz], loose);
     b.box(c.roof ?? 'concrete', [W + T * 2, 0.3, D + T * 2], [cx, c.h, cz]);
     if (c.rough) for (let i = 0, n = Math.round((W + D) * 1.1); i < n; i++) { // the rock comes through where nobody dressed it
-      const s = i % 2 ? 1 : -1, k = ((i * 0.618) % 1) - 0.5, up = ((i * 0.37) % 1) * c.h * 0.9, r = 0.24 + ((i * 0.77) % 1) * 0.34, along = W > D, x = along ? cx + k * W : s > 0 ? c.x1 + 0.12 : c.x0 - 0.12, z = along ? (s > 0 ? c.z1 + 0.12 : c.z0 - 0.12) : cz + k * D; if (c.gaps?.some((g) => (g.side === 'n' || g.side === 's' ? Math.abs(x - g.at) < g.w / 2 + r && along : Math.abs(z - g.at) < g.w / 2 + r && !along))) continue; b.cyl('stone', r * 0.6, r, 0.5 + r, [x, up, z], 5, { r: [k * 3, i, k * 2] });
+      if (c.hung && W > D && (c.hung === 's') === i % 2 > 0) continue; const s = i % 2 ? 1 : -1, k = ((i * 0.618) % 1) - 0.5, up = ((i * 0.37) % 1) * c.h * 0.9, r = 0.24 + ((i * 0.77) % 1) * 0.34, along = W > D, x = along ? cx + k * W : s > 0 ? c.x1 + 0.12 : c.x0 - 0.12, z = along ? (s > 0 ? c.z1 + 0.12 : c.z0 - 0.12) : cz + k * D; if (c.gaps?.some((g) => (g.side === 'n' || g.side === 's' ? Math.abs(x - g.at) < g.w / 2 + r && along : Math.abs(z - g.at) < g.w / 2 + r && !along))) continue; b.cyl(c.wall ?? 'rock', r * 0.6, r, 0.5 + r, [x, up, z], 5, { r: [k * 3, i, k * 2] });
     }
   });
   return base;

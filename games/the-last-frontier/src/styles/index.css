@@ -18,7 +18,10 @@ button { cursor: pointer; }
 .graticule { background-image: linear-gradient(rgb(236 229 213 / .045) 1px, transparent 1px), linear-gradient(90deg, rgb(236 229 213 / .045) 1px, transparent 1px); background-size: 88px 88px; }
 .studio { background: linear-gradient(rgb(236 229 213 / .04) 1px, transparent 1px) 0 0 / 88px 88px, linear-gradient(90deg, rgb(236 229 213 / .04) 1px, transparent 1px) 0 0 / 88px 88px, radial-gradient(ellipse at 42% 58%, #343b38 0%, #171c1c 46%, #0b0e0f 80%); }
 .scrim-left { background: linear-gradient(90deg, rgb(8 10 11 / .93) 0%, rgb(8 10 11 / .72) 30%, rgb(8 10 11 / .12) 62%, transparent 80%), linear-gradient(0deg, rgb(8 10 11 / .7), transparent 32%); }
-.text-lift { text-shadow: 0 1px 2px rgb(0 0 0 / .85), 0 0 14px rgb(0 0 0 / .45); }
+.text-lift { text-shadow: 0 0 2px rgb(0 0 0 / .8), 0 1px 3px rgb(0 0 0 / .9), 0 0 14px rgb(0 0 0 / .55); }
+/* Soft shade behind the corners of the HUD, so that they can be read over snow and bright gravel. It has no edge of its own. */
+.hud-shade { isolation: isolate; }
+.hud-shade::before { content: ''; position: absolute; z-index: -1; inset: -3.5rem -5rem; pointer-events: none; background: radial-gradient(closest-side, rgb(8 10 11 / .5) 30%, rgb(8 10 11 / .3) 62%, transparent); }
 .menu-row { position: relative; display: flex; align-items: baseline; gap: 1rem; width: 100%; padding: .42rem 0 .42rem 1.4rem; text-align: left; font-family: var(--font-display); font-weight: 500; font-size: 1.7rem; line-height: 1.15; letter-spacing: .02em; color: rgb(236 229 213 / .74); transition: color .16s, padding .22s cubic-bezier(.2,.8,.2,1); }
 .menu-row::before { content: ''; position: absolute; left: 0; top: 50%; width: 0; height: 2px; background: var(--color-brass); transition: width .22s cubic-bezier(.2,.8,.2,1); }
 .menu-row:hover:not(:disabled), .menu-row:focus-visible { color: #fff; padding-left: 2.1rem; outline: none; }

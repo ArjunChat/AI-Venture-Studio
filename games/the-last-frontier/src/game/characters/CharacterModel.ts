@@ -14,6 +14,7 @@ const LOOK: Record<string, { brow: string; lash: string; hair: string }> = {
   arvind: { brow: '009', lash: '01', hair: 'short04' }, lepcha: { brow: '011', lash: '01', hair: 'short04' }, tara: { brow: '012', lash: '04', hair: 'bun' }, padma: { brow: '012', lash: '04', hair: 'bun' }, balbir: { brow: '011', lash: '01', hair: 'short04' }, karim: { brow: '011', lash: '01', hair: 'short02' },
 };
 export interface Body { ankle: number; refAnkle: number; leg: number; eye: number; height: number; grey: number }
+/** Room a person takes up in any pose, lying down included, about the middle of the body. */ const REACH = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
 const FAR_DROP = new Set(['brows', 'lashes', 'teeth', 'eyes', 'patch', 'mous']);
 
 /** The part of a jacket that moves with the arms. */
@@ -61,8 +62,10 @@ export class CharacterModel {
     if (ticket !== this.ticket || this.disposed) { mats.all.forEach((m) => m.dispose()); return; }
     this.clear(); this.mats = mats; this.faces.length = 0;
     const add = (src: THREE.SkinnedMesh, list: THREE.SkinnedMesh[], geometry = src.geometry) => {
-      const m = new THREE.SkinnedMesh(geometry, mats.of(src.name)); m.name = src.name; m.bind(this.skeleton, src.bindMatrix); m.bindMode = src.bindMode; m.frustumCulled = false;
+      const m = new THREE.SkinnedMesh(geometry, mats.of(src.name)); m.name = src.name; m.bind(this.skeleton, src.bindMatrix); m.bindMode = src.bindMode;
       m.castShadow = !/^(brows|lashes|eyes|teeth|patch|mous)/.test(src.name); m.receiveShadow = !/^(lashes)/.test(src.name); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale);
+      // whoever is out of view costs nothing; the player's own arms are placed by hand and always drawn
+      if (this.armsOnly) m.frustumCulled = false; else { m.updateMatrix(); m.boundingSphere = REACH.clone().applyMatrix4(m.matrix.clone().invert()); }
       if (src.morphTargetInfluences && geometry.morphAttributes.position) { m.morphTargetDictionary = src.morphTargetDictionary; m.morphTargetInfluences = src.morphTargetInfluences.map(() => 0); if (list === this.near) this.faces.push(m); }
       this.holder.add(m); list.push(m); return m;
     };

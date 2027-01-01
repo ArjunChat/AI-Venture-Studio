@@ -6,8 +6,9 @@ import { applyEnvironment, createSky, paintSky } from './Environment';
 import { Lighting } from './Lighting';
 import { QUALITY, type QualityProfile } from './quality';
 import type { MissionPackage } from '../missions/MissionPackage';
-import { createStructureMaterials, signTexture } from './materials';
+import { createStructureMaterials } from './materials';
 import { neighbours } from './neighbours';
+import { signboards } from './signboards';
 import { StructureBuilder, type DoorDef } from './StructureBuilder';
 import { createTerrainMaterial, createTerrainMeshes } from './Terrain';
 import type { Level, Rect } from './Level';
@@ -49,7 +50,7 @@ export class WorldManager {
     }
     for (const d of this.layout.builder.doors) this.hang(d, mats);
     await document.fonts?.ready;
-    for (const s of [...this.layout.builder.signs, ...own.signs]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), s.style === 'terminal' ? new THREE.MeshBasicMaterial({ map: signTexture(s.text, s.style, s.w, s.h) }) : new THREE.MeshStandardMaterial({ map: signTexture(s.text, s.style, s.w, s.h), roughness: 0.85 })); m.applyMatrix4(s.matrix); m.receiveShadow = true; this.group.add(m); if (s.of) this.cull(m, m.position, Math.max(s.w, s.h), 2, s.of); }
+    for (const { mesh: m, of, size } of signboards([...this.layout.builder.signs, ...own.signs])) { this.group.add(m); const b = m.geometry.boundingSphere!; this.cull(m, b.center, b.radius, of ? 2 : Math.max(1, size), of); }
     const pts: number[] = []; // cables, fence strands and guy lines
     for (const w of this.layout.wires) { const n = Math.max(2, Math.min(14, Math.ceil(w.a.distanceTo(w.b) / 3))); let p = w.a; for (let i = 1; i <= n; i++) { const f = i / n, q = w.a.clone().lerp(w.b, f); q.y -= Math.sin(f * Math.PI) * w.sag; pts.push(p.x, p.y, p.z, q.x, q.y, q.z); p = q; } }
     this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color: 0x23211f })));

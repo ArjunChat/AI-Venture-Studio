@@ -40,7 +40,8 @@ function station(b: StructureBuilder, t: TerrainData, fp: Footprint[]) {
   for (const l of LAMPS_03) cagedLamp(b, l.at[0], t.heightAt(l.at[0], l.at[2]) + l.at[1] + 0.08, l.at[2], `m3_lamps${Math.round(l.at[2] / 20)}${l.of ? `@${l.of}` : ''}`);
   services(b, t, -1.42, -57.5, -1.5, 2.55, 'm3_pipes'); services(b, t, -1.82, -86, -68.6, 2.65, 'm3_pipes_low'); services(b, t, -19.8, -88.4, -70, 2.2, 'm3_pipes_west');
   const U = t.heightAt(0, -30), L = t.heightAt(0, -80), up = (n: string, fn: () => void) => b.group(n, 0, U, 0, 0, fn), low = (n: string, fn: () => void) => b.group(n, 0, L, 0, 0, fn), on = (x: number, z: number, yaw: number, fn: () => void, y = 0) => b.at(x, y, z, yaw, fn);
-  const plate = (x: number, z: number, yaw: number, text: string[], w = 0.72) => b.sign(text, w, 0.2, [x, 2.42, z], yaw, 'enamel');
+  // the pipes run along the west wall: what hangs there hangs below them
+  const plate = (x: number, z: number, yaw: number, text: string[], w = 0.72) => b.sign(text, w, 0.2, [x, x < 0 ? 1.95 : 2.42, z], yaw, 'enamel');
   up('m3_plates', () => { plate(1.585, -23.9, -PI / 2, ['LISTENING']); plate(-1.585, -24.4, PI / 2, ['REST']); plate(-1.585, -35.9, PI / 2, ['ORDERLY ROOM']); plate(-1.585, -45.9, PI / 2, ['SICK ROOM']); plate(1.585, -52.3, -PI / 2, ['MACHINES']); plate(-1.585, -53.3, PI / 2, ['GAUGES'], 0.6); b.sign(['LOWER GALLERY', 'HOLD THE RAIL'], 1.3, 0.34, [1.585, 1.75, -59.4], -PI / 2, 'stencil'); });
   // --- the long passage: ribs, buckets, coats on hooks, and a line on the floor for walking in the dark
   up('m3_spine', () => {
@@ -50,7 +51,7 @@ function station(b: StructureBuilder, t: TerrainData, fp: Footprint[]) {
     b.box('planks', [0.05, 0.14, 2.6], [-1.56, 1.72, -13.6], loose); for (let i = 0; i < 8; i++) { const z = -12.5 - i * 0.32; b.bar('steel', [-1.53, 1.76, z], [-1.42, 1.8, z], 0.008, 4); if (i === 1 || i === 4 || i === 5) b.sheetUp((['fieldgreen', 'olive', 'canvas'] as MatName[])[i % 3], [-1.44, 1.78, z], 0.42, 1.05, PI / 2); }
     b.box('planks', [0.4, 0.05, 2.2], [-1.36, 0.42, -13.6], loose); for (const z of [-12.7, -14.5]) b.box('bark', [0.34, 0.42, 0.06], [-1.36, 0, z], loose); for (let i = 0; i < 4; i++) for (const s of [-0.06, 0.06]) b.box(i % 2 ? 'rubber' : 'bark', [0.26, 0.16, 0.09], [-1.36, 0, -12.95 - i * 0.44 + s], loose);
     b.box('planks', [0.12, 0.06, 1.3], [1.5, 1.35, -16.6], loose); for (let i = 0; i < 3; i++) { b.cyl('redlamp', 0.13, 0.09, 0.24, [1.38, 1.04, -16.2 - i * 0.4], 12); b.bar('dark', [1.38, 1.28, -16.2 - i * 0.4], [1.48, 1.36, -16.2 - i * 0.4], 0.006, 3); }
-    b.box('rope', [1.1, 0.02, 0.7], [0, 0.012, -1.6], loose); b.flat(['BOOTS'], 0.7, 0.2, [0, 0.026, -1.6], 0, 0, 'stencil');
+    b.box('rope', [1.1, 0.02, 0.7], [0, 0.012, -1.6], loose); b.flat(['BOOTS'], 0.7, 0.2, [0, 0.026, -1.6], 0, -PI / 2, 'stencil');
   });
   // --- listening room: a wall of keys, one chair with a cushion, and a chart that is still filled in
   up('m3_listening', () => {

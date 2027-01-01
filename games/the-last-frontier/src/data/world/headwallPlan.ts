@@ -37,7 +37,7 @@ export const TUNNELS: Chamber[] = [
   { id: 'dry', x0: -101.6, x1: -98.4, z0: -21.7, z1: -15.6, h: 3, dado: null, wall: 'concrete', floor: 'concrete', gaps: [{ side: 'n', at: -100, w: 2.1, h: 2.3 }] },
   { id: 'crawl', x0: -101.3, x1: -98.7, z0: -37.4, z1: -30.5, h: 2.4, rough: true, dado: null, wall: 'rock', floor: 'concrete', gaps: [{ side: 's', at: -100, w: 2.2, h: 2.2 }] },
   { id: 'shaft', x0: -95.6, x1: -91.9, z0: -27.6, z1: -24.4, h: 7, rough: true, dado: null, wall: 'rock', floor: 'concrete', gaps: [{ side: 'w', at: -26, w: 1.4 }] },
-  { id: 'two', x0: -110.4, x1: -104.5, z0: -27.4, z1: -24.6, h: 2.6, rough: true, dado: null, wall: 'rock', floor: 'concrete', gaps: [{ side: 'e', at: -26, w: 2 }] },
+  { id: 'two', x0: -110.4, x1: -104.5, z0: -27.4, z1: -24.6, h: 2.6, rough: true, hung: 'n', dado: null, wall: 'rock', floor: 'concrete', gaps: [{ side: 'e', at: -26, w: 2 }] },
 ];
 /** The lights far below, in the order in which one would lose them: the outpost and Sonapani, the junction, the streets of Devgarh by the river, and the upper town. */
 export const TOWN = [{ id: 'town_1', x: 10, z: 262, r: 26, n: 26 }, { id: 'town_2', x: -34, z: 300, r: 30, n: 30 }, { id: 'town_3', x: 30, z: 338, r: 30, n: 30 }, { id: 'town_4', x: -14, z: 392, r: 38, n: 34 }] as const;

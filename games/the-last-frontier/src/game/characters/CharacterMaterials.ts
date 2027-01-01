@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadAssetTexture } from '../core/assets';
+import { halved, loadAssetTexture } from '../core/assets';
 import type { Customization } from './Customization';
 
 const lin = (hex: number) => new THREE.Color(hex);
@@ -31,7 +31,7 @@ export async function createMaterials(skin: THREE.MeshStandardMaterial, brow: st
   const all: THREE.Material[] = [], keep = <T extends THREE.Material>(m: T) => { all.push(m); return m; };
   const cloth = { tCamo: { value: camo }, tWeave: { value: weave }, tDirt: { value: dirt }, uTint: { value: lin(u.tint) }, uWeb: { value: lin(u.web) }, uWool: { value: lin(u.wool) }, uCamo: { value: u.camo ? 1 : 0 }, uBoot: { value: lin(BOOTS[outfit.boots ?? 'brown'] ?? BOOTS.brown) } };
 
-  const head = keep(skin.clone()); head.roughness = 0.56; head.metalness = 0; head.envMapIntensity = 0.75; head.normalScale.set(0.75, 0.75);
+  const head = keep(skin.clone()); head.roughness = 0.56; head.metalness = 0; head.envMapIntensity = 0.75; head.normalScale.set(0.75, 0.75); if (detail === 'low') { if (head.map) head.map = halved(head.map); if (head.normalMap) head.normalMap = halved(head.normalMap); }
   head.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', SKIN_LIGHTS());
     // oily centre of the face, drier cheeks: derived from the normal map's relief and the albedo
