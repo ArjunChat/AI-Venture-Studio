@@ -60,6 +60,8 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **One table for quality.** `world/quality.ts` holds every number that differs between presets. Static objects are culled by size and distance, trees switch from rebuilt geometry to pictures, characters switch to `_lod1` meshes, and `SceneManager.adapt` lowers the resolution when frames are late.
 - **People move by the rules, not by the renderer.** Routines run in `Simulation` on the same path-finding grid as everybody else, and a test walks every leg. People stop when the player is near, return to their post when the mission needs them, and take cover from shots they could hear. Beyond 85 m they are updated every sixth step.
 - **Outfits are data.** `Customization.ts` maps choices to mesh parts and materials and repairs unknown values. The wardrobe has its own storage key, so trying clothes cannot change a mission save.
+- **Few draw calls, by joining what never moves.** `world/neighbours.ts` joins building parts of one material that stand in the same square, and `world/signboards.ts` paints all signs of a level on shared sheets and joins them in the same way. Whatever the story can take away stays a mesh of its own. People are skipped when a sphere around them is out of view, in the picture and in the shadow map.
+- **Lamps are a pool.** A level lists its lamps; `WorldManager` gives the few real lights to the nearest ones that are on.
 - **Quality tiers** rebuild the engine from the main menu only. Resolution, shadows, field of view and sound change live.
 - **Saves are parsed, not trusted.** `parseSave` rejects anything malformed. Positions, places and progress are checked against the mission they were saved in. Older formats go through `migrate.ts`, one pure step per version, and the last file in the old format is kept once. A save that cannot be read is set aside, the checkpoint is offered and the menu says so; bad settings fall back key by key. If IndexedDB is blocked, the session continues in memory.
 
@@ -88,6 +90,16 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **Judgement in the squad** lives in `Squad.ts` with its distances in `SENSE`: shelter, first aid, doorways, line of fire, sighting reports. An order always overrides it.
 - **Enemies share only what they could.** A comrade who stops answering is missed after a while, and they look at his post, not at the player.
 
+## The campaign
+
+- **Six missions and an epilogue, one save.** `CampaignState` holds what is done, what can be proven and where people are. `leave` of one mission writes it, `enter` of the next reads it. `data/campaign/rules.ts` alone decides the ending, what becomes of people and which epilogue follows. Tests compare it with the approved design for every combination.
+- **The world changes by flags.** A group named `thing@flag` is there only while its condition in `shown` or `parked` holds, with its colliders and its squares on the path-finding grid. Lorries, barriers, flood and burnt huts all work like this. What could be seen changing waits until nobody looks.
+- **Water** (`flood`) is a list of areas with a height. The rules raise it, slow whoever stands in it and save it; the picture only follows.
+- **Time and weather** belong to the level. Its `light` moves from the first hour to the second with the objectives.
+- **Places under the ground** are `chamber`s with their own floor height. `under` tells light, sound and weather that there is a roof of rock.
+- **Long work and climbs** (`cuts`, `passages`) run in the rules and are shown as black with sound, until there is motion for them.
+- **The epilogue** is the valley of Mission 01 as a second level definition, whole or under silt.
+
 ## Extending it
 
 - **New weapon:** add a `WeaponDef` in `data/combat/weapons.ts` and a model function in `combat/view/WeaponModel.ts`.
@@ -105,3 +117,18 @@ keyboard, mouse -> InputManager -> MoveIntent
 - **New character model:** follow the contract in [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) and name the file in `data/characters`.
 - **Recorded voices:** add an entry to `data/dialogue/voice.ts`, see [docs/VOICE_PIPELINE.md](docs/VOICE_PIPELINE.md).
 - **Debugging:** open the game with `?debug` to get `window.__TLF__` (engine and stores). The browser tests use it.
+
+## How it is tested
+
+| Where | What |
+| --- | --- |
+| `tests/unit/model.test.ts` | The rules of the endings against the design, for every combination |
+| `tests/unit/wholeCampaign.test.ts` | Whole campaigns from old saves of Mission 01 to the epilogue |
+| `tests/unit/matrix-*.test.ts` | Every character to every kind of ending from a new game, with the save closed and opened at every boundary, and all missions replayed beside it |
+| `tests/unit/*Ways.test.ts` and the playthroughs | Every way through each mission, walked on the real ground |
+| `tests/unit/signboards`, `neighbours`, `signsReadable` | Joining loses nothing, and no sign is hidden from whoever reads it |
+| `tests/e2e` | The built game in a browser: keys, pictures, saves, memory |
+
+Mission 01 has a recorded reference. If a change moves its ground, colliders, signs or outcome, `foundation.test.ts` fails. Do not renew the reference for the sake of a change in presentation.
+
+Stage 6 works on the presentation side only: [docs/STAGE6_READINESS.md](docs/STAGE6_READINESS.md).

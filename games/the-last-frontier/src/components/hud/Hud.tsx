@@ -38,7 +38,7 @@ const Glasses = () => <svg data-testid="glasses" aria-hidden className="fade abs
 export function Hud() {
   const def = useMission(), s = useSettings(), armed = useCombat((c) => c.weapon !== null), scoped = useCombat((c) => c.scoped), side = { opacity: s.hudOpacity, transform: `scale(${s.hudScale})` }, p = usePlayer(), g = useGame(), showFps = s.showFps, c = getCharacter(g.characterId), o = def.objectives[g.objectiveIndex], talking = g.overlay === 'dialogue', quiet = g.overlay !== null && !talking;
   return (
-    <div className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`} data-testid="hud">
+    <div className={`pointer-events-none absolute inset-0 overflow-clip transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`} data-testid="hud">
       {p.glasses && <Glasses />}
       <CombatHud />
       {/* a scene that leads the view has the picture to itself */}

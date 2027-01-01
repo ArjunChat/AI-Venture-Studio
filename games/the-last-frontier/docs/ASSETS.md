@@ -30,3 +30,11 @@ Camouflage patterns, equipment (vests, pouches, packs, headgear, headsets, belts
 1. Accept CC0, MIT, OFL or purchased assets with written terms. If the licence is unclear, do not use the asset.
 2. Do not add real insignia, brands, or anything taken from another game or film.
 3. Add a row here in the same commit.
+
+## State at the end of Stage 5
+
+Version 0.11.1 adds no asset. Everything in the build is CC0, MIT, OFL or made for this project, and every sound is synthesised.
+
+What Stage 6 would need from outside, and what to check first, is listed in [STAGE6_READINESS.md](STAGE6_READINESS.md#what-has-to-come-from-outside). One more rule follows from being a browser game:
+
+4. The files are handed to everybody who plays. Before buying, get it in writing that converted files may be served on the web. A licence that only allows "embedded" or "not extractable" use does not cover this.

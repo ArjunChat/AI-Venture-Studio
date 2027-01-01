@@ -59,10 +59,10 @@ export class SceneManager {
     this.renderer.setPixelRatio(this.pixelRatio); this.renderer.setSize(w, h, false); this.composer?.setPixelRatio(this.pixelRatio); this.composer?.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
-  /** Draws one frame with everything below the given objects shown, whatever hides it now, so that shapes and pictures reach the graphics card while loading and not when somebody first walks into view. */
+  /** Draws one frame with everything below the given objects shown, whatever hides it now and wherever it stands, so that shapes and pictures reach the graphics card while loading and not when somebody first walks into view. */
   warm(roots: readonly THREE.Object3D[]) {
-    const hidden: THREE.Object3D[] = []; for (const r of roots) r.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-    this.render(0); for (const o of hidden) o.visible = false;
+    const hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = []; for (const r of roots) r.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    this.render(0); for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true;
   }
   render(dt: number) { if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.camera); }
   dispose() {
