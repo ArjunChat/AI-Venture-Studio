@@ -1,6 +1,6 @@
 # Stage 5 report: the campaign
 
-Version 0.11.0. Contains spoilers.
+Version 0.11.0. Contains spoilers. **Newer results for tests, performance and the picture, for 0.11.1, are in [STAGE5_VALIDATION.md](STAGE5_VALIDATION.md).**
 
 | Asked for | Where |
 | --- | --- |

@@ -1,8 +1,21 @@
 # Development status
 
-Campaign build, version 0.11.0. **The whole campaign can be played: six connected missions, three endings and an epilogue,** as any of the four characters, in first person only. Saves of every earlier version still load. Stage 6 has not begun.
+Campaign build, version 0.11.1. **The whole campaign can be played: six connected missions, three endings and an epilogue,** as any of the four characters, in first person only. Saves of every earlier version still load.
 
-The Stage 5 report, with tests, performance, save format and limits in one place: [docs/STAGE5_REPORT.md](docs/STAGE5_REPORT.md).
+**Stage 5 is complete and validated. Stage 6 has not begun.**
+
+- Validation, tests, performance and open defects: [docs/STAGE5_VALIDATION.md](docs/STAGE5_VALIDATION.md)
+- What the campaign contains: [docs/STAGE5_REPORT.md](docs/STAGE5_REPORT.md)
+- What Stage 6 can build on and what it needs: [docs/STAGE6_READINESS.md](docs/STAGE6_READINESS.md)
+
+## New in 0.11.1: validation
+
+No new gameplay.
+
+- **Every character has been taken to every ending** in automated play, from a new game to the last word of the epilogue.
+- **21 to 33 percent fewer draw calls** in every level on High, on average, and less memory for signs.
+- **Seven kinds of visual faults mended,** among them HUD text over snow, papers that stood upright, and signs that something hid.
+- **Open visual defects** are listed in the [validation report](docs/STAGE5_VALIDATION.md#the-picture).
 
 ## New in Stage 5, step 5.7: Mission 06, the endings and the epilogue
 
@@ -209,13 +222,13 @@ What was removed and why is in [docs/FPS_MIGRATION.md](docs/FPS_MIGRATION.md).
 
 ## Tests
 
-The results for this version are in [docs/STAGE5_REPORT.md](docs/STAGE5_REPORT.md#tests).
+453 unit tests and 57 browser tests, all passing: [docs/STAGE5_VALIDATION.md](docs/STAGE5_VALIDATION.md#results).
 
 The browser tests move the player between places to save time; the unit playthroughs do the walking.
 
 ## Rendering cost
 
-All levels, measured for this version: [docs/STAGE5_REPORT.md](docs/STAGE5_REPORT.md#performance).
+All levels and presets, measured for this version: [docs/STAGE5_VALIDATION.md](docs/STAGE5_VALIDATION.md#performance).
 
 **Earlier measurements, Mission 01:**
 

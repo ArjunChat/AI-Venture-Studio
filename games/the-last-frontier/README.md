@@ -100,6 +100,8 @@ The game saves in IndexedDB after each objective, every 30 seconds, when you pau
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the code is organised and why
 - [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md): test results, known limits, temporary assets, licences
 - [docs/STAGE5_REPORT.md](docs/STAGE5_REPORT.md): the campaign, its tests, performance and limits in one place (spoilers)
+- [docs/STAGE5_VALIDATION.md](docs/STAGE5_VALIDATION.md): the final validation of Stage 5, with open defects (spoilers)
+- [docs/STAGE6_READINESS.md](docs/STAGE6_READINESS.md): what Stage 6 can build on, and what it needs from outside
 - [docs/ASSETS.md](docs/ASSETS.md): every third-party asset and its licence
 - [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md): how characters, trees and props are made
 - [docs/VOICE_PIPELINE.md](docs/VOICE_PIPELINE.md): adding recorded voices and lip sync
